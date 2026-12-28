@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>联大漫游 · 实机图册</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Microsoft YaHei UI","PingFang SC",sans-serif;background:#0c1823;color:#f7f9fb}
+header,main,footer{margin:auto;width:min(91%,1460px)}
+header{display:flex;justify-content:space-between;align-items:center;padding:35px 0 23px;border-bottom:1px solid #ffffff26}
+.brand{font-size:20px;font-weight:850;display:flex;align-items:center;gap:14px}
+.brand svg{width:36px;height:36px;fill:#ffc54a}
+main{padding-block:30px}
+h1{font-size:clamp(28px,3.1vw,48px);margin:0}
+p,footer{color:#adbfcc;font-size:15px;line-height:1.9}
+.tabs{display:flex;flex-wrap:wrap;gap:9px;margin:26px 0}
+button,a{cursor:pointer;display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:14px;font-weight:700;border:1px solid #ffffff20;background:#142634;color:inherit;text-decoration:none;padding:11px 18px;border-radius:7px}
+button:hover,a:hover,button:focus-visible{border-color:#ffce65}
+button:focus-visible,a:focus-visible{outline:2px solid #fac14f;outline-offset:3px}
+button[aria-pressed=true],a{background:#ffc54a;color:#142634}
+#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:19px}
+.frame{display:flex;flex-direction:column;align-items:stretch;min-width:0;padding:0;gap:0;border-radius:10px;overflow:hidden}
+.frame img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.frame span{display:flex;align-items:center;text-align:left;margin:16px 17px 18px;font-size:16px}
+.frame b{font:bold 14px Consolas,monospace;color:#ffc54a;margin-right:11px}
+.frame small{margin-left:auto;color:#a8becc;font-weight:500}
+.frame:first-child{grid-column:span 2;grid-row:span 2}
+.frame:first-child img{flex:0 0 auto;object-fit:contain}
+.frame:first-child span{flex:1}
+dialog{border:none;padding:0;width:100vw;height:100vh;max-width:none;max-height:none;background:#06111a;overflow:hidden}
+dialog[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px}
+dialog::backdrop{background:#06111a}
+dialog img{width:100%;height:calc(100vh - 108px);object-fit:contain}
+dialog .bar{width:min(92%,1360px);display:flex;align-items:center;gap:10px;justify-content:flex-end}
+#caption{margin-right:auto;font-weight:700}
+footer{border-top:1px solid #ffffff29;padding:20px 0 42px}
+@media(max-width:1060px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}.frame:first-child{grid-row:auto}}
+@media(max-width:640px){#grid{grid-template-columns:1fr}.frame:first-child{grid-column:auto}.brand{font-size:17px}button,a{padding:10px}#caption{font-size:13px}.bar button{font-size:12px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 4h7v12h8l-4 5H1zm10 0h12v11l-6 6V9h-6z"/></svg>联大漫游</div>
+ <a href="../index.html">进入游戏　→</a>
+</header>
+<main>
+ <h1>实机图册</h1>
+ <p>从青春广场到八个校区。点击任意一张实机画面，按左右方向键翻页，按 Esc 返回。</p>
+ <div style="display:flex;gap:10px;flex-wrap:wrap">
+ <a href="骑行侧踹演示.mp4">▶　骑行侧踹　·　9.6 秒</a>
+ <a href="近身招式演示.mp4" style="background:#1a3242;color:#ffcf6b">▶　九招实机演示　·　16 秒</a>
+ </div>
+ <div class="tabs" id="tabs" role="group" aria-label="筛选预览"></div>
+ <div id="grid"></div>
+</main>
+<footer>以上画面均由本地游戏渲染。校园依据公开图件和影像建模。楼高含推算值，部分立面与室内陈设为游戏示意。</footer>
+<dialog id="viewer" aria-label="大图">
+ <img id="full" alt="">
+ <div class="bar"><span id="caption"></span><button id="back" aria-label="上一张">←</button><button id="next" aria-label="下一张">→</button><button id="exit">关闭 Esc</button></div>
+</dialog>
+<script>
+const names=['青春广场','八校区','校园地图','海棠广场','知行楼','蓝色跑道','夜游联大','教学楼教室','人文馆阅览室','电动车','怡慧街驾驶','驾驶座','五点投篮','自由射门','北院航拍','学院路','外馆斜街','红领巾桥','垡头','工体北路','蒲黄榆','北苑','南院航拍','南门与实验楼','体育中心','人文馆西立面','办公楼','博雅书院','北广场','校医院','南院食堂','理工与艺术馆','教学楼前','建筑目录','校园活动','从游咖啡厅','风味配对','人文馆中庭','自习间','文理剧场','舞台排练','第十五食堂','挂心愿卡','商务学院教室','创格空间','徽章压制','机器人点球','六点练习','蒲黄榆教室','送行李','第五食堂','报告厅问答','北苑健身','北苑茶饮','操场西看台','北苑北教学区','北苑综合楼','校园自拍','室内第一人称','手持饮品','第一人称阅读','骑行视角','载具碰撞','暂停与鼠标','近身招式','左右直拳','回旋踢','飞踢','上勾拳','横肘','扫堂腿','飞膝','正踢','翻滚闪避']
+const $=id=>document.getElementById(id)
+const tabs=['全部','北四环校本部','其他七校区','运动与驾驶','地图与菜单','校园生活','近身招式']
+const entries=names.map((name,i)=>{
+   const n=i+1,num=('0'+n).slice(-2)
+   const group=n>=65?6:[2,3,34,35,64].includes(n)?4:n===62||n===63?3:(n>=16&&n<=22||n>=55&&n<=57)?2:n>=10&&n<=14?3:n>=36?5:1
+   return {name:n>=16&&n<=22?name+'校区':name,num,group,file:num+'-'+name+'.jpg'}
+})
+let current=0,list=[]
+function openPicture(index){
+  current=(index+list.length)%list.length
+  const item=list[current]
+  $('full').src=item.file
+  $('full').alt=item.name
+  $('caption').textContent=(current+1)+' / '+list.length+'　'+item.name
+  if(!$('viewer').open)$('viewer').showModal()
+}
+function filter(index){
+  for(const [k,button] of [...$('tabs').children].entries())button.setAttribute('aria-pressed',index===k)
+  list=entries.filter(a=>!index||a.group===index)
+  $('grid').replaceChildren()
+  list.forEach((item,k)=>{
+    const button=document.createElement('button')
+    button.className='frame'
+    button.innerHTML='<img loading="lazy" alt="'+item.name+'" src="'+item.file+'"><span><b>'+item.num+'</b>'+item.name+'<small>'+tabs[item.group]+'</small></span>'
+    button.onclick=()=>openPicture(k)
+    $('grid').append(button)
+  })
+}
+tabs.forEach((s,i)=>{
+ const button=document.createElement('button')
+ button.textContent=s
+ button.onclick=()=>filter(i)
+ $('tabs').append(button)
+})
+$('exit').onclick=()=>$('viewer').close()
+$('back').onclick=()=>openPicture(current-1)
+$('next').onclick=()=>openPicture(current+1)
+$('viewer').onkeydown=e=>{
+ if(e.key==='ArrowRight')openPicture(current+1)
+ if(e.key==='ArrowLeft')openPicture(current-1)
+}
+filter(0)
+</script>
+</body>
+</html>
