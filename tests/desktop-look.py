@@ -1,0 +1,80 @@
+"""Launch an isolated build with a test-only CDP movement probe, without giving it focus."""
+from pathlib import Path
+import shutil,subprocess,sys,tempfile
+if sys.platform!='win32':
+    raise SystemExit('Desktop movement probe needs Windows x64 with WebView2')
+root=Path(__file__).resolve().parents[1]
+(root/'.qa').mkdir(exist_ok=True)
+base=Path(tempfile.mkdtemp(prefix='验证桌面视角 ',dir=root/'.qa'))
+shutil.copytree(root/'desktop',base/'desktop')
+shutil.copy2(root/'index.html',base/'index.html')
+p=base/'desktop/Campus.cs'
+s=p.read_text('utf-8-sig')
+a=s.index('        long loaded=')
+z=s.index('        Close();',a)
+s=s[:a]+r'''
+        string start=await view.ExecuteScriptAsync(@"(()=>{
+           const {game:g,ui}=dev;
+           window.motions=[];
+           document.addEventListener('mousemove',e=>motions.push([e.isTrusted,e.buttons,e.clientX,e.clientY,g.cam.yaw]),false);
+           window.y0=g.cam.yaw;
+           return [document.hasFocus(), typeof scene.requestPointerLock,innerWidth,innerHeight, ui.look.enabled];
+        })()");
+        string prefix="{\"type\":\"mouseMoved\",\"button\":\"none\",\"buttons\":0,\"y\":350,\"x\":";
+        foreach(var x in new int[]{321,370,440,510})
+           await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",prefix+x+"}");
+        await Task.Delay(220);
+        string state=await view.ExecuteScriptAsync("[motions,y0,dev.game.cam.yaw,dev.ui.look.enabled,document.hidden]");
+        File.WriteAllText(Path.Combine(Launcher.QA,"mouse-webview.log"),start+"\n"+state);
+        await AwaitJS("motions.filter(m=>m[0]&&!m[1]).length>=3 && Math.abs(dev.game.cam.yaw-y0)>.45 && !dev.game.skills.current",2700);
+        string end=await view.ExecuteScriptAsync("innerWidth-1");
+        await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",prefix+end+"}");
+        await AwaitJS("dev.ui.look.edgeX===1",2600);
+        await view.ExecuteScriptAsync("window.y1=dev.game.cam.yaw");
+        await Task.Delay(350);
+        await AwaitJS("Math.abs(dev.game.cam.yaw-y1)>.18",1000);
+        await view.ExecuteScriptAsync("dev.game.key('KeyH');window.y2=dev.game.cam.yaw");
+        await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",prefix+420+"}");
+        await Task.Delay(230);
+        await AwaitJS("dev.game.panel==='settings' && !menuPointer.hidden && dev.game.cam.yaw===y2 && !dev.ui.look.edgeX",2500);
+        await view.ExecuteScriptAsync("dev.game.key('KeyH')");
+        await Task.Delay(300);
+        await AwaitJS("dev.game.active && menuPointer.hidden && dev.game.cam.yaw===y2",2600);
+        File.WriteAllText(path,await view.ExecuteScriptAsync("({start:y0,mid:y1,end:y2,final:dev.game.cam.yaw,events:motions})"));
+        var kicks=await view.ExecuteScriptAsync(@"(()=>{
+           dev.freeze=true;
+           const {game:g,ui}=dev,h=g.world.people.hosts[0],u=g.skills;
+           const key=code=>{for(const type of ['keydown','keyup'])dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,cancelable:true}))};
+           const step=n=>{for(let i=0;i<n;i++)g.update(1/60)};
+           let hits=0;
+           for(const [k,type] of [['KeyN','bicycle'],['KeyG','scooter']]){
+              g.reset(); key(k); key('KeyF');
+              const v=g.player.ride;
+              if(v?.type!==type)return 'ride '+type;
+              for(const side of [-1,1]){
+                 Object.assign(h,{x:v.x+side*1.127*Math.cos(v.yaw),z:v.z+side*1.127*Math.sin(v.yaw),
+                    parking:g.space.vehicles,route:null,impact:null,grace:0,reaction:null});
+                 key(side<0?'KeyQ':'KeyE');step(19);g.draw(.016);ui.tick();
+                 if(u.rideKick?.side!==side||h.impact?.skill!==(side<0?'rideLeft':'rideRight')||skillHUD.hidden)return 'hit '+type+side;
+                 hits++;step(130);
+                 if(h.impact||u.rideKick)return 'recovery '+type;
+              }
+              key('KeyF');
+              if(g.player.ride||u.rideKick||u.streak)return 'off '+type;
+           }
+           return hits;
+        })()");
+        if(kicks!="4")throw new Exception("Ride tests: "+kicks);
+''' +s[z:]
+p.write_text(s,'utf-8')
+print(base)
+subprocess.run([shutil.which('pwsh') or 'powershell.exe','-NoProfile','-File','desktop/build.ps1','-Output','Probe.exe'],cwd=base,check=True)
+opt=subprocess.STARTUPINFO()
+opt.dwFlags|=subprocess.STARTF_USESHOWWINDOW
+opt.wShowWindow=subprocess.SW_HIDE
+proc=subprocess.run([str(base/'Probe.exe'),'--verify'],cwd=base,timeout=100,startupinfo=opt)
+for n in ['mouse-webview.log','window-error.txt','window-check.json']:
+ x=base/'.qa'/n
+ if x.exists():print(x.read_text('utf-8-sig')[:680])
+assert proc.returncode==0
+print('PASS WebView2 non-pressed movement, edges, pause and resume, bicycle and scooter hits on both sides')

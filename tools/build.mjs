@@ -1,0 +1,27 @@
+import { build } from 'esbuild'
+import { readFile, writeFile, readdir } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+process.chdir(fileURLToPath(new URL('../', import.meta.url)))
+const read = p => readFile(p, 'utf8')
+const {outputFiles} = await build({
+  entryPoints:['src/main.js'], charset:'utf8', target:['chrome105','edge105','firefox110'],
+  bundle:true, format:'iife', minify:!process.argv.includes('--dev'), write:false,
+  legalComments:'inline'
+})
+const data = {}, places = []
+for(const name of (await readdir('assets')).sort()) {
+  if(!/\.(jpg|hdr|webp|png|woff2)$/.test(name))continue
+  const type = ({jpg:'image/jpeg',webp:'image/webp',woff2:'font/woff2',png:'image/png'})[name.split('.').at(-1)] || 'application/octet-stream'
+  const src = 'data:'+type+';base64,'+(await readFile('assets/'+name)).toString('base64')
+  const card = name.match(/^view_(\d+)\.jpg$/)
+  if(card)places[Number(card[1])] = src
+  else data[name] = src
+}
+const js = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
+const readCSS=await read('src/ui.css')
+const license=await read('node_modules/three/LICENSE')
+const html = (await read('src/shell.html'))
+  .replace('/*__CSS__*/',()=>readCSS)
+  .replace('/*__GAME__*/',()=>['/*',license,'*/','window.PLACES='+JSON.stringify(places)+';', 'window.EMBEDDED = '+JSON.stringify(data)+';',js].join('\n'))
+await writeFile(process.argv.includes('--preview')?'.qa/work.html':'index.html',html)
+console.log('离线游戏 index.html   '+(Buffer.byteLength(html)/1048576).toFixed(2)+' MiB   '+Object.keys(data).length+' 个纹理   '+places.length+' 张实机预览')

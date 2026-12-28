@@ -1,0 +1,90 @@
+联大漫游  |  第三方资源与许可
+
+本地游戏的 HTML 已内嵌 Three.js 和所使用的纹理及天空资源，无须运行时下载。校园场景、道具、互动逻辑及人物按本项目需要编写。照片与地图参考见《复原依据.md》。校区预览为本作直接渲染的画面。
+
+空间资料与署名
+
+© OpenStreetMap contributors。八个校区及邻近区域的裁切、局部坐标转换和道路数据按 ODbL 1.0 提供。
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Zhu 等，GlobalBuildingAtlas (2025)。高度等数据适用 CC BY-NC 4.0，OSM 轮廓的许可见上。
+https://doi.org/10.14459/2025mp1782307
+https://creativecommons.org/licenses/by-nc/4.0/
+
+Zhang、Zhao、Long 等，CMAB (2025) 及 Zheng 等，CBMF (2026)。所用建筑轮廓和属性数据采用 CC BY 4.0。
+https://doi.org/10.6084/m9.figshare.27992417.v2
+https://doi.org/10.5281/zenodo.18595960
+https://creativecommons.org/licenses/by/4.0/
+
+完整作者信息、版本、提取方式、坐标转换、筛选、裁切、舍入与各文件用途见同目录《空间数据.md》。本包定位为非商业本地体验。不同来源各自保留许可。未将新闻图片、平台视频或第三方游戏资产作为游戏素材分发。
+
+纹理与全景天空
+
+来源为 Poly Haven，依据 CC0 1.0 Universal 使用。保留来源链接便于查阅。
+https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Asphalt 02              https://polyhaven.com/a/asphalt_02
+Grass Ground            https://polyhaven.com/a/grass_ground
+Grey Tiles              https://polyhaven.com/a/grey_tiles
+Concrete Floor 02       https://polyhaven.com/a/concrete_floor_02
+Concrete Wall 004       https://polyhaven.com/a/concrete_wall_004
+Sunflowers (Pure Sky)   https://polyhaven.com/a/sunflowers_puresky
+
+以下为运行库 Three.js 0.180.0 的 MIT 许可。HTML 中同时保留许可原文。
+https://github.com/mrdoob/three.js/blob/r180/LICENSE
+
+The MIT License
+
+Copyright © 2010-2025 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+构建工具 esbuild 0.25.12 仅在开发阶段使用。
+https://github.com/evanw/esbuild
+
+MIT License
+
+Copyright (c) 2020 Evan Wallace
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+Windows 启动程序使用 Microsoft.Web.WebView2 1.0.3537.50 的原版 x64 加载器和 .NET Framework 组件。对应文件位于 desktop/runtime，随附微软提供的 LICENSE.txt 与 NOTICE.txt。
+https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3537.50
+https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3537.50/microsoft.web.webview2.1.0.3537.50.nupkg
+原始 NuGet 文件 SHA-256 为 5ea526bbd728adda0da4d31219267e96460494a427e4894c4e09d9f320f4b9aa。
+包内未附整个 WebView2 浏览器运行时或用户配置文件。
