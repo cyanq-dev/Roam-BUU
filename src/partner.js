@@ -8,6 +8,8 @@ import {rides,styleOf} from './style-book.js'
 import {lists} from './directory.js'
 import {vehicleBlock} from './physics.js'
 import {CAR_LIMIT} from './car-body.js'
+import {readRide} from './ride-state.js'
+import {updateWear} from './crash-art.js'
 
 const quant=n=>Math.round(n*1000)
 const bones=a=>[a.root,a.hips,a.chest,a.head,...a.limbs.flatMap(l=>[l.arm,l.fore,l.wrist,l.thigh,l.shin,l.foot])]
@@ -33,9 +35,14 @@ export function snapshot(g){
     const q=joint.quaternion
     arr.push(quant(q.x),quant(q.y),quant(q.z),quant(q.w))
  }
+ // A collision can send a reliable pose from inside the movement step,
+ // before syncPlayer updates the otherwise invisible driver's root.
+ if(v?.type==='car'){
+    arr[0]=quant(v.x);arr[2]=quant(v.z);arr[3]=quant(v.yaw);arr[4]=quant(Math.abs(v.speed))
+ }
  const r=g.room,d=r?.door
  const entry=r?g.world.g.doors.findIndex(t=>t.x===d.x&&t.z===d.z):-1
- return {r:place(g),p:arr,door:entry<0?undefined:[entry,d.page??-1,r.floor||r.parent?.level||0,r.parent?.number||0]}
+ return {r:place(g),p:arr,ride:v?g.takeover?.link?.pack(v):undefined,door:entry<0?undefined:[entry,d.page??-1,r.floor||r.parent?.level||0,r.parent?.number||0]}
 }
 export function readPose(packet){
  const a=packet?.p
@@ -44,7 +51,8 @@ export function readPose(packet){
     a[5]<0||a[5]>3)return null
  const loc=packet.door
  const door=Array.isArray(loc)&&loc.length===4&&loc.every(n=>Number.isInteger(n)&&n>=-1&&n<=9999)?loc:null
- return {door,x:a[0]/1000,y:a[1]/1000,z:a[2]/1000,yaw:a[3]/1000,speed:rides[a[5]-1]==='car'?clamp(a[4]/1000,0,CAR_LIMIT):a[4]/1000,type:rides[a[5]-1]||'',steer:a[6]/1000,a,r:packet.r}
+ const ride=a[5]&&packet.ride?readRide(packet.ride,a[0]/1000,a[2]/1000):null
+ return {door,ride,x:a[0]/1000,y:a[1]/1000,z:a[2]/1000,yaw:a[3]/1000,speed:rides[a[5]-1]==='car'?clamp(a[4]/1000,0,CAR_LIMIT):a[4]/1000,type:rides[a[5]-1]||'',steer:a[6]/1000,a,r:packet.r}
 }
 const qt=new T.Quaternion()
 export class Partner{
@@ -59,11 +67,12 @@ export class Partner{
     this.fresh=true
  }
  dressRide(data){
-    if((this.v?.type||'')===data.type)return
+    const info=data.ride,paint=info?.style||this.style[data.type],stock=info?.stock??0x15877a
+    if((this.v?.type||'')===data.type&&(!this.v||this.v.stock===stock&&this.v.paint===JSON.stringify(paint)))return
     if(this.v)discard(this.v.root)
     this.v=null
     if(data.type){
-       this.v=spawnVehicle({type:data.type,x:data.x,z:data.z,yaw:data.yaw,color:0x15877a},this.root,this.g.stage,false,this.style[data.type])
+       this.v=spawnVehicle({type:data.type,x:data.x,z:data.z,yaw:data.yaw,color:stock},this.root,this.g.stage,false,paint)
     }
  }
  push(p){
@@ -103,9 +112,15 @@ export class Partner{
     a.root.visible=d.type!=='car'
     this.shade.visible=!v
     if(v){
-       Object.assign(v,{x:z.x,z:z.z,speed:d.speed,steer:d.steer})
+       const info=link?.remotePosition?null:d.ride
+       if(info){v.unit=info.unit;updateWear(v,info.levels)}
+       Object.assign(v,{x:z.x+(info?info.x-d.x:0),z:z.z+(info?info.z-d.z:0),speed:d.speed,steer:d.steer})
        v.yaw+=wrap(d.yaw-v.yaw)*blend
        refreshVehicle(v,dt);v.root.position.y=z.y
+       if(info?.drift){
+          const k=info.drift
+          v.root.position.y=k.height;v.root.rotation.set(k.pitch,-v.yaw,k.roll,'YXZ')
+       }
        if(!g.sport&&!g.room&&Math.abs(z.y-.06)<.7&&performance.now()-this.at<(g.duo?.net?.viaRelay?1750:1000)){
           this.peerSpace=g.space
           g.space.guest=vehicleBlock(v)

@@ -17,6 +17,9 @@ import {nearestCourt,playingCourt} from './basketball.js'
 import {ballModel,newMatch,courtPose,courtCamera} from './court.js'
 import {frameFor} from './cameras.js'
 import {Cabin,driverEye} from './cabin.js'
+import {Takeover} from './takeover.js'
+import {CrashWorld} from './crashes.js'
+import {wear} from './crash-physics.js'
 import {makePitches,playPitches,kicking} from './pitch.js'
 import {skies} from './stage.js'
 import {makePlan,CAMPUSES} from './places.js'
@@ -59,10 +62,10 @@ function createWorld(stage,index){
  buildHeightField(g)
  g.flush()
  const moving=new T.Group()
- const cars=p.vehicles.map(v=>spawnVehicle(v,moving,stage))
+ const cars=p.vehicles.map((v,i)=>spawnVehicle({...v,unit:i+1},moving,stage))
  const space=new Collision(p,g.blocks)
- const roadCars=traffic(stage,p,moving,space)
  space.setVehicles(cars)
+ const roadCars=traffic(stage,p,moving,space,g.doors)
  space.traffic=roadCars.blocks
  const routes=new Routes(space)
  const people=pedestrians(p,space,routes,moving)
@@ -70,6 +73,7 @@ function createWorld(stage,index){
  const trolley=newTrolley(p,space,moving)
  const world={p,g,space,routes,cars,people,roadCars,moving,pitches,trolley,sports:sportsFor(p)}
  world.street=new OpenWorld(world)
+ world.crashes=new CrashWorld(world)
  return world
 }
 export class Game{
@@ -93,6 +97,7 @@ export class Game{
     this.race=null;this.job=null;this.guide=null;this.line=[]
     this.hoops=null;this.ball=null;this.sport=null
     this.life=new CampusLife(this);this.selfie=false
+    this.takeover=new Takeover(this)
     this.skills=new Skills(this)
     this.skills.fx=new StrikeEffects(stage)
     this.busy=false;this.t=0;this.frame=0;this.taking=false;this.clock=0
@@ -170,13 +175,14 @@ export class Game{
  }
  remember(){
     const s=this.player
-    if(!this.world||this.room||this.race||this.push||this.hoops||this.sport||this.busy||this.life.seat||this.inPhoto)return
+    if(!this.world||this.room||this.race||this.push||this.hoops||this.sport||this.busy||this.life.seat||this.inPhoto||this.takeover.locked)return
     // Position saves happen only on valid ground, outside vehicles and timed activities.
     const pt=this.world.space.place(s,.38)
     this.catalog.positions[this.plan.id]={x:pt.x,z:pt.z,y:this.world.space.floor(pt.x,pt.z,s.y),yaw:this.cam.yaw,survey:2}
     this.book.save()
  }
  teleport(pt,{remember=false,radius=.4}={}){
+   this.takeover.abort()
    if(this.push)returnBags(this)
    if(this.inPhoto)this.stopPhoto()
    this.life.cancel(true)
@@ -194,6 +200,7 @@ export class Game{
  }
  async visit(index,mode='gate'){
    if(this.busy||!CAMPUSES[index])return
+   this.takeover.abort()
    if(this.duo?.connected&&!this.duo.opening){this.duo.propose({kind:'travel',campus:index});return}
    if(this.world?.p.index===index&&mode!=='resume'){
      this.cancelActivity()
@@ -289,6 +296,7 @@ export class Game{
     this.resetKeys()
  }
  updateCamera(dt){
+   if(this.takeover.scene){this.takeover.camera();return}
    const first=bodyView(this)
    this.hero.head.visible=this.hero.chest.neck.visible=!first;this.hero.shadowHead.visible=first
    if(this.sport&&!this.sport.freeMotion){this.sport.camera();return}
@@ -442,33 +450,43 @@ export class Game{
  }
  nearVehicle(radius=5.6){
     const {called,cars}=this.world
-    if(called&&dist(called,this.player)<1.17&&dist(called.v,this.player)<=radius)return called.v
-    return closest(cars,this.player,radius)
+    if(called&&!called.v.away&&!called.v.drift&&dist(called,this.player)<1.17&&dist(called.v,this.player)<=radius)return called.v
+    return closest(cars.filter(v=>!v.away&&!v.drift),this.player,radius)
  }
  vehicle(){
-    if(this.room||this.flying||this.inPhoto||this.race)return
+    if(this.room||this.flying||this.inPhoto||this.race||this.sport||this.hoops||this.takeover.locked)return
     const p=this.player
     if(p.ride){this.offVehicle();return}
+    if(this.takeover.request())return
     const v=this.nearVehicle()
     if(!v){this.note('没有靠近的车辆',this.ui.touch?'点右上角「•••」叫车，或在地图上找车':'G 呼叫电动车 · N 呼叫自行车','car');return}
     if(this.space.probe(p,v,.05)<.97){this.note('请走到车辆旁边');return}
+    this.mount(v)
+ }
+ mount(v,transferred=false){
+    const p=this.player
     this.life.cancel()
     this.world.called=null
-    equipRide(v,this.stage,this.style[v.type])
+    if(!transferred)equipRide(v,this.stage,this.style[v.type])
+    else if(!this.world.cars.includes(v))this.world.cars.push(v)
     p.ride=v
-    v.speed=0;v.steer=0
+    this.takeover.link.board(v)
+    v.speed=0;v.steer=0;v.braking=false;v.crash=null
     this.world.space.setVehicles(this.world.cars,v)
-    Object.assign(p,{x:v.x,z:v.z,y:.06,yaw:v.yaw,vx:0,vz:0,vy:0,speed:0})
+    Object.assign(p,{x:v.x,z:v.z,y:.06,yaw:v.yaw,vx:0,vz:0,vy:0,speed:0,grounded:true,duck:false})
     this.cam.yaw=v.yaw;this.cam.pitch=this.cam.first?.152:.142
     this.resetKeys()
     this.audio.noise(530,.16,.24)
-    if(twoWheels(v))this.note('正在骑行 · '+v.label,this.ui.touch?'摇杆控制骑行 · 点右侧按键向两边踹':'Q 左踹 · E 右踹 · 锁定鼠标后也可按左右键',v.type)
+    if(transferred)this.note('已接管 · '+v.label,this.ui.touch?'摇杆控制方向 · 点下车返回步行':'W 加速 · 空格刹车 · F 下车',v.type)
+    else if(twoWheels(v))this.note('正在骑行 · '+v.label,this.ui.touch?'摇杆控制骑行 · 点右侧按键向两边踹':'Q 左踹 · E 右踹 · 锁定鼠标后也可按左右键',v.type)
     else this.note('已上车 · '+v.label,this.ui.touch?'摇杆前推加速，后拉刹车或倒车':'W 加速 · S 刹车或倒车 · F 下车','car')
  }
  offVehicle(force=false){
     const p=this.player,v=p.ride
     if(!v)return
-    if(!force&&Math.abs(v.speed)>2.3){this.note('请先减速',this.ui.touch?'长按右下角刹车':'按住空格刹车','car');return}
+    if(!force&&(v.drift||Math.abs(v.speed)>2.3)){this.note('请先减速',this.ui.touch?'长按右下角刹车':'按住空格刹车','car');return}
+    this.world.crashes.cancelRepair(this)
+    this.world.crashes.stop(v)
     this.skills.reset()
     v.speed=v.steer=0;v.root.visible=true;refreshVehicle(v,0)
     p.ride=null
@@ -486,7 +504,7 @@ export class Game{
    if(type!=='scooter'&&type!=='bicycle')return
    this.life.cancel()
    const p=this.player,w=this.world
-   let v=closest(w.cars.filter(v=>v.type===type),p)
+   let v=closest(w.cars.filter(v=>!v.away&&!v.drift&&v.type===type),p)
    if(!v&&type!=='bicycle')return
    w.called=null
    this.space.setVehicles(w.cars,v)
@@ -761,12 +779,14 @@ export class Game{
     }else {this.lastRoute=0;this.path()}
  }
  context(){
-   if(this.inPhoto||this.flying||this.race||this.hoops||this.sport)return null
+   if(this.inPhoto||this.flying||this.race||this.hoops||this.sport||this.takeover.locked)return null
    if(this.push)return bagPrompt(this)
    if(this.life.seat)return {type:'stand',text:'起身',key:'E'}
    if(this.room)return this.life.roomAction()
    const p=this.player
    if(this.job&&dist(this.guide,p)<6.1)return {type:'drop',text:'交付物品',key:twoWheels(p.ride)?'Enter':'E'}
+   const driver=this.takeover.prompt()
+   if(driver)return driver
    const entry=sportEntry(this)
    if(entry)return entry
    const challenge=this.world.street.entry(this)
@@ -817,6 +837,7 @@ export class Game{
      case 'drop':this.finishJob();return
      case 'leave':this.leaveRoom();return
      case 'enter':this.goRoom(q.door);return
+     case 'takeover':
      case 'off':
      case 'vehicle':this.vehicle();return
      case 'race':this.startRace(q.index);return
@@ -914,6 +935,16 @@ export class Game{
    if(this.busy||this.taking)return
    this.audio.start()
    if(this.panel){this.ui.panelKey(code);return}
+   if(this.takeover.locked){
+      if(code==='Escape'||code==='KeyH'){this.takeover.abort();this.ui.open('settings')}
+      return
+   }
+   if(code==='ControlLeft'||code==='ControlRight'){
+      // The flight controller reads the held key directly for descent.
+      if(!this.life.allowed||this.inPhoto||this.room?.cupping||this.room?.visualQuiz||this.room?.match||this.room?.show||this.duo?.match)return
+      if(!this.keys.has(code==='ControlLeft'?'ControlRight':'ControlLeft'))this.life.start('squat')
+      return
+   }
    if(code==='F2'){this.duo?.open();return}
    if(this.duo?.match&&['Escape','Digit0','Numpad0','KeyH','KeyO','KeyR','Tab','F3','KeyM','KeyJ','KeyB'].includes(code)){this.duo.open('match');return}
    if(this.duo?.match?.blocked)return
@@ -976,6 +1007,7 @@ export class Game{
        else this.ui.open('settings')
        break
      case 'KeyI':{
+       if(this.player.ride&&!this.flying){this.world.crashes.repair(this);break}
        const desk=this.life.seat?.target?.lamp
        if(desk){
           const on=desk.tile.visible=!desk.tile.visible
@@ -1020,6 +1052,7 @@ export class Game{
 
 
  movement(dt){
+   if(this.takeover.locked){this.takeover.advance(dt);return}
    if(this.room?.cupping){cupTick(this);return}
    if(this.room?.visualQuiz)return
    if(this.room?.match){matchTick(this,dt);return}
@@ -1051,9 +1084,13 @@ export class Game{
    if(this.race?.elapsed<0)return
    if(p.ride){
      const v=p.ride
+     if(v.drift)return
      v.braking=!!(down('Space')||v.speed*forward<0)
      const before={x:v.x,z:v.z,yaw:v.yaw,speed:v.speed}
-     const collision=drive(v,forward,dx,down('Space'),dt,this.space)
+     const hp=100-wear(v)
+     const collision=drive(v,hp?forward:0,dx,!hp||down('Space'),dt,this.space)
+     if(dt>0&&v.contact?.impact>=1.24)this.world.crashes.hit(this,v,v.contact)
+     if(hp<20)v.speed=clamp(v.speed,-4,Math.min(v.type==='car'?11.1:5,Math.abs(v.speed)))
      const bump=strike(this.world.people.list,before,v,dt,this.space)
      if(bump>=2.35&&this.t>(this.lastBump??-1)+.21){
         this.audio.noise(578,.177,.174+.013*bump)
@@ -1102,6 +1139,7 @@ export class Game{
    }
  }
  syncPlayer(dt){
+    if(this.takeover.scene){this.takeover.frame();return}
     const p=this.player,hero=this.hero,v=p.ride
     hero.root.position.set(p.x,p.y,p.z)
     hero.root.rotation.set(0,-p.yaw,0,'YXZ')
@@ -1122,6 +1160,7 @@ export class Game{
     if(!this.world||!this.active)return
     this.t+=dt
     this.movement(dt)
+    if(!this.room&&!this.inPhoto)this.world.crashes.update(this,dt)
     const framing=this.skills.current?.m.part&&!this.fp?1:0
     this.skills.framing=damp(this.skills.framing,framing,framing?7.42:5.7,dt)
     if(!framing&&this.skills.framing<.001)this.skills.framing=0
@@ -1141,9 +1180,10 @@ export class Game{
     if(!this.room){
        if(!this.inPhoto){
          if(!this.sport&&!this.duo?.connected)playPitches(this,dt)
-         this.world.people.tick(dt,this.t,this.stage.camera,this.player,this.stage.level===0)
+         this.world.people.tick(dt,this.t,this.stage.camera,this.player,this.stage.level===0,this.takeover.scene)
          this.sport?.clearGround()
-         this.world.roadCars.update(dt,this.flying||this.player,this.world.people.list,this.space.vehicles,this.player)
+         this.world.roadCars.update(dt,this.flying||this.player,this.world.people.list,this.space.vehicles,this.player,this.takeover.scene?.guard)
+         this.takeover.tick()
        }
        this.path()
        if(this.guide&&this.guide.type==='place'&&!this.flying&&dist(this.player,this.guide)<4){
@@ -1164,7 +1204,7 @@ export class Game{
    g.scenePlayer=this.player
    g.sceneWish=this.catalog.wish
    g.update(dt,this.t,this.stage.camera)
-   if(ride?.type==='car'&&this.fp&&!this.flying&&!this.inPhoto){
+   if(ride?.type==='car'&&this.fp&&!this.flying&&!this.inPhoto&&!this.takeover.scene){
       this.cabin??=new Cabin(this.stage)
       this.cabin.sync(this,ride)
    }else if(this.cabin)this.cabin.root.visible=false
@@ -1186,6 +1226,9 @@ export class Game{
         this.update(dt)
         remaining-=dt
       }
+      // Physics caps work on slow frames. A stationary repair still takes
+      // five seconds in the foreground, even below eight frames per second.
+      if(elapsed>.135&&this.world.crashes.service)this.world.crashes.advanceRepair(this,elapsed-.135)
       this.draw(Math.min(.08,elapsed))
       this.ui.tick()
     }else if(this.panelDirty){

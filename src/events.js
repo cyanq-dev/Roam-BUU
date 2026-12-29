@@ -43,7 +43,7 @@ export function fieldSigns(g,add){
 export function positionForRace(g,at,mode){
  const {cars,moving,space}=g.world
  const previous=g.player.ride
- const ride=previous?.type===mode?previous:cars.find(v=>v.type===mode)
+ const ride=previous?.type===mode?previous:cars.find(v=>!v.away&&!v.drift&&v.type===mode)
  g.teleport(at)
  if(mode==='foot')return
  let v=ride
@@ -57,6 +57,7 @@ export function positionForRace(g,at,mode){
  v.root.visible=true
  equipRide(v,g.stage,g.style?.[mode])
  g.player.ride=v
+ g.takeover?.link.board(v)
  space.setVehicles(cars,v)
  refreshVehicle(v,0)
  movePlayer(g,v,v.yaw)
@@ -67,7 +68,7 @@ function clearVenue(g,kind,field,mode){
  // course. Keep the chosen vehicle, including its identity and paintwork.
  const {cars,space}=g.world
  const prior=g.player.ride
- const keep=kind==='track'?(prior?.type===mode?prior:cars.find(v=>v.type===mode)):null
+ const keep=kind==='track'?(prior?.type===mode?prior:cars.find(v=>!v.away&&!v.drift&&v.type===mode)):null
  if(prior&&prior!==keep)g.offVehicle(true)
  const obstructs=v=>{
     const r=v.type==='car'?2.43:1.16
@@ -82,7 +83,7 @@ function clearVenue(g,kind,field,mode){
     return dist(v,local(b.track,0,-b.fd/2+Math.min(7,b.fd*.16)))<12+r
  }
  for(const v of cars){
-    if(v===keep||!obstructs(v))continue
+    if(v===keep||v.away||v.drift||!obstructs(v))continue
     space.setVehicles(cars,v)
     const source=obstructs(v.home)?g.plan.spawn:v.home
     const q=space.place(source,v.type==='car'?2.24:1.1)

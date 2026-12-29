@@ -22,7 +22,7 @@ export const gestures=[
  ['cheer','欢呼',3.22,'举手庆祝'],
  ['stretch','伸展',3.57,'向两侧舒展身体'],
  ['jacks','开合跳',3.8,'原地跳四组'],
- ['squat','蹲下',Infinity,'蹲着移动，再按 Z 站起'],
+ ['squat','蹲下',Infinity,'蹲着移动，再按 Ctrl 或 Z 站起'],
  ['read','读书',Infinity,'捧起书本，自动翻页']
 ]
 const times=Object.fromEntries(gestures.map(([key,,d])=>[key,d]))
@@ -40,7 +40,7 @@ export class CampusLife {
  }
  get allowed(){
     const g=this.g
-    return !g.busy&&!g.push&&!g.player.ride&&!g.race&&!g.hoops&&!g.sport&&!g.flying&&g.player.grounded
+    return !g.busy&&!g.takeover?.locked&&!g.push&&!g.player.ride&&!g.race&&!g.hoops&&!g.sport&&!g.flying&&g.player.grounded
  }
  get third(){return !!(this.seat||this.current)}
  get height(){return this.seat?-.34:this.low?-.432:0}
@@ -141,8 +141,10 @@ export class CampusLife {
     }else if(!this.seat&&!this.low)p.yaw=g.cam.yaw
     Object.assign(p,stationary)
     this.current={kind,start:g.t,duration:times[kind],partner,beat:0}
-    if(kind!=='squat')this.angle(p.yaw,!!partner)
-    g.resetKeys()
+    if(kind!=='squat'){
+       this.angle(p.yaw,!!partner)
+       g.resetKeys()
+    }
  }
  sit(target){
     const g=this.g,p=g.player

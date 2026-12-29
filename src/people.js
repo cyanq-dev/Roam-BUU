@@ -293,6 +293,29 @@ export function shadowShape(width,depth,opacity=.65){
  shadow.rotation.x=-HALF;shadow.renderOrder=2
  return shadow
 }
+// Give the opening door and both players room without moving passers-by
+// through the vehicle. Once the seat changes, resume the same walking route.
+export function yieldAtDoor(l,scene,space,dt){
+ const b=scene?.guard
+ if(!b||Math.abs(l.x-b.x)>3.8||Math.abs(l.z-b.z)>3.8)return false
+ const {c,s}=b,side=scene.side
+ const x=((l.x-b.x)*c-(l.z-b.z)*s)*side,z=(l.x-b.x)*s+(l.z-b.z)*c
+ if(x< -b.hw||x>b.hw+.7||Math.abs(z)>b.hd+.61)return false
+ const away=b.hw+.39-x,end=b.hd+.39-Math.abs(z)
+ let vx=0,vz=0
+ if(away>0&&end>0){
+    const step=Math.min(2.6*dt,away,end)
+    if(end<away){vx=s*Math.sign(z)*step;vz=c*Math.sign(z)*step}
+    else{vx=c*side*step;vz=-s*side*step}
+ }
+ const lastX=l.x,lastZ=l.z
+ if(vx||vz)space.move(l,vx,vz,.28)
+ const moved=Math.hypot(l.x-lastX,l.z-lastZ)
+ l.energy=dt>0?moved/dt:0;l.phase+=moved*4.41
+ l.yaw+=wrap(aim(l,b)-l.yaw)*(1-Math.exp(-dt*7))
+ return true
+}
+
 export function pedestrians(plan,space,nav,world){
  const r=random(5543+plan.index),list=[],parent=group(world)
  const source=shadowShape(1.24,.79)
@@ -348,7 +371,7 @@ export function pedestrians(plan,space,nav,world){
     }
  }
  for(let i=0;i<list.length;i++)list[i].checkAt=(i*.063)%.65
- return {list,parent,hosts,tick(dt,time,cam,focus,fast){
+ return {list,parent,hosts,tick(dt,time,cam,focus,fast,scene=null){
    for(let i=0;i<list.length;i++){
      const l=list[i]
      const d=dist(l,cam.position)
@@ -373,7 +396,9 @@ export function pedestrians(plan,space,nav,world){
      else if(l.reaction){
        l.yaw+=wrap(l.reaction.yaw-l.yaw)*(1-Math.exp(-dt*13))
        l.energy=0
-     }else if(l.route)walkAgent(l,list,focus,space,nav,dt,time)
+     }else if(l.route){
+       if(!scene||!yieldAtDoor(l,scene,space,dt))walkAgent(l,list,focus,space,nav,dt,time)
+     }
      else if(old<10)l.yaw+=wrap(aim(l,focus)-l.yaw)*(1-Math.exp(-dt*4))
      const visible=d<(fast?74:120)
      l.a.root.visible=visible;l.shadow.visible=visible

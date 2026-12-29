@@ -121,7 +121,7 @@ export class Collision{
        const list=this.grid.get(idx(i,j))
        if(!list)continue
        for(const b of list){
-          if(b.stamp===stamp)continue
+          if(b.stamp===stamp||b.broken)continue
           b.stamp=stamp
           if(fn(b))return true
        }
@@ -136,7 +136,7 @@ export class Collision{
     this.trolley=q?compileBlock({...q,w:.637,d:1.015,h:1.089,angle:-q.yaw,tag:'cart'}):null
  }
  setVehicles(vs,skip=null){
-   this.vehicles=vs.filter(v=>v!==skip).map(vehicleBlock)
+   this.vehicles=vs.filter(v=>v!==skip&&!v.away).map(vehicleBlock)
  }
  free(p,r=.34,vehicles=true){
    const feet=p.y!==undefined?this.floor(p.x,p.z,p.y):.061
@@ -175,7 +175,7 @@ export class Collision{
    return t
  }
  // Resolve each disc in a swept capsule. Short substeps prevent fence tunnelling.
- move(p,dx,dz,r=.33,halfAxis=0,y=0,height=1.79,vehicles=true){
+ move(p,dx,dz,r=.33,halfAxis=0,y=0,height=1.79,vehicles=true,impact=null){
     let hit=false
     const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/Math.min(.26,r*.71)))
     const ax=Math.sin(p.yaw||0)*halfAxis,az=-Math.cos(p.yaw||0)*halfAxis
@@ -186,13 +186,25 @@ export class Collision{
          for(let s=halfAxis?-1:0;s<=(halfAxis?1:0);s++){
            const a={x:p.x+s*ax,z:p.z+s*az}
            const px=a.x,pz=a.z
+           const resolve=o=>{
+              const x=a.x,z=a.z
+              if(!adjust(a,o,r,true))return
+              nudged=true
+              if(!impact)return
+              const d=Math.hypot(a.x-x,a.z-z)
+              if(d<1e-8)return
+              const nx=(a.x-x)/d,nz=(a.z-z)/d
+              const angle=clamp(-(dx*nx+dz*nz)/(Math.hypot(dx,dz)||1),0,1)
+              if(angle>(impact.angle||0))Object.assign(impact,{block:o,tag:o.tag,normalX:nx,normalZ:nz,angle,
+                 impact:Math.abs(p.speed)*angle,x:a.x-r*nx,z:a.z-r*nz})
+           }
            this.near(a.x,a.z,r+.035,o=>{
-             if(o.bottom<y+height&&o.h>y+.082&&adjust(a,o,r,true))nudged=true
+              if(o.bottom<y+height&&o.h>y+.082)resolve(o)
            },vehicles)
-           if(halfAxis)for(const o of this.barriers)if(adjust(a,o,r,true))nudged=true
+           if(halfAxis)for(const o of this.barriers)resolve(o)
            // Moving cars don't rebuild the long-range route grid on each frame.
            if(vehicles&&y<1.56)for(const o of this.traffic){
-             if(Math.abs(a.z-o.z)<o.ez+r&&adjust(a,o,r,true))nudged=true
+              if(Math.abs(a.z-o.z)<o.ez+r)resolve(o)
            }
            const B=this.bounds
            a.x=clamp(a.x,B.x-B.w/2+r,B.x+B.w/2-r)
@@ -404,7 +416,9 @@ export function drive(v,throttle,turn,handbrake,dt,space){
   const dx=v.speed*Math.sin(v.yaw)*dt,dz=-v.speed*Math.cos(v.yaw)*dt
   if(car)return moveCar(space,v,dx,dz,y0)
   const x=v.x,z=v.z
-  const hit=space.move(v,dx,dz,.33,.586,.05,1.92)
+  const contact={}
+  const hit=space.move(v,dx,dz,.33,.586,.05,1.92,true,contact)
+  v.contact=contact.block?contact:null
   if(hit){
     const moved=((v.x-x)*Math.sin(v.yaw)-(v.z-z)*Math.cos(v.yaw))/dt
     if(Math.abs(moved)<Math.abs(v.speed)*.42){

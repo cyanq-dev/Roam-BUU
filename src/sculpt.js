@@ -124,6 +124,7 @@ export function discard(root){
  const geos=new Set(),materials=new Set()
  root.traverse(o=>{
    if(o.isMesh){
+     if(o.isInstancedMesh)o.dispose()
      if(!o.userData.keepGeo)geos.add(o.geometry)
      if(o.material!==lightMat&&!o.material.userData.keep)materials.add(o.material)
    }

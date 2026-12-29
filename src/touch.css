@@ -34,7 +34,13 @@
 .touch-play #inGame:has(#mapbtn[hidden]) #location{margin-left:1px}
 .touch-play #inGame[data-mode=table] :is(#place,#objective,#touchMore,#swap,#sportsOpen){display:none}
 .touch-play #inGame[data-mode=race] .objectiveText small,.touch-play #inGame[data-mode=trolley] .objectiveText small{display:block;font-size:11px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-.touch-play #speed{bottom:var(--bottom);left:50%;right:auto;transform:translateX(-50%);font-size:12px;gap:5px;align-items:center;filter:drop-shadow(0 2px 3px #111)}
+.touch-play #vehicleReadout{position:absolute;display:flex;width:max-content;align-items:center;gap:7px;bottom:var(--bottom);left:50%;transform:translateX(-50%);pointer-events:none}
+.touch-play #vehicleReadout #speed,.touch-play #vehicleReadout #carHealth{position:relative;bottom:auto;right:auto;left:auto}
+.touch-play #carHealth{font-size:12px;padding:6px 9px 8px;min-height:38px;gap:6px;white-space:nowrap}
+.touch-play #carHealth:enabled{pointer-events:auto}
+.touch-play.narrow-screen #carHealth{font-size:11px;padding-inline:7px;gap:4px}
+.touch-play.narrow-screen #carHealth:disabled span,.touch-play.short-screen #carHealth:disabled span{display:none}
+.touch-play #speed{font-size:12px;gap:5px;align-items:center;filter:drop-shadow(0 2px 3px #111)}
 .touch-play #speed b{font-size:28px}
 .touch-play #speed div{font-size:11px}
 .touch-play #speed{border-radius:9px;padding:1px 7px;white-space:nowrap}
@@ -75,7 +81,7 @@
 #touchPrompt button{width:max-content;max-width:38vw;position:relative;flex-direction:row;gap:7px;background:#101f2eef;border-radius:22px;min-height:40px;padding:7px 15px;height:auto;color:#fff;font-size:14px;border-color:#ffdc84}
 #touchPrompt .icon{color:var(--sun);width:19px;height:19px}
 #touchPrompt span{overflow:hidden;text-overflow:ellipsis}
-#inGame:has(#speed:not([hidden])) #touchPrompt{bottom:calc(var(--bottom) + 34px)}
+#inGame:has(#speed:not([hidden]),#carHealth:not([hidden])) #touchPrompt{bottom:calc(var(--bottom) + 45px)}
 .touch-play #skillHUD{display:none!important;top:auto;bottom:auto}
 .touch-play #shooting{left:50%;right:auto;top:auto;bottom:var(--bottom);transform:translateX(-50%);width:min(38vw,283px);border-radius:12px;padding:9px 12px}
 .touch-play #shotHelp,.touch-play #shotDistance{font-size:11px}
@@ -114,6 +120,11 @@
 .touch-play .mapBox{height:100%;min-height:0}
 .touch-play .locations{margin:0;overflow-y:auto}
 .touch-play .mapTools{gap:0;top:7px;right:7px}
+.touch-play .mapRides{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:5px}
+.touch-play .mapRides button.action{min-height:36px;background:#112536ed;box-shadow:0 2px 7px #07182447;font-size:12px;white-space:nowrap;padding:6px 9px;gap:4px}
+.touch-play .mapRides button .icon{color:var(--sun);width:15px}
+.touch-play .mapRides button:active{background:#275467}
+.touch-play.narrow-screen .mapRides .icon{display:none}
 .touch-play .mapTools button{height:36px}
 .touch-play .mapTab{min-height:34px;font-size:13px}
 .touch-play .scrollList{min-height:60px;max-height:none;padding:3px}

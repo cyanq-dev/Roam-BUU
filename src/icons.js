@@ -45,6 +45,7 @@ const art={
  settings:'<path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/>',
  timer:'<circle cx="12" cy="13.4" r="8"/><path d="M10 2h4m-2 0v3m6.3 2.5L20.5 5M12 13.5l3-4"/>',
  drone:'<path d="m5 5 14 14M19 5 5 19M3.4 8.1a3.5 3.5 0 1 1 4.7-4.7m7.8 0a3.5 3.5 0 1 1 4.7 4.7m0 7.8a3.5 3.5 0 1 1-4.7 4.7m-7.8 0a3.5 3.5 0 1 1-4.7-4.7"/><rect x="9" y="9" width="6" height="6" rx="1"/>',
+ wrench:'<path d="M21 6.7a6 6 0 0 1-7.5 7.4l-7 7a2.6 2.6 0 1 1-3.6-3.6l7-7A6 6 0 0 1 17.3 3l-4 4 3.7 3.7Z"/>',
  car:'<path d="m4 10 2-5h12l2 5 1.5 2.4v6h-19v-6ZM4 10h16m-15 4h2m10 0h2M5 18.5V21m14-2.5V21"/>',
  bicycle:'<circle cx="5" cy="16" r="3.8"/><circle cx="19" cy="16" r="3.8"/><path d="M5 16l4-7h7l-5 7H5m6 0L8 6m-2 0h4m9 10L15 4h3"/>',
  scooter:'<circle cx="5.3" cy="17.3" r="3.1"/><circle cx="18.5" cy="17.3" r="3.1"/><path d="M3 9h6.5m-5 3h5l1 4.7h2.7l3.6-7.6-1-5.1h-3m4.1 5.8 1.6 6.6"/>',
@@ -66,4 +67,3 @@ const art={
 }
 export const ico=(name,size=20)=>'<svg class="icon" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+(art[name]||art.info)+'</svg>'
 export const keycap=label=>'<kbd>'+label+'</kbd>'
-

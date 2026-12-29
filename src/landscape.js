@@ -316,7 +316,8 @@ function blossomDrift(g,trees){
  }
  mat.customProgramCacheKey=()=> 'blossomPetal'
  const per=23,total=per*trees.length
- const mesh=new T.InstancedMesh(petal,mat,total)
+ const mesh=g.petalMesh=new T.InstancedMesh(petal,mat,total)
+ g.petals=new Map()
  const rng=random(g.plan.seed+197),o=new T.Object3D(),tint=new T.Color()
  for(let i=0;i<total;i++){
    const tree=trees[i%trees.length],s=tree.scale||1,r=rng(.22,2.76)*s,a=rng(0,TAU)
@@ -325,6 +326,8 @@ function blossomDrift(g,trees){
    o.scale.setScalar(rng(.045,.097))
    o.updateMatrix()
    mesh.setMatrixAt(i,o.matrix)
+   const list=g.petals.get(tree)||[]
+   list.push(i);g.petals.set(tree,list)
    mesh.setColorAt(i,tint.set(pick([0xf9d5e2,0xfa82a5,0xff9ab4,0xf991bd,0xffbfd7],rng)))
  }
  mesh.frustumCulled=false
@@ -348,7 +351,10 @@ export function landscape(g){
    if(p.extras.some(e=>dist(e,t)<1.12)||p.vehicles.some(e=>dist(e,t)<2.1)||p.races.some(s=>s.points.some(q=>dist(q,t)<1.56)))continue
    if(p.sports.some(s=>contains(s,t.x,t.z,.18)))continue
    t.grate=(p.areas.some(a=>a.type!=='grass'&&pointInside(a.ring,t.x,t.z))&&!p.areas.some(a=>a.type==='grass'&&pointInside(a.ring,t.x,t.z))||p.roads.some(rd=>segmentDistance(t.x,t.z,rd.a,rd.b)<rd.w*.5+1.12))
+   g.treeIndex=g.grove.length
+   g.grove.push([])
    tree(g,t);placed.push(t)
+   g.treeIndex=-1
  }
  blossomDrift(g,placed.filter(t=>t.kind==='bloom'||t.kind==='pink'))
 }

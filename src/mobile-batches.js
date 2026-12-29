@@ -15,7 +15,7 @@ function rangeOf(transform){
   return width<.061?33:width<.125?56:width<.207?89:width<.34?142:Infinity
 }
 
-export function groupInstances(mesh,counts){
+export function groupInstances(mesh,counts,trees=null){
    if(mesh.count<38||mesh.material.transparent)return null
    const geometry=mesh.geometry
    if(!geometry.boundingBox)geometry.computeBoundingBox()
@@ -39,6 +39,7 @@ export function groupInstances(mesh,counts){
    }
    if(groups.size===1&&groups.values().next().value.cutoff===Infinity)return null
    const cells=[...groups.values()]
+   const original=trees?.slice()
    const matrices=new Float32Array(M.array.length),colors=new Float32Array(C.array.length)
    let start=0
    for(const cell of cells){
@@ -46,6 +47,7 @@ export function groupInstances(mesh,counts){
       for(const i of cell.ids){
          for(let a=0;a<16;a++)matrices[16*start+a]=M.array[16*i+a]
          for(let a=0;a<3;a++)colors[3*start+a]=C.array[3*i+a]
+         if(trees)trees[start]=original[i]
          start++
       }
       cell.to=start
@@ -60,7 +62,8 @@ export function groupInstances(mesh,counts){
 
 function compact(batch,view,eye,level,zoom,force){
    const {mesh,cells,matrices,colors}=batch
-   let changed=force
+   let changed=force||batch.dirty
+   batch.dirty=false
    for(const c of cells){
       const d=eye.distanceToSquared(c.sphere.center),r=c.sphere.radius
       // Nearby casters just behind the camera can cast into view. Always keep them.
@@ -98,9 +101,10 @@ export class MobileBatches{
     this.face=new Vector3()
     this.dir=new Vector3()
  }
- add(mesh,counts){
-   const batch=groupInstances(mesh,counts)
+ add(mesh,counts,trees=null){
+   const batch=groupInstances(mesh,counts,trees)
    if(batch)this.list.push(batch)
+   return batch
  }
  update(camera,level){
     if(!this.list.length)return

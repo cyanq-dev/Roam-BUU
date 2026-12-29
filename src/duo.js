@@ -152,6 +152,7 @@ export class Duo{
        return
     }
     if(!this.connected)return
+    if(p.t==='ride'){g.takeover.link.receive(p);return}
     if(p.t==='field'){this.fields?.receive(p);return}
     if(p.t==='identity'){
        this.nextIdentity={name:nickname(p.name),style:styleOf(p.style)}
@@ -159,6 +160,7 @@ export class Duo{
        const pose=readPose(p)
        if(!pose)return
        this.seen=p.n;this.actor.push(pose)
+       g.takeover.link.observe(pose)
        if(!this.host&&!this.onSite&&!g.busy&&!this.match&&pose.r===place(g)){
           this.onSite=meet(g,pose)
        }else if(!this.host&&this.separate&&!this.match&&!this.opening&&!g.busy){
@@ -169,7 +171,7 @@ export class Duo{
        this.heard=now();g.note(this.peerName,sayings[p.i],'friends')
     }else if(p.t==='invite'){
        const offer=requestFor(g,p.data)
-       if(!offer||this.pending||this.match||g.busy||g.room?.match||g.inPhoto||g.panel==='studio'||g.panel==='board'||this.opening||
+       if(!offer||g.takeover.locked||this.pending||this.match||g.busy||g.room?.match||g.inPhoto||g.panel==='studio'||g.panel==='board'||this.opening||
          typeof p.id!=='string'||!/^[AB]\d{1,10}$/.test(p.id)){
           this.send({t:'decline',id:typeof p.id==='string'?p.id.slice(0,11):''});return
        }
@@ -201,7 +203,7 @@ export class Duo{
  }
  propose(data){
     const option=requestFor(this.g,data)
-    if(!this.connected||!option||this.match||this.pending||this.opening)return false
+    if(!this.connected||!option||this.g.takeover.locked||this.match||this.pending||this.opening)return false
     const id=(this.host?'A':'B')+(++this.seq)
     this.pending={id,data:option,mine:true,at:now()}
     this.result=null;this.notice=''
@@ -272,6 +274,7 @@ export class Duo{
     }else if(message)g.note(message,'已回到校园漫游','friends')
  }
  clear(){
+    this.g.takeover.link.clear()
     this.epoch++
     this.connected=this.connecting=this.gotHello=this.gotReady=false
     if(this.match||this.opening)this.end()
@@ -287,9 +290,9 @@ export class Duo{
     this.net.stop('',true);this.clear()
     if(!silent){this.ui.close();this.g.note('已返回单人漫游')}
  }
- sendPose(){
+ sendPose(reliable=false){
     this.sent=now()
-    this.send({t:'move',n:++this.motion,...snapshot(this.g)},true)
+    this.send({t:'move',n:++this.motion,...snapshot(this.g)},!reliable)
  }
  motion=0
  tick(dt){
@@ -303,6 +306,8 @@ export class Duo{
        this.pingAt=t;this.net.flow.probe(t);this.send({t:'ping',at:t})
     }
     if(!this.connected||g.busy)return
+    g.takeover.link.watch()
+    if(g.takeover.link.ticket)return
     if(this.pending&&t-this.pending.at>60000)this.reply(false)
     if(this.opening&&t-this.started>50000){this.fail('等待好友超时');return}
     const m=this.match

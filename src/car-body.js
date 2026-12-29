@@ -109,11 +109,14 @@ export function carFits(space,pose,kit=0,dynamic=true){
 // square impact stops immediately and reversing is possible on the next tick.
 export function moveCar(space,v,dx,dz,fromYaw){
  const turn=wrap(v.yaw-fromYaw),length=Math.hypot(dx,dz)
+ // A stationary car must not creep when receiving a slightly overlapping
+ // pose from a lighter rider. Only a validated heavy impulse can move it.
+ if(!length&&!turn){v.contact=null;return false}
  const count=Math.max(1,Math.ceil((length+Math.abs(turn)*2.46)/.105))
  const sx=dx/count,sz=dz/count,da=turn/count
  const speed=Math.abs(v.speed),sign=Math.sign(v.speed)||1
  v.yaw=fromYaw
- let hit=false,angle=0,hitTag=null,normalX=0,normalZ=0
+ let hit=false,angle=0,hitTag=null,normalX=0,normalZ=0,block=null
  for(let i=0;i<count;i++){
     const x=v.x,z=v.z,yaw=v.yaw
     v.x+=sx;v.z+=sz;v.yaw+=da
@@ -123,7 +126,7 @@ export function moveCar(space,v,dx,dz,fromYaw){
     hit=true
     while(h&&steps++<6){
        const incidence=length>1e-7?clamp(-(dx*h.x+dz*h.z)/length,0,1):0
-       if(!hitTag||incidence>angle){angle=incidence;hitTag=h.block.tag;normalX=h.x;normalZ=h.z}
+       if(!hitTag||incidence>angle){angle=incidence;hitTag=h.block.tag;normalX=h.x;normalZ=h.z;block=h.block}
        // A late network sample can put another car deep inside the box.
        // Never allow a remote pose to teleport the local driver.
        if(h.depth>.19)break
@@ -158,6 +161,6 @@ export function moveCar(space,v,dx,dz,fromYaw){
  v.braking=angle>.32||v.braking
  const shell=carBody(v),across=normalX*shell.c-normalZ*shell.s,along=normalX*shell.s+normalZ*shell.c
  const u=-shell.hw*clamp(across*2,-1,1),w=-shell.hd*clamp(along*2,-1,1)
- v.contact={tag:hitTag,impact,angle,x:v.x+u*shell.c+w*shell.s,z:v.z-u*shell.s+w*shell.c}
+ v.contact={tag:hitTag,impact,angle,normalX,normalZ,block,x:v.x+u*shell.c+w*shell.s,z:v.z-u*shell.s+w*shell.c}
  return impact>3.6
 }

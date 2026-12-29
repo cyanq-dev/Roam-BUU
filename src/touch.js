@@ -247,7 +247,7 @@ export class TouchControls{
        this.prompt=prm+code
        prompt.hidden=!show
        if(show){
-          const icon=({sports:'flag',race:'timer',track:'timer',racket:'racket',football:'soccer',kick:'soccer',vehicle:'car',talk:'talk',enter:'door',basket:'ball'})[q.type]||'hand'
+          const icon=({sports:'flag',race:'timer',track:'timer',racket:'racket',football:'soccer',kick:'soccer',vehicle:'car',takeover:'car',talk:'talk',enter:'door',basket:'ball'})[q.type]||'hand'
           prompt.innerHTML=control(code,icon,prm,'primary-pad')+(q.type==='kick'?control('strongShot','bolt','强射'):'')
        }
     }
@@ -258,7 +258,10 @@ export class TouchControls{
    const menu=[['KeyM','map','地图'],['KeyJ','missions','活动'],['KeyB','album','相册'],['KeyT','sun','时段'],['KeyL','sound','音效'],['KeyR','repeat',g.race||g.hoops||g.sport||g.push?'重试':'回到起点']]
    if(!g.hoops&&!g.sport&&!g.race&&!g.push){
      menu.push(['KeyP','camera','相机'])
-     if(!g.room)menu.push(['KeyC','drone',g.flying?'回到地面':'航拍'],['KeyI','locate','认楼'])
+     if(!g.room){
+       const action=g.player.ride&&!g.flying?['KeyI','wrench','车辆维修']:['KeyI','locate','认楼']
+       menu.push(['KeyC','drone',g.flying?'回到地面':'航拍'],action)
+     }
      if(!g.flying&&!g.player.ride){
        if(!g.room)menu.push(['KeyG','scooter','叫电动车'],['KeyN','bicycle','叫自行车'],['findCar','car','找汽车'])
        menu.push(['KeyK','bolt','招式'],['KeyZ','person',g.life.low?'起身':'蹲下'],['KeyX','camera','自拍'])

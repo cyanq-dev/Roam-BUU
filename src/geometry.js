@@ -93,6 +93,7 @@ export class Brush{
    this.trash=new Set()
    this.origin=identity
    this.blocks=[]
+   this.grove=[];this.treeIndex=-1;this.impactFaces=[]
    this.glow=[]
    this.flags=[]
    this.tickers=[]
@@ -136,6 +137,17 @@ export class Brush{
      if(narrow>=2)tier=Math.min(v.x,v.y,v.z)<.035?2:1
    }else if(geo===coneGeo&&v.x<.074)tier=1
    else if(geo===this.foliageGeo)tier=b.tiers.length%5===3?1:0
+   // Retain the dimensions of low facade panels for damage decals, not
+   // a second render mesh or a raycast through the whole campus.
+   if(geo===boxGeo&&this.plan.id!=='inside'&&v.y>.37&&s.y-v.y*.5<1.4&&s.y+v.y*.5>.52&&
+      Math.max(v.x,v.z)>.31&&Math.abs(obj.rotation.x)<.002&&Math.abs(obj.rotation.z)<.002){
+      this.impactFaces.push(s.x,s.z,s.y,v.y,v.x,v.z,obj.rotation.y,Number(m===this.materials.glass))
+   }
+   if(this.treeIndex>=0&&(s.y>.52||geo===coneGeo||geo===cylinderGeo||m===this.materials.blob)){
+      // Index only the plant, not the grate or planter under it.
+      b.trees??=[]
+      b.trees[b.tiers.length]=this.treeIndex
+   }
    b.tiers.push(tier)
  }
  shape(geo,x,y,z,w,h,d,c,m='solid',angle=0,cast=true){
@@ -215,7 +227,8 @@ export class Brush{
  }
  block(x,z,w,d,h=30,tag='solid',angle=0,bottom=0){
    const pt=this.point(x,z)
-   this.blocks.push({...pt,w,d,h,tag,angle:this.origin.angle+angle,bottom})
+   this.blocks.push({...pt,w,d,h,tag,angle:this.origin.angle+angle,bottom,
+      treeIndex:tag==='tree'?this.treeIndex:undefined})
  }
  flush(){
    flushSurfaces(this)
@@ -224,11 +237,12 @@ export class Brush{
      const mesh=new T.InstancedMesh(b.geo,b.m,n)
      const a=mesh.instanceMatrix.array,colors=new Float32Array(3*n)
      let offset=0
-     const counts=[]
+     const counts=[],trees=b.trees?new Int32Array(n).fill(-1):null
      for(let q=0;q<3;q++){
         for(let i=0;i<n;i++){
           if(b.tiers[i]!==q)continue
           for(let j=0;j<16;j++)a[16*offset+j]=b.mat[16*i+j]
+          if(trees)trees[offset]=b.trees[i]??-1
           colors[3*offset]=b.color[3*i]
           colors[3*offset+1]=b.color[3*i+1]
           colors[3*offset+2]=b.color[3*i+2]
@@ -245,13 +259,19 @@ export class Brush{
      }
      mesh.castShadow=!!b.casts
      mesh.receiveShadow=true
-     this.mobileBatches?.add(mesh,counts)
+     const batch=this.mobileBatches?.add(mesh,counts,trees)
+     if(trees){
+        // A single shared pointer per batch. Only struck trees copy matrices.
+        const buf={mesh,batch,array:batch?.matrices||mesh.instanceMatrix.array}
+        for(let i=0;i<n;i++)if(trees[i]>=0)this.grove[trees[i]].push(buf,i*16)
+     }
      mesh.frustumCulled=true
      mesh.matrixAutoUpdate=false
      if(b.m===this.materials.blob)mesh.renderOrder=1
      this.group.add(mesh)
    }
    this.bins.clear()
+   this.impactFaces=new Float32Array(this.impactFaces)
  }
  update(dt,elapsed,cam){
    const q=this.stage.level

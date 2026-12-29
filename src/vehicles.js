@@ -9,6 +9,8 @@ import {PI,HALF,TAU,random,pick,clamp} from './math.js'
 import {vehicleBlock} from './physics.js'
 import {firstContact,footprintOverlap} from './car-body.js'
 import {laneStep} from './mobility.js'
+import {waitingSpots} from './takeover-plan.js'
+import {dent} from './crash-art.js'
 import {bicycle,pedalBike} from './bicycle.js'
 
 const tyre=0x1e2023,black=0x151c22,alloy=0xbbbdbf,lens=0xe6f5fd,ink=0x25313b,red=0xb22020
@@ -149,6 +151,7 @@ export function equipRide(v,stage,options){
  discard(v.root)
  for(const key of ['root','mat','wheels','shadow','carKit','paint','color','label','brakeM','crank','bars','pedals'])
     if(model[key]!==undefined)v[key]=model[key]
+ if(v.wear)dent(v)
  refreshVehicle(v,0)
 }
 export function refreshVehicle(v,dt){
@@ -161,7 +164,7 @@ export function refreshVehicle(v,dt){
  }
  if(v.brakeM)v.brakeM.color.setScalar(v.braking?2.85:1.06)
 }
-export function traffic(stage,p,parent,space){
+export function traffic(stage,p,parent,space,doors=[]){
  const container=group(parent),cars=[]
  const r=random(130+p.index)
  function align(v){
@@ -182,11 +185,32 @@ export function traffic(stage,p,parent,space){
       align(v);cars.push(v)
     }
  }
+ // These idling actors use the traffic collision list until the actual
+ // handover. The parking list, map and garage never treat them as empty.
+ for(const loc of waitingSpots(p,space,doors)){
+    cars.push(spawnVehicle({...loc,unit:-loc.waiting},container,stage))
+ }
+ for(const [i,v] of cars.entries())v.driverSeed=107+134*p.index+3*i
  const blocks=cars.map(vehicleBlock)
- return {cars,container,blocks,update(dt,focus,people,parked,player){
+ return {cars,container,blocks,
+    detach(v){
+       const i=cars.indexOf(v)
+       if(i<0)return false
+       cars.splice(i,1);blocks.splice(i,1)
+       if(v.lane){plate(v.root,.499,2.164);plate(v.root,.46,-2.173,PI)}
+       v.home={x:v.x,z:v.z,yaw:v.yaw,type:v.type,color:v.stock}
+       v.lane=null;v.waiting=0;v.held=false;v.braking=false
+       parent.add(v.root);v.root.visible=true
+       return true
+    },update(dt,focus,people,parked,player,guard){
     const hero=player.ride?vehicleBlock(player.ride):null
     for(let i=0;i<cars.length;i++){
-       const v=cars[i],lastX=v.x
+       const v=cars[i],lastX=v.x,was=v.speed
+       if(v.waiting||v.held||v.dislodged||v.drift||v.speed===0&&v.holdTime>0){
+          if(!v.held&&v.holdTime>0)v.holdTime-=dt
+          v.root.visible=!!v.held||Math.hypot(v.x-focus.x,v.z-focus.z)<158
+          continue
+       }
        laneStep(v,cars,people,parked,player,dt)
        const l=v.lane.route[0].x,r=v.lane.route.at(-1).x,edge=v.sign>0?l:r
        if(v.x>r||v.x<l){
@@ -197,10 +221,13 @@ export function traffic(stage,p,parent,space){
        // chassis before advancing onto a crossing or around a bend.
        const next=vehicleBlock(v)
        if((space&&firstContact(space,next,true,false,false))||
-          (hero&&footprintOverlap(next,hero))||blocks.some((other,j)=>j!==i&&
+          (hero&&footprintOverlap(next,hero))||(guard&&footprintOverlap(next,guard))||blocks.some((other,j)=>j!==i&&
             Math.abs(other.x-next.x)<5&&Math.abs(other.z-next.z)<5&&footprintOverlap(next,other))){
           v.x=lastX;v.speed=0;v.braking=true;align(v)
        }else Object.assign(blocks[i],next)
+       // Hold an actual stop long enough for someone at the front to step
+       // around to the driver's side. A slowly moving car stays off limits.
+       if(was!==0&&v.speed===0&&Math.hypot(player.x-v.x,player.z-v.z)<8)v.holdTime=4.5
        v.root.visible=Math.hypot(v.x-focus.x,v.z-focus.z)<158
        if(v.root.visible)refreshVehicle(v,dt)
     }

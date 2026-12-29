@@ -37,6 +37,8 @@ const panelCodes={Tab:'campus',KeyM:'map',KeyJ:'missions',KeyB:'album',KeyH:'set
 import {dotsKey,handleDots} from './braille.js'
 import {roomKeys} from './friend-ui.js'
 import {openStudio} from './studio.js'
+import {wear} from './crash-physics.js'
+import {REPAIR_SECONDS} from './crashes.js'
 const gameCodes=new Set('Tab Enter Escape Space Backspace KeyI KeyQ KeyX KeyY KeyZ Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Numpad1 Numpad2 Numpad3 Numpad4 Numpad5 Numpad6 Numpad7 Numpad8 Numpad9 KeyK ArrowUp ArrowDown ArrowRight ArrowLeft KeyW KeyA KeyS KeyD KeyP KeyF KeyE KeyG KeyT KeyU KeyL KeyV KeyC KeyR KeyH KeyJ KeyM KeyB KeyN ShiftLeft ShiftRight ControlLeft ControlRight'.split(' '))
 gameCodes.add('KeyO');gameCodes.add('F2');gameCodes.add('F3')
 gameCodes.add('Digit0')
@@ -79,7 +81,10 @@ export class UI{
         <div id="interact"></div>
         <div id="keys"></div>
         <div id="skillHUD" hidden></div>
-        <div id="speed"></div>
+        <div id="vehicleReadout">
+           <button id="carHealth" data-do="key:KeyI" hidden></button>
+           <div id="speed"></div>
+        </div>
         <div id="counter"></div>
         <div id="sportHUD" hidden></div>
         <div id="robotHud" hidden></div>
@@ -203,7 +208,8 @@ export class UI{
          return
       }
       if(e.metaKey||e.altKey||!gameCodes.has(e.code))return
-     if(e.ctrlKey&&!g.flying&&e.code!=='ControlLeft'&&e.code!=='ControlRight')return
+     if(e.ctrlKey&&!g.flying&&e.code!=='ControlLeft'&&e.code!=='ControlRight'&&
+        !(!g.panel&&g.life.low&&['KeyW','KeyA','KeyS','KeyD'].includes(e.code)))return
      if(e.target?.tagName==='INPUT'&&e.code.startsWith('Arrow'))return
      e.preventDefault()
      const before=g.panel
@@ -279,6 +285,7 @@ export class UI{
  }
  handle(action){
    const g=this.G
+   if(g.takeover.locked&&!g.panel)return
    const [a,id]=action.split(':')
    if(a==='friends'){g.duo?.open();return}
    if(g.duo?.match&&['sports','settings','challenges','cancelAct','more','map','campus','studio','missions','album','reset'].includes(a)){g.duo.open('match');return}
@@ -344,6 +351,7 @@ export class UI{
     case 'zoom':this.map.zoomBy(i);break
     case 'center':this.map.reset();break
     case 'findCar':this.map.findCar();break
+    case 'findDriver':this.map.findDriver();break
     case 'locate':this.map.center={x:g.room?.prev.x??g.player.x,z:g.room?.prev.z??g.player.z};this.map.zoom=Math.max(1.65,this.map.zoom);this.map.draw();break
     case 'ok':this.done?.();break
     case 'cancel':this.close();break
@@ -443,6 +451,7 @@ export class UI{
  }
  tick(){
    const g=this.G,p=g.plan,player=g.player,ride=player.ride
+   if(g.takeover.scene)return
    this.photoUI()
    if(robotHUD(this))return
    if(g.inPhoto){
@@ -474,6 +483,20 @@ export class UI{
    this.displayHints(ball)
    if(!this.touch)skillHUD(g,$('skillHUD'))
    this.updateTags()
+   const health=$('carHealth'),hp=100-wear(ride)
+   health.hidden=!ride||hp>=100||!!g.flying||!!g.sport||!!g.race||!!g.duo?.match
+   if(!health.hidden){
+      const still=!ride.drift&&ride.speed===0
+      const job=g.world.crashes.service,fixing=job?.vehicle===ride
+      const seconds=fixing?(Math.max(1,Math.ceil((REPAIR_SECONDS-job.elapsed)*10-1e-8))/10).toFixed(1):''
+      health.style.setProperty('--life',(fixing?100*job.elapsed/REPAIR_SECONDS:hp)+'%')
+      health.classList.toggle('critical',hp<20)
+      health.classList.toggle('repairing',fixing)
+      health.disabled=!still||fixing
+      const label=fixing?'维修中 '+seconds+' 秒':'车况 '+hp+'%'
+      const help=fixing?'车况 '+hp+'%':still?K('I')+'维修 '+REPAIR_SECONDS+' 秒':'停稳后维修'
+      html(health,I('wrench',18)+'<b>'+label+'</b><span>'+help+'</span><i></i>')
+   }
    $('speed').hidden=!ride||!!g.flying||g.fp&&ride.type==='car'
    if(ride){
       const crash=ride.crash&&g.t-ride.crash.at<.8&&g.t>=ride.crash.at
@@ -555,7 +578,7 @@ export class UI{
    $('interact').classList.toggle('lookingDown',!!g.room&&g.fp&&g.cam.pitch>.96)
    $('interact').hidden=!!g.skills.current||!!v&&!['sports','challenge'].includes(q?.type)||!q||q.type==='camera'&&!g.guide||q.type==='kick'&&!!ball
    if(q)html($('interact'),btn('key:'+({E:'KeyE',F:'KeyF',P:'KeyP',Enter:'Enter','空格':'Space'}[q.key]),q.text,K(q.key)+q.text,'prompt'))
-   const actions=g.push?[['W','推车'],['AD','转向'],['S','倒车'],['Shift','加速'],['R','重试'],['Esc','离开']]:g.hoops?[['R','重试'],['Esc','离开球场']]:g.flying?[['WASD','移动'],['I','认楼'],['P','拍照'],['C','返回']]:v?[['WASD','驾驶'],['空格','刹车'],['V','视角'],['F','下车'],['M','地图']]:g.room?[['WASD','移动'],['V','视角'],['Q','动作'],['X','自拍'],['P','相机'],['⌫','返回']]:g.race?[['Shift','冲刺'],['R','重试'],['J','活动']]:[['WASD','移动'],['Shift','奔跑'],['Alt','光标'],['Q','动作'],['X','自拍'],['M','地图'],['J','活动']]
+   const actions=g.push?[['W','推车'],['AD','转向'],['S','倒车'],['Shift','加速'],['R','重试'],['Esc','离开']]:g.hoops?[['R','重试'],['Esc','离开球场']]:g.flying?[['WASD','移动'],['I','认楼'],['P','拍照'],['C','返回']]:v?[['WASD','驾驶'],['空格','刹车'],['V','视角'],['F','下车'],['M','地图']]:g.room?[['WASD','移动'],['V','视角'],['Q','动作'],['X','自拍'],['P','相机'],['⌫','返回']]:g.race?[['Shift','冲刺'],['R','重试'],['J','活动']]:[['WASD','移动'],['Shift','奔跑'],['Ctrl','蹲下'],['Alt','光标'],['Q','动作'],['X','自拍'],['M','地图'],['J','活动']]
    if(g.skills.canKick){
       actions.splice(0,actions.length,['WASD','骑行'],['空格','刹车'],['M','地图'],['Q','左踹'],['E','右踹'],['V','视角'],['F','下车'])
       if(q?.type==='drop')actions.push(['Enter','交付'])
@@ -638,6 +661,7 @@ export class UI{
  }
  url(item){const url=URL.createObjectURL(item.blob);this.urls.push(url);return url}
  pause(which){
+   if(this.G.takeover?.locked)this.G.takeover.abort()
    this.endStudio?.()
    const g=this.G
    this.notes.replaceChildren()
@@ -722,10 +746,12 @@ export class UI{
     const catalog=catalogFor(g)
     const tabs=btn('mapList:0','留影点','留影 <em>'+g.count+' / '+p.stops.length+'</em>','mapTab')+btn('mapList:1','建筑目录','建筑 <em>'+catalog.length+'</em>','mapTab')+btn('mapList:2','运动场地','运动','mapTab')
     const list=catalog.map(({i,b,title,label})=>btn('building:'+i,title,(b.code?'<b>'+b.code+'</b>':'')+'<span>'+b.name+'</span><small>'+label+'</small>','mapItem')).join('')
-    const parking=g.world.cars.some(c=>c.type==='car'&&c!==g.player.ride)
-    const tools='<div class="actions">'+(parking?button('findCar','找汽车','car'):'')+button('campus','切换校区','swap')+'</div>'
+    const parking=g.world.cars.some(c=>c.type==='car'&&!c.away&&!c.drift&&c!==g.player.ride)
+    const rides=(parking?button('findCar','找汽车','car'):'')+(g.takeover.waiting().length?button('findDriver','找驾驶员','person'):'')
+    const tools=this.touch?'':'<div class="actions">'+rides+button('campus','切换校区','swap')+'</div>'
+    const touchRides=this.touch&&rides?'<div class="mapRides">'+rides+'</div>':''
     $('content').innerHTML=this.section(p.name+'校区','选「建筑」搜楼号，或直接点地图。拖动平移，滚轮缩放。',tools)+
-     '<div class="mapLayout"><div class="mapBox"><canvas id="largeMap"></canvas><div class="mapTools">'+iconBtn('zoom:1.35','放大','plus')+iconBtn('zoom:0.75','缩小','minus')+iconBtn('locate','我的位置','locate')+iconBtn('center','全图','fullscreen')+'</div>'+
+     '<div class="mapLayout"><div class="mapBox"><canvas id="largeMap"></canvas>'+touchRides+'<div class="mapTools">'+iconBtn('zoom:1.35','放大','plus')+iconBtn('zoom:0.75','缩小','minus')+iconBtn('locate','我的位置','locate')+iconBtn('center','全图','fullscreen')+'</div>'+
      '<div class="legend"><span>'+I('compass',14)+' 我的位置</span><span>'+I('camera',16)+' 留影点</span><span>'+I('car',16)+' 载具</span></div></div>'+
      '<aside class="locations"><div class="mapTabs">'+tabs+'</div><div class="scrollList" id="landmarks">'+side+'</div>'+
      '<div id="structures" hidden><input type="search" id="buildingSearch" maxlength="40" autocomplete="off" aria-label="搜索建筑" placeholder="搜楼号、楼名或场馆"><div class="scrollList">'+list+'<p id="noStructure" hidden>没有匹配的建筑</p></div></div>'+
@@ -882,13 +908,13 @@ export class UI{
  settings(){
     const g=this.G,s=g.settings
     const items=[
-     ['W A S D','行走或驾驶'],['Shift','按住奔跑'],['空格','跳跃或刹车'],['移动鼠标','自由转向'],['按住 Alt','临时显示光标'],['滚轮','远近或变焦'],['↑ ↓ ← →','转动或低头'],['V','切换人称'],['E','交谈、入座或互动'],['Q','动作轮盘 / 1–8'],['K','近身招式 / 1–9'],['Z','蹲下或站起'],['X','自拍或合影'],['Y','品尝已取的餐饮'],['退格','离开室内'],['F','上下车'],['G / N','叫电动车 / 自行车'],['Q / E','骑行左踹 / 右踹'],['左 / 右键','锁定后出招或侧踹'],['C','航拍或返回'],['I','认楼 / 阅读灯'],['P','取景与拍照'],['T','切换时段'],['R','返回起点或重试'],['U','隐藏或恢复界面'],['L','开关音效'],['Esc','释放鼠标或暂停'],['F11',desktop?'窗口或全屏':'浏览器全屏']
+     ['W A S D','行走或驾驶'],['Shift','按住奔跑'],['空格','跳跃或刹车'],['移动鼠标','自由转向'],['按住 Alt','临时显示光标'],['滚轮','远近或变焦'],['↑ ↓ ← →','转动或低头'],['V','切换人称'],['E','交谈、入座或互动'],['Q','动作轮盘 / 1–8'],['K','近身招式 / 1–9'],['Ctrl / Z','蹲下或站起'],['X','自拍或合影'],['Y','品尝已取的餐饮'],['退格','离开室内'],['F','上下车 / 停稳后接管'],['G / N','叫电动车 / 自行车'],['Q / E','骑行左踹 / 右踹'],['左 / 右键','锁定后出招或侧踹'],['C','航拍或返回'],['I','认楼 / 阅读灯 / 停车维修'],['P','取景与拍照'],['T','切换时段'],['R','返回起点或重试'],['U','隐藏或恢复界面'],['L','开关音效'],['Esc','释放鼠标或暂停'],['F11',desktop?'窗口或全屏':'浏览器全屏']
     ]
    items.push(['O','校园运动场'],['0','开放挑战'],['F3','造型工坊'])
    items.push(['空格 / Shift + 空格','靠近足球射门 / 强射'])
    const options=(a,list,value)=>'<div class="segments">'+list.map((k,i)=>btn(a+':'+i,k,k,i===value?'active':'')).join('')+'</div>'
    const hints=(this.touch?[
-      ['左摇杆','轻推慢走，推到底奔跑'],['右侧滑动','环顾四周、瞄准'],['双指捏合','调整距离或取景'],['地图','轻触左上角小地图'],['···','叫车、航拍、自拍等'],['驾驶','前后加减速，左右转向'],['互动','靠近后点金色按钮'],['运动','选择赛场和参赛方式']
+      ['左摇杆','轻推慢走，推到底奔跑'],['右侧滑动','环顾四周、瞄准'],['双指捏合','调整距离或取景'],['地图','轻触左上角小地图'],['···','叫车、航拍、自拍等'],['驾驶','前后加减速，左右转向'],['互动','靠近后点金色按钮'],['维修','停稳后点车况条'],['运动','选择赛场和参赛方式']
    ]:items).map(([k,t])=>'<div>'+K(k)+'<span>'+t+'</span></div>').join('')
     const style=jackets.map((c,i)=>btn('look:'+i,'造型 '+(i+1),'<i style="--color:#'+c.toString(16).padStart(6,'0')+'"></i>'+(i===s.look?I('check',16):''),'swatch')).join('')
     const fps=g.stage.budget.fps,scene=g.stage.renderer.domElement

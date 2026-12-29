@@ -310,9 +310,16 @@ export class CampusMap{
     if(!point)this.zoom=Math.max(this.zoom,1.43)
     this.select(approachBuilding(this.game,block,point),!point)
  }
+ findDriver(){
+    const game=this.game,list=game.takeover.waiting()
+    if(!list.length)return
+    const next=(list.findIndex(v=>v.waiting===this.sel?.pickup)+1)%list.length
+    this.zoom=Math.max(this.zoom,1.7)
+    this.select(game.takeover.destination(list[next]),true)
+ }
  findCar(){
     const g=this.game,pt=g.room?.prev||g.player
-    const available=g.world.cars.filter(c=>c.type==='car'&&c!==pt.ride).sort((a,b)=>dist(pt,a)-dist(pt,b))
+    const available=g.world.cars.filter(c=>c.type==='car'&&!c.away&&!c.drift&&c!==pt.ride).sort((a,b)=>dist(pt,a)-dist(pt,b))
     if(!available.length)return
     const previous=available.indexOf(g.world.cars[this.sel?.parked])
     const car=available[(previous+1)%available.length]
@@ -375,7 +382,7 @@ export class CampusMap{
    }else drawPath(c,G.sport?.line||G.line,project)
    this.carsShown=[]
    for(const [i,v] of G.world.cars.entries()){
-     if(v===G.player.ride||this.sel?.parked===i)continue
+     if(v.away||v.drift||v===G.player.ride||this.sel?.parked===i)continue
      const a=project(v)
      if(layout.reserve(a.x,a.z,17,17)){
         parking(c,a.x,a.z,v.type==='car')
@@ -430,4 +437,3 @@ export class CampusMap{
  }
 }
 const ler=(a,b,k)=>a+(b-a)*k
-
