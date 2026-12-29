@@ -25,7 +25,7 @@ def contents(player=False,web=False):
         return files
     files.extend(ROOT / s for s in ('README.md','package.json','package-lock.json','.gitignore',
                               'desktop/Campus.cs','desktop/build.ps1','desktop/app.manifest','desktop/campus.ico',
-                              'desktop/Phone.cs','desktop/PlayWindow.cs','desktop/RoomBridge.cs','desktop/build-phone.ps1','desktop/phone/QRCoder.dll',
+                              'desktop/Phone.cs','desktop/PlayWindow.cs','desktop/RoomBridge.cs','desktop/RemoteRoom.cs','desktop/build-phone.ps1','desktop/phone/QRCoder.dll',
                               'docs/验证记录.md','previews/index.html','previews/近身招式演示.mp4','previews/骑行侧踹演示.mp4',
                               'previews/校园运动实机.mp4','previews/机器人足球实机.mp4','previews/开放挑战实机.mp4'))
     patterns={'src':('*.js','*.css','*.html'), 'assets':('*.jpg','*.hdr','booster.json','lineup-*.webp'),

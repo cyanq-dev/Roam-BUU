@@ -32,6 +32,7 @@ import {student,pose,pedestrians,shadowShape} from './people.js'
 import {styleOf,loadStyle,storeStyle,portraitData} from './style-book.js'
 import {spawnVehicle,refreshVehicle,traffic,equipRide} from './vehicles.js'
 import {discard} from './sculpt.js'
+import {burst} from './play-art.js'
 import {Collision,Routes,drive,lengthOf} from './physics.js'
 import {outfit} from './maker.js'
 import {CampusLife} from './life.js'
@@ -59,8 +60,8 @@ function createWorld(stage,index){
  g.flush()
  const moving=new T.Group()
  const cars=p.vehicles.map(v=>spawnVehicle(v,moving,stage))
- const roadCars=traffic(stage,p,moving)
  const space=new Collision(p,g.blocks)
+ const roadCars=traffic(stage,p,moving,space)
  space.setVehicles(cars)
  space.traffic=roadCars.blocks
  const routes=new Routes(space)
@@ -345,6 +346,10 @@ export class Game{
       c.pull=d<c.pull?d:damp(c.pull,d,9.6,dt)
       pos={x:base.x+delta.x*c.pull,y:Math.max(low+.37,base.y+delta.y*c.pull),z:base.z+delta.z*c.pull}
       fov+=riding?Math.min(7,Math.abs(riding.speed)*.38):clamp(p.speed-3,0,3)*.9
+   }
+   if(car&&riding.crash&&!this.inPhoto&&!this.flying){
+      const q=(this.t-riding.crash.at)/.26
+      if(q>=0&&q<1)fov+=riding.crash.power*Math.sin(PI*q)*(1-q)*4
    }
    if(this.inPhoto)fov=this.photoFov
    if(camera.aspect<1)fov+=this.inPhoto?0:10
@@ -1056,7 +1061,15 @@ export class Game{
         this.lastBump=this.t
      }
      if(collision&&this.t>(this.lastThump||0)+.52){
-       this.audio.noise(550,.28,.55);this.lastThump=this.t
+       this.lastThump=this.t
+       if(v.type==='car'&&v.contact){
+          const h=v.contact,power=clamp(h.impact/24,.2,1)
+          v.crash={at:this.t,power,kind:h.tag==='tree'?'树干':h.tag==='vehicle'?'车辆':h.tag==='building'?'建筑':'障碍物'}
+          this.audio.noise(h.tag==='tree'?323:645,.17+power*.11,.22+power*.32)
+          this.audio.tone(97,45,.19,.085*power)
+          this.world.bumper??=burst(this.world.moving)
+          this.world.bumper.emit(h.x,.46,h.z,h.tag==='tree'?0xf1c579:0xff943e)
+       }else this.audio.noise(550,.28,.55)
      }
      if(this.t>c.lockedUntil&&Math.abs(v.speed)>.03)c.yaw+=wrap(v.yaw-c.yaw)*(1-Math.exp(-dt*(c.first?15:5.2)))
      Object.assign(p,{x:v.x,z:v.z,y:.062,yaw:v.yaw,speed:Math.abs(v.speed),vx:0,vz:0})
@@ -1116,6 +1129,7 @@ export class Game{
     if(this.skills.current||this.skills.rideKick)this.skills.contact()
     this.updateCamera(dt)
     this.world.street.update(this,dt)
+    this.world.bumper?.update(dt)
     if(this.sport?.done){if(this.duo?.match)this.duo.match.done();else leaveEvent(this,true);return}
     this.raceUpdate(dt)
     this.room?.lunch?.(this.t,this)
@@ -1183,4 +1197,3 @@ export class Game{
     }
  }
 }
-

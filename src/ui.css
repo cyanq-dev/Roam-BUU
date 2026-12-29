@@ -68,8 +68,10 @@ html:fullscreen,html:fullscreen body{width:100%;height:100%;background:#101c27}
 .key{display:flex;gap:6px;align-items:center;color:#f4f6f6;font-size:13px;white-space:nowrap;font-weight:500}
 .key kbd{font-size:12px;line-height:1.3;min-width:22px;border-color:#ffffffb3}
 button.key:hover{color:var(--sun)}
-#speed{position:absolute;bottom:calc(var(--gap) + 68px);right:var(--safe);display:flex;gap:13px;align-items:center;text-shadow:0 3px 12px #0a12189c}
+#speed{position:absolute;bottom:calc(var(--gap) + 68px);right:var(--safe);display:flex;gap:13px;align-items:center;text-shadow:0 3px 12px #0a12189c;border:1px solid #ecf6ff26;background:linear-gradient(115deg,#102236b8,#081726e6);padding:5px 14px 5px 10px;border-radius:12px;box-shadow:0 3px 9px #04102321;font-variant-numeric:tabular-nums}
+#speed.bump{background:linear-gradient(115deg,#492211c9,#190e0aed);border-color:#ffbd728f}
 #speed b{font:900 italic clamp(46px,4.3vw,70px)/1 Arial;letter-spacing:-.045em}
+#speed.bump b,#speed.bump span{color:#ffbd72}
 #speed div{font:700 15px/1.2 var(--mono);color:var(--sun)}
 #speed span{display:block;font-size:13px;color:white;margin-top:3px}
 #interact{position:absolute;bottom:16.5%;left:50%;transform:translateX(-50%)}
@@ -727,5 +729,3 @@ body:has(#shooting:not([hidden])) #keys{left:var(--safe);right:auto}
  .skillBook header{padding-bottom:10px}.skillBook header small{display:none}
  .skillChoice{padding-block:10px}.skillChoice .motion{width:38px}.skillBook p{font-size:12px}
 }
-
-

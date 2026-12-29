@@ -33,12 +33,12 @@ export class Duo{
  get ui(){return this.g.ui}
  get peer(){return this.actor?.latest}
  get playing(){return this.connected&&this.match?.active}
- start(){
-   const hash=codeIn(location.hash)
-   if(hash&&hash.startsWith('BUU2A')){
+ start(fragment=location.hash){
+   const hash=codeIn(fragment)
+   if(hash&&/^BUU2[ARL]/.test(hash)){
       this.importCode=hash
-      try{history.replaceState(null,'',location.pathname+location.search)}catch{}
-      this.open('accept')
+      if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+      this.open(hash.startsWith('BUU2A')?'accept':'relayJoin')
    }else if(this.lan){this.open('lan');this.net.lan()}
  }
  open(page){
@@ -62,7 +62,20 @@ export class Duo{
  send(data,fast=false){return this.net.send(data,fast)}
  transport(type,data){
     const g=this.g
-    if(type==='seat'){
+    if(type==='route'){
+       if(!this.connected||data==='idle')return
+       this.ping=this.pingAt=0
+       this.net.flow.probes.length=0
+       if(this.dialog==='connected')this.refresh()
+       if(!g.panel){
+          if(data==='invited')g.note('好友想尝试直连',this.ui.touch?'点联机选择是否同意':'按 F2 选择是否同意','friends')
+          else if(data==='direct')g.note('已切到直连','中转房间保持待命','friends')
+          else if(data==='failed'||data==='off')g.note('仍在原房间','继续使用临时中转','friends')
+       }
+    }else if(type==='retry'){
+       this.notice='首次连接未接通，正在重试同一房间…'
+       this.refresh()
+    }else if(type==='seat'){
        this.notice=data?'你是房主，等待好友加入':'已找到房间'
        this.dialog='wait';this.refresh()
     }else if(type==='open'){
@@ -71,10 +84,13 @@ export class Duo{
        this.last=now();this.lastHello=0;this.sent=0;this.seen=-1
        this.hello()
     }else if(type==='end'){
+       const retry=!this.connected&&(data.kind==='rtc'||data.kind==='relay')
+       const pending=retry&&data.kind==='relay'?this.importCode:null
        this.clear()
-       this.notice=data;this.dialog='home'
+       this.importCode=pending
+       this.notice=data.reason;this.dialog=retry?'recover':'home'
        if(g.panel==='friends')this.refresh()
-       else g.note('联机已结束',data,'friends')
+       else g.note('联机已结束',data.reason,'friends')
     }else if(type==='packet')this.packet(data)
  }
  hello(){
@@ -127,7 +143,12 @@ export class Duo{
     if(p.t==='ready'){this.gotReady=true;return}
     if(p.t==='ping'){if(Number.isFinite(p.at))this.send({t:'pong',at:p.at});return}
     if(p.t==='pong'){
-       if(p.at===this.pingAt)this.ping=Math.round(Math.max(0,now()-this.pingAt))
+       const measured=this.net.flow.reply(p.at,now())
+       if(measured){
+          this.ping=measured
+          const label=document.getElementById('roomLatency')
+          if(label)label.textContent=this.net.linkName+' · '+measured+' ms'
+       }
        return
     }
     if(!this.connected)return
@@ -274,12 +295,12 @@ export class Duo{
  tick(dt){
     if(!this.net.ready)return
     const t=now(),g=this.g
-    if(t-this.last>23000||this.net.disconnectedAt&&t-this.net.disconnectedAt>11500){
+    if(t-this.last>30000||this.net.disconnectedAt&&t-this.net.disconnectedAt>18000){
        this.net.stop('长时间未收到好友消息，已恢复单人');return
     }
-    if(!this.gotReady&&t-this.lastHello>1100)this.hello()
+    if(!this.gotReady&&t-this.lastHello>(this.net.viaRelay?4200:1100))this.hello()
     if(!this.pingAt||t-this.pingAt>2400){
-       this.pingAt=t;this.send({t:'ping',at:t})
+       this.pingAt=t;this.net.flow.probe(t);this.send({t:'ping',at:t})
     }
     if(!this.connected||g.busy)return
     if(this.pending&&t-this.pending.at>60000)this.reply(false)
@@ -291,7 +312,9 @@ export class Duo{
     }
     if(!m)this.fields?.tick(dt)
     if(m?.active)m.tick(dt)
-    if(t-this.sent>(g.panel?370:56)&&(!m?.ownsActors||t-this.sent>450))this.sendPose()
+    const relay=this.net.viaRelay&&!this.net.trial?.active
+    const every=relay&&m?.ownsActors?1850:relay&&m?.play?.remotePosition?1200:g.panel?370:m?.ownsActors?450:relay?74:56
+    if(t-this.sent>every)this.sendPose()
     this.actor?.tick(Math.min(.15,dt),!!m?.ownsActors)
     if(this.lastBadge&&t-this.lastBadge<95)return
     this.lastBadge=t

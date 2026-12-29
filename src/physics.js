@@ -2,16 +2,18 @@ import {stairHeight,stairLink} from './levels.js'
 import {terraceHeight} from './humanities-site.js'
 import {PI,TAU,HALF,vec,clamp,lerp,dist,walk,rotate,contains,aim,segmentDistance} from './math.js'
 import {perimeter,pointInside,relative,extents} from './outlines.js'
+import {carBody,moveCar,CAR_LIMIT,CAR_REVERSE} from './car-body.js'
 const EPS=.00001
 
 function compileBlock(b){
  const c=Math.cos(b.angle||0),s=Math.sin(b.angle||0),hw=b.w*.5,hd=b.d*.5
  const edges=b.ring?perimeter(b.ring).map(e=>compileBlock({...e,w:e.len,d:.002,h:b.h,bottom:b.bottom})):undefined
- return {...b,c,s,hw,hd,edges,bottom:b.bottom??0,h:b.h??20,ex:Math.abs(c)*hw+Math.abs(s)*hd,ez:Math.abs(s)*hw+Math.abs(c)*hd}
+ const radius=b.tag==='tree'?Math.min(hw,hd):0
+ return {...b,c,s,hw,hd,edges,radius,bottom:b.bottom??0,h:b.h??20,ex:Math.abs(c)*hw+Math.abs(s)*hd,ez:Math.abs(s)*hw+Math.abs(c)*hd}
 }
 export function vehicleBlock(v){
- const car=v.type==='car'
- return compileBlock({x:v.x,z:v.z,w:car?1.81:.59,d:car?4.23:1.88,h:car?1.52:1.24,angle:-v.yaw,tag:'vehicle',v})
+ if(v.type==='car')return carBody(v)
+ return compileBlock({x:v.x,z:v.z,w:.59,d:1.88,h:1.24,angle:-v.yaw,tag:'vehicle',v})
 }
 // Resolve swept player and vehicle circles against the nearest boundary, even
 // in a concave return. The bounding rectangle is only a broad-phase test.
@@ -40,6 +42,15 @@ function adjust(a,b,r,push){
  const dx=a.x-b.x,dz=a.z-b.z
  if(Math.abs(dx)>=b.ex+r||Math.abs(dz)>=b.ez+r)return false
  if(b.ring)return polygonContact(a,b,r,push)
+ if(b.radius){
+   const d=dx*dx+dz*dz,reach=b.radius+r
+   if(d>=reach*reach)return false
+   if(push){
+      if(d<1e-12)a.x+=reach+.0002
+      else{const k=(reach+.0002)/Math.sqrt(d)-1;a.x+=dx*k;a.z+=dz*k}
+   }
+   return true
+ }
  const x=dx*b.c-dz*b.s,z=dx*b.s+dz*b.c
  let sx=x-clamp(x,-b.hw,b.hw),sz=z-clamp(z,-b.hd,b.hd)
  const d2=sx*sx+sz*sz
@@ -117,6 +128,7 @@ export class Collision{
      }
    }
    if(vehicles&&this.trolley&&fn(this.trolley))return true
+   if(vehicles&&this.guest&&fn(this.guest))return true
    if(vehicles)for(const b of this.vehicles)if(fn(b))return true
    return false
  }
@@ -180,7 +192,7 @@ export class Collision{
            if(halfAxis)for(const o of this.barriers)if(adjust(a,o,r,true))nudged=true
            // Moving cars don't rebuild the long-range route grid on each frame.
            if(vehicles&&y<1.56)for(const o of this.traffic){
-             if(Math.abs(a.z-o.z)<1+r&&adjust(a,o,r,true))nudged=true
+             if(Math.abs(a.z-o.z)<o.ez+r&&adjust(a,o,r,true))nudged=true
            }
            const B=this.bounds
            a.x=clamp(a.x,B.x-B.w/2+r,B.x+B.w/2-r)
@@ -377,10 +389,11 @@ export class Routes{
 }
 export const lengthOf=points=>points.reduce((sum,p,i)=>i?sum+dist(p,points[i-1]):sum,0)
 export function drive(v,throttle,turn,handbrake,dt,space){
-  const car=v.type==='car',r=car?.93:.33,ax=car?1.17:.586
-  const bike=v.type==='bicycle',max=car?22.5:bike?8.2:13.6
-  const old=v.speed
-  const target=throttle>0?max:throttle<0?-max*.37:0
+  const car=v.type==='car',bike=v.type==='bicycle',max=car?CAR_LIMIT:bike?8.2:13.6
+  const reverse=car?CAR_REVERSE:max*.37
+  const old=v.speed=clamp(v.speed,-reverse,max)
+  if(dt<=0)return false
+  const target=throttle>0?max:throttle<0?-reverse:0
   const rate=handbrake?(bike?14:24):(!throttle?(bike?1.52:3.45):old*target<0?16:car?8.9:bike?3.84:6.72)
    if(bike)v.pedalling=!handbrake&&!!throttle&&old*throttle>=0
   v.speed+=clamp((handbrake?0:target)-v.speed,-rate*dt,rate*dt)
@@ -389,8 +402,9 @@ export function drive(v,throttle,turn,handbrake,dt,space){
   const traction=clamp(Math.abs(v.speed)/(car?4:2.1),0,1)
   v.yaw+=v.steer*(car?1.64:2.2)*Math.sign(v.speed)*traction*(1-.32*Math.abs(v.speed)/max)*(handbrake?1.54:1)*dt
   const dx=v.speed*Math.sin(v.yaw)*dt,dz=-v.speed*Math.cos(v.yaw)*dt
+  if(car)return moveCar(space,v,dx,dz,y0)
   const x=v.x,z=v.z
-  const hit=space.move(v,dx,dz,r,ax,.05,car?1.56:1.92)
+  const hit=space.move(v,dx,dz,.33,.586,.05,1.92)
   if(hit){
     const moved=((v.x-x)*Math.sin(v.yaw)-(v.z-z)*Math.cos(v.yaw))/dt
     if(Math.abs(moved)<Math.abs(v.speed)*.42){

@@ -37,7 +37,7 @@ internal sealed class RoomBridge : IDisposable {
         }
         return "";
     }
-    internal bool Upgrade(TcpClient client,NetworkStream stream,string[] headers,string origin){
+    internal bool Upgrade(TcpClient client,NetworkStream stream,string[] headers,string origin,string protocol=null){
         if(Header(headers,"Origin")!=origin||Header(headers,"Sec-WebSocket-Version")!="13"||
            !Header(headers,"Upgrade").Equals("websocket",StringComparison.OrdinalIgnoreCase)||
            Header(headers,"Connection").IndexOf("Upgrade",StringComparison.OrdinalIgnoreCase)<0)return false;
@@ -50,7 +50,7 @@ internal sealed class RoomBridge : IDisposable {
         }
         client.NoDelay=true;
         client.SendTimeout=4000;client.ReceiveTimeout=45000;
-        var bytes=Encoding.ASCII.GetBytes("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: "+answer+"\r\n\r\n");
+        var bytes=Encoding.ASCII.GetBytes("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: "+answer+"\r\n"+(protocol==null?"":"Sec-WebSocket-Protocol: "+protocol+"\r\n")+"\r\n");
         stream.Write(bytes,0,bytes.Length);
         var peer=new Peer(client,stream);
         lock(gate){
@@ -146,14 +146,21 @@ internal sealed class RoomBridge : IDisposable {
         internal void Read(Action<string> deliver){
             var window=DateTime.UtcNow;
             int count=0;
+            // A proxy may re-frame a text message. Assemble fragments before
+            // decoding UTF-8 and keep the size limit across all fragments.
+            MemoryStream fragments=null;
             while(true){
                 byte op=Take(),mask=Take();
-                if((op&240)!=128||(mask&128)==0)return;
+                bool final=(op&128)!=0;
+                if((op&112)!=0||(mask&128)==0)return;
                 op&=15;
                 int n=mask&127;
-                if(n==127||(op>=8&&n>125))return;
-                if(n==126)n=(Take()<<8)|Take();
-                if(n>16384)return;
+                if(n==127||(op>=8&&(!final||n>125)))return;
+                if(n==126){n=(Take()<<8)|Take();if(n<126)return;}
+                if(op<8){
+                    if(op!=(fragments==null?1:0))return;
+                    if(n+(fragments==null?0:fragments.Length)>16384)return;
+                }
                 if((DateTime.UtcNow-window).TotalSeconds>=1){window=DateTime.UtcNow;count=0;}
                 if(++count>200)return;
                 var k=ReadBytes(4);var data=ReadBytes(n);
@@ -161,7 +168,13 @@ internal sealed class RoomBridge : IDisposable {
                 if(op==8){Direct(8,new byte[]{3,232});return;}
                 if(op==9){Direct(10,data);continue;}
                 if(op==10)continue;
-                if(op!=1)return;
+                if(op>=8)return;
+                if(!final||fragments!=null){
+                    if(fragments==null)fragments=new MemoryStream();
+                    fragments.Write(data,0,n);
+                    if(!final)continue;
+                    data=fragments.ToArray();fragments.Dispose();fragments=null;
+                }
                 try{deliver(utf8.GetString(data));}
                 catch(DecoderFallbackException){return;}
             }

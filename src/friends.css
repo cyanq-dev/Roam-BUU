@@ -65,3 +65,14 @@
 .touch-play.narrow-screen #friends .roomRow button{min-height:29px;font-size:11px}
 .touch-play.narrow-screen #friends footer small{font-size:11px}
 .touch-play.narrow-screen #friends .roomCard h2{font-size:1.48em}
+#friends .relayRow{display:flex;align-items:center;gap:9px;padding:14px 18px;border-radius:14px;margin-top:14px;background:#193348;border:1px solid #59799070}
+#friends .relayRow span{flex:1;min-width:0}
+#friends .relayRow b{display:block;color:var(--gold)}
+#friends .relayRow small{display:block;margin-top:4px;line-height:1.45;color:#bed3e6}
+#friends .relayRow button{flex:none}
+#friends .iceHint{border-left:3px solid #76e1df;padding:6px 10px;background:#19364b;color:#d3eff4;font-size:.92em;line-height:1.52}
+#friends #connectWhy{color:#ffdaa8}
+.touch-play #friends .relayRow{padding:8px 10px;gap:7px;margin-top:7px}
+.touch-play #friends .relayRow small{font-size:11px}
+.touch-play #friends .iceHint{padding:4px 8px}
+@media (max-width:590px) and (orientation:landscape){#friends .relayRow{flex-wrap:wrap}#friends .relayRow span{min-width:148px}#friends footer button{min-width:0;padding-inline:7px}}

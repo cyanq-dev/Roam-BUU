@@ -225,7 +225,9 @@ function tree(g,t,small=false){
  const hue=t.maroon?0xcf4d4d:t.ginkgo?0xffe8b4:isPink?0xffffff:pine?0x85afa0:kind==='plane'?pick([0xcdd68f,0xdfd9a7,0xacd4a1,0xc8d4ab],r):pick([0x98b881,0x9ac99a,0xb6cd95,0xa9c581],r)
  g.at(x,z,0,()=>{
     if(!small){
-       g.block(0,0,trunk*2.34,trunk*2.34,low*1.45,'tree')
+       // Enclose the visible lean from road level to the roof of a car.
+       const t0=Math.min(.5,.84/low),r=trunk*1.284+Math.hypot(skew,skewZ)*t0
+       g.block(skew*t0,skewZ*t0,2*r,2*r,low*1.45,'tree')
        g.mark(0,0,radius*1.87,radius*1.91)
        g.mark(0,0,2.42,2.08)
        if(t.planter==='square'){

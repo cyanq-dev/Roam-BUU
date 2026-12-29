@@ -1,3 +1,5 @@
+import {CAR_LIMIT,footprintOverlap} from './car-body.js'
+import {raceBody,meetTrackCars,raceYaw,singleLane} from './car-race.js'
 import {RaceSim} from './sports-plan.js'
 import {clamp} from './math.js'
 import {kickTime} from './riding.js'
@@ -25,7 +27,7 @@ function updateCar(s,a){
  s.elapsed=clamp(s.elapsed,-3,3600)
  s.metres=clamp(s.metres,0,s.course.length)
  s.side=clamp(s.side,-s.edge,s.edge)
- s.speed=clamp(s.speed,0,50);s.lateral=clamp(s.lateral,-12,12)
+ s.speed=clamp(s.speed,0,s.mode.id==='car'?CAR_LIMIT:50);s.lateral=clamp(s.lateral,-12,12)
  s.energy=clamp(s.energy,0,1)
  s.finished=!!a[11];s.boosting=!!a[12]
  s.pads.forEach((p,i)=>p.hit=p.metres>s.metres?null:!!(a[13]&(1<<i)))
@@ -104,13 +106,14 @@ export class PairRace extends PairControls{
  constructor(m){
     super(m)
     const s=this.scene.sim,q=new RaceSim(s.course,s.mode.id,s.difficulty)
-    q.trimSide=s.trimSide;q.clearShot=s.clearShot
+    q.trimSide=s.trimSide;q.clearShot=s.clearShot;q.clipCar=s.clipCar
     this.players=this.host?[s,q]:[q,s]
     this.time=0;this.acc=0
     this.first=null
     for(const [i,r] of this.players.entries()){
        r.paired=true
        r.side=(i?1:-1)*Math.min(r.edge*.91,r.mode.id==='car'?1.22:r.mode.id==='foot'?.48:.551)
+       r.clipCar?.(r)
        if(r.battle)r.battle.riders.length=2
        r.rivals.length=1
     }
@@ -120,13 +123,17 @@ export class PairRace extends PairControls{
  }
  remotePosition(d){
     const r=this.players[1-this.slot],p=r.course.at(r.metres,r.side)
-    return {...d,x:p.x,z:p.z,yaw:p.yaw+clamp(Math.atan2(r.lateral,r.speed||1),-.39,.39),speed:r.finished?0:r.speed}
+    p.yaw+=raceYaw(r)
+    const own=this.scene.sim,car=r.mode.id==='car'
+    const hideCar=car&&(singleLane(r.course)||r.finished||own.finished||Math.abs(r.metres-own.metres)>6)&&
+       !!footprintOverlap(raceBody(p),raceBody(this.g.player.ride))
+    return {...d,...p,hideCar,speed:r.finished?0:r.speed,type:car?'car':d.type}
  }
  status(){
     const q=this.players[1-this.slot],s=this.scene.sim
     if(q.finished)return q.elapsed.toFixed(2)+' 秒'
     if(s.finished)return '剩 '+Math.ceil(q.course.length-q.metres)+' m'
-    return Math.round(100*q.metres/q.course.length)+'%'
+    return (s.mode.id==='car'&&singleLane(s.course)?'单车道计时 · ':'')+Math.round(100*q.metres/q.course.length)+'%'
  }
  press(i,key){
     if(key==='KeyQ'||key==='KeyE')this.players[i].kick(key==='KeyQ'?-1:1)
@@ -139,6 +146,7 @@ export class PairRace extends PairControls{
        this.time+=h
        a.step(h,controls[0]);b.step(h,controls[1])
        if(a.battle)bicycleContact(a,b,h)
+       else if(a.mode.id==='car')meetTrackCars(a,b)
        if(a.finished||b.finished)this.first??=this.time
     }
     linkTo(a,b);linkTo(b,a)
@@ -150,7 +158,7 @@ export class PairRace extends PairControls{
  unpack(data){
     const n=this.scene.sim.battle?28:14
     if(!Array.isArray(data)||data.length!==2||!data.every(v=>nums(v,n,12000)))return false
-    for(const [i,r] of this.players.entries())updateCar(r,data[i])
+    for(const [i,r] of this.players.entries()){updateCar(r,data[i]);r.clipCar?.(r)}
     return true
  }
  complete(){

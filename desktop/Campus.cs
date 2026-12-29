@@ -11,8 +11,8 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly:AssemblyTitle("联大漫游")]
 [assembly:AssemblyProduct("联大漫游 · 八校区")]
-[assembly:AssemblyDescription("八校区漫游 · 好友联机与造型工坊")]
-[assembly:AssemblyVersion("1.5.0.0")]
+[assembly:AssemblyDescription("八校区漫游 · 好友联机、临时中转与驾驶")]
+[assembly:AssemblyVersion("1.6.0.0")]
 
 internal static class Launcher {
     internal static readonly string Home = AppDomain.CurrentDomain.BaseDirectory;
@@ -76,7 +76,7 @@ internal sealed class CampusWindow : Form {
         Shown+=Ready;
         FormClosing+=(o,e)=>{closing=true;if(pair!=null)pair.Close();};
     }
-    void OpenRoom(){
+    void OpenRoom(bool relay=false){
         if(pair==null||pair.IsDisposed){
             PlayWindow owner=null;
             owner=new PlayWindow(Launcher.PairTest,msg=>{
@@ -86,7 +86,7 @@ internal sealed class CampusWindow : Form {
                     if(msg=="#GO"){pair.Hide();Activate();view.Focus();}
                     view.CoreWebView2.PostWebMessageAsString("room:"+msg);
                 }));}catch(InvalidOperationException){}
-            });
+            },relay);
             pair=owner;
             owner.FormClosed+=(s,e)=>{
                 if(pair!=owner)return;
@@ -149,6 +149,7 @@ internal sealed class CampusWindow : Form {
                 var key=args.TryGetWebMessageAsString();
                 if(key=="screen")Toggle();
                 if(key=="room-open"&&(!Launcher.Test||Launcher.PairTest))OpenRoom();
+                if(key=="room-relay-open"&&!Launcher.Test)OpenRoom(true);
                 if(pair!=null&&key=="room-quit"){pair.Close();return;}
                 if(pair!=null&&key!=null&&key.StartsWith("room-send:",StringComparison.Ordinal)&&key.Length<=12300)pair.SendRoom(key.Substring(10));
                 if(key=="quit"&&!Launcher.Test)BeginInvoke(new Action(Close));

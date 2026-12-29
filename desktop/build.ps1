@@ -11,7 +11,7 @@ try {
         '/reference:desktop\runtime\Microsoft.Web.WebView2.Core.dll',
         '/reference:desktop\runtime\Microsoft.Web.WebView2.WinForms.dll')
     if(Test-Path -LiteralPath desktop\campus.ico){$options+='/win32icon:desktop\campus.ico'}
-    & $compiler @options desktop\Campus.cs desktop\Phone.cs desktop\PlayWindow.cs desktop\RoomBridge.cs
+    & $compiler @options desktop\Campus.cs desktop\Phone.cs desktop\PlayWindow.cs desktop\RoomBridge.cs desktop\RemoteRoom.cs
     if($LASTEXITCODE -ne 0){throw "Could not build launcher"}
     Get-FileHash -LiteralPath $Output -Algorithm SHA256
 } finally { Pop-Location }

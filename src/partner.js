@@ -6,6 +6,8 @@ import {group,discard} from './sculpt.js'
 import {dist,aim,walk,clamp,wrap} from './math.js'
 import {rides,styleOf} from './style-book.js'
 import {lists} from './directory.js'
+import {vehicleBlock} from './physics.js'
+import {CAR_LIMIT} from './car-body.js'
 
 const quant=n=>Math.round(n*1000)
 const bones=a=>[a.root,a.hips,a.chest,a.head,...a.limbs.flatMap(l=>[l.arm,l.fore,l.wrist,l.thigh,l.shin,l.foot])]
@@ -42,7 +44,7 @@ export function readPose(packet){
     a[5]<0||a[5]>3)return null
  const loc=packet.door
  const door=Array.isArray(loc)&&loc.length===4&&loc.every(n=>Number.isInteger(n)&&n>=-1&&n<=9999)?loc:null
- return {door,x:a[0]/1000,y:a[1]/1000,z:a[2]/1000,yaw:a[3]/1000,speed:a[4]/1000,type:rides[a[5]-1]||'',steer:a[6]/1000,a,r:packet.r}
+ return {door,x:a[0]/1000,y:a[1]/1000,z:a[2]/1000,yaw:a[3]/1000,speed:rides[a[5]-1]==='car'?clamp(a[4]/1000,0,CAR_LIMIT):a[4]/1000,type:rides[a[5]-1]||'',steer:a[6]/1000,a,r:packet.r}
 }
 const qt=new T.Quaternion()
 export class Partner{
@@ -70,10 +72,15 @@ export class Partner{
     this.latest=p
     this.at=performance.now()
  }
+ clearRide(){
+    if(this.peerSpace?.guest?.v===this.v&&this.peerSpace)this.peerSpace.guest=null
+    this.peerSpace=null
+ }
  tick(dt,suppress=false){
+    this.clearRide()
     const g=this.g,link=g.duo?.match?.play
     const d=this.latest&&link?.remotePosition?link.remotePosition(this.latest):this.latest
-    if(!d||suppress||place(g)!==d.r||performance.now()-this.at>4500){
+    if(!d||d.hideCar||suppress||place(g)!==d.r||performance.now()-this.at>4500){
        this.root.visible=false;this.fresh=true;return
     }
     const show=dist(d,g.focus)<172||g.flying
@@ -99,11 +106,15 @@ export class Partner{
        Object.assign(v,{x:z.x,z:z.z,speed:d.speed,steer:d.steer})
        v.yaw+=wrap(d.yaw-v.yaw)*blend
        refreshVehicle(v,dt);v.root.position.y=z.y
+       if(!g.sport&&!g.room&&Math.abs(z.y-.06)<.7&&performance.now()-this.at<(g.duo?.net?.viaRelay?1750:1000)){
+          this.peerSpace=g.space
+          g.space.guest=vehicleBlock(v)
+       }
     }else this.shade.position.set(z.x,g.space.floor(z.x,z.z,z.y)+.018,z.z)
     this.name.visible=!g.inPhoto&&dist(g.player,d)>.58
     if(this.name.visible)this.name.face(g.stage.camera,z.x,z.y+(v?.type==='car'?1.94:2.04),z.z)
  }
- dispose(){discard(this.root)}
+ dispose(){this.clearRide();discard(this.root)}
 }
 // Look up the destination in our own campus. A message can never open an
 // interior. Only the local player's explicit Meet button can change rooms.

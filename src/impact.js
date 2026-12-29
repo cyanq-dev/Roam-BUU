@@ -1,13 +1,14 @@
 import {clamp,lerp,smooth,wrap} from './math.js'
 
+import {CAR_LIMIT} from './car-body.js'
 // Coordinates in metres. Test the actual sweep of both bumpers, including
 // changes in yaw. A teleport, camera movement or a spinning wheel on a
 // blocked vehicle can't impart momentum.
 export function contact(l,before,v,dt){
  if(dt<=0||l.impact||l.grace>0)return
- const car=v.type==='car',reach=car?2.115:.94,half=car?.905:.342
+ const car=v.type==='car',reach=car?2.18:.94,half=car?.91:.342
  const dx=v.x-before.x,dz=v.z-before.z,d=Math.hypot(dx,dz)
- if(d<dt*.18||d>dt*(car?24:15)+.025||Math.abs(l.x-v.x)>reach+d+1||Math.abs(l.z-v.z)>reach+d+1)return
+ if(d<dt*.18||d>dt*(car?CAR_LIMIT+.35:15)+.025||Math.abs(l.x-v.x)>reach+d+1||Math.abs(l.z-v.z)>reach+d+1)return
  const turn=wrap(v.yaw-before.yaw)
  const signed=(dx*Math.sin(v.yaw)-dz*Math.cos(v.yaw))/dt
  const speed=Math.min(Math.abs(signed),Math.max(Math.abs(v.speed),Math.abs(before.speed||0))+.05)

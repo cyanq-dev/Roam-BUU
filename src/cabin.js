@@ -86,11 +86,12 @@ function wheel(root){
  return rim
 }
 
+import {CAR_KMH} from './car-body.js'
 function cluster(ctx,speed,braking){
  ctx.fillStyle='#0c141b';ctx.fillRect(0,0,512,192)
  for(let k=0;k<2;k++){
     ctx.beginPath()
-    ctx.arc(254,193,173,-PI*.944,-PI*(k?.944-.887*clamp(Math.abs(speed)/82,0,1):.057))
+    ctx.arc(254,193,173,-PI*.944,-PI*(k?.944-.887*clamp(Math.abs(speed)/CAR_KMH,0,1):.057))
     ctx.strokeStyle=k?'#58ead5':'#274552';ctx.lineWidth=9;ctx.stroke()
  }
  ctx.textAlign='center';ctx.textBaseline='middle'
@@ -100,7 +101,8 @@ function cluster(ctx,speed,braking){
  ctx.fillText('KM/H',254,168)
  ctx.fillStyle=braking?'#ff725e':'#59e2cd';ctx.font='bold 42px Arial'
  ctx.fillText(speed<-.1?'R':Math.abs(speed)<.1?'P':'D',42,119)
- ctx.fillText('EV',462,119)
+ ctx.fillStyle='#9ebfce';ctx.font='bold 18px Arial';ctx.fillText('MAX',459,90)
+ ctx.fillStyle='#e7f6ff';ctx.font='bold 34px Arial';ctx.fillText(CAR_KMH,459,121)
 }
 function mapDisplay(game,ctx,car){
  const p=game.plan,nav=game.ui.map?.base

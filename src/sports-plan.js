@@ -3,11 +3,12 @@ import {trackMetrics} from './mobility.js'
 import {racingBike,difficultyOf,startBattle,battleStep,requestKick} from './bike-battle.js'
 import {challenges,actionKey,shardKey} from './challenge-plan.js'
 
+import {CAR_LIMIT} from './car-body.js'
 export const modes=[
  {id:'foot',label:'徒步',icon:'runner',speed:6.28,accel:6.5,boost:1.42},
  {id:'bicycle',label:'自行车',icon:'bicycle',speed:8.2,accel:4.1,boost:1.46},
  {id:'scooter',label:'电动车',icon:'scooter',speed:13.6,accel:6.7,boost:1.38},
- {id:'car',label:'汽车',icon:'car',speed:22.5,accel:8.9,boost:1.32}
+ {id:'car',label:'汽车',icon:'car',speed:CAR_LIMIT,accel:8.9,boost:1}
 ]
 export function trackFrame(s){return {...s,angle:(s.angle||0)+(s.w>s.d?HALF:0)}}
 // These are the six sets of lines on the shared field. Keep the ground
@@ -137,7 +138,7 @@ export class RaceSim{
        width:Math.min(this.edge*.72+.23,car?1.24:.82),hit:null
    }))
    const {speed,accel}=this.mode
-   const target=speed*1.107
+   const target=car?speed*.95:speed*1.107
    const t=course.length/target+.5*target/(accel*1.12)
    this.limit=t
    this.rivals=[{m:0,speed:0,finish:0,pace:1.035},{m:0,speed:0,finish:0,pace:.956}]
@@ -149,7 +150,7 @@ export class RaceSim{
  kick(side){return requestKick(this,side)}
  advance(dt,input={}){
    if(this.finished||dt<=0)return
-   if(!this.battle)return this.step(dt,input)
+   if(!this.battle&&!this.clipCar)return this.step(dt,input)
    this.accumulator+=dt
    while(this.accumulator>=1/120-1e-10&&!this.finished){
       this.accumulator-=1/120;this.step(1/120,input)
@@ -175,20 +176,22 @@ export class RaceSim{
    if(!this.energy)this.cool=1.35
    const max=stopping||!active?0:speed*(this.boosting?boost:1)
    const rate=stopping?Math.max(11,accel*2.4):active?accel*(this.boosting?1.23:1):this.mode.id==='foot'?11:3.7
-   const prev=this.speed
+   const top=this.mode.id==='car'?CAR_LIMIT:Infinity
+   const prev=this.speed=Math.min(top,this.speed)
    this.speed+=clamp(max-this.speed,-dt*rate,dt*rate)
    const before=this.metres
    this.metres+=(prev+this.speed)*dt*.5
    const steer=axis*Math.min(this.speed*.55,2.62+speed*.1)
    this.lateral+=(steer-this.lateral)*(1-Math.exp(-11*dt))
    this.side=clamp(this.side+this.lateral*dt,-this.edge,this.edge)
+   if(this.clipCar)this.clipCar(this,before)
    this.split=0
    for(const p of this.pads){
       if(p.hit===null&&this.metres>=p.metres){
          p.hit=Math.abs(p.side-this.side)<=p.width
          if(p.hit){
             this.energy=Math.min(1,this.energy+.24)
-            this.speed=Math.min(speed*boost*1.14,this.speed+speed*.18)
+            this.speed=Math.min(top,speed*boost*1.14,this.speed+speed*.18)
             this.hits++;this.cool=0;this.flash=this.elapsed
          }
       }
@@ -198,7 +201,7 @@ export class RaceSim{
    else if(!this.paired)for(const [i,r] of this.rivals.entries()){
       if(r.finish)continue
       const u=r.m/length
-      const target=speed*(r.pace+.072*Math.sin(u*12+i*4)+.07*(u>.78))
+      const target=Math.min(top,speed*(r.pace+.072*Math.sin(u*12+i*4)+.07*(u>.78)))
       r.speed+=clamp(target-r.speed,-dt*accel,dt*accel*(1.04+i*.06))
       r.m+=r.speed*dt
       if(r.m>=length){r.finish=this.elapsed-(r.m-length)/r.speed;r.m=length}

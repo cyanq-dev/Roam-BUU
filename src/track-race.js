@@ -1,4 +1,6 @@
 import {EventScene,lightPaint,movePlayer,scoreBest} from './sports-base.js'
+import {fitTrackCar,ghostPose,raceBody,raceYaw} from './car-race.js'
+import {footprintOverlap} from './car-body.js'
 import {PairRace} from './pair-race.js'
 import {RaceSim,trackKey} from './sports-plan.js'
 import {group,Sculpt} from './sculpt.js'
@@ -73,6 +75,10 @@ export class TrackRace extends EventScene{
    super(g,'track',course.name+'竞速')
    this.course=course
    this.sim=new RaceSim(course,type,difficulty)
+   if(type==='car'){
+      this.sim.clipCar=(s,m)=>fitTrackCar(s,g.space,m)
+      this.sim.clipCar(this.sim)
+   }
    this.retry={kind:this.kind,venue:course.index,mode:this.sim.mode.id,difficulty:this.sim.difficulty}
    this.keyName=trackKey(g.plan,course.index,type,this.sim.difficulty)
    this.opponents=g.duo?.match?[]:[0,1].map(i=>raceOpponent(this,i))
@@ -131,16 +137,16 @@ export class TrackRace extends EventScene{
    for(const [i,p] of sim.pads.entries())this.tiles[i].visible=p.hit===null||sim.metres<p.metres+2
    const p=g.player,v=p.ride
    const car=v?.type==='car'
-   // The monument and fence on two narrow straights get near the edge.
-   // Test the same three discs as normal driving and stay on the free side.
    let pos=c.at(sim.metres,sim.side)
-   const free=q=>g.space.free(q,car?.93:.34,false)
-   const clear=q=>free(q)&&(!v||[1,-1].every(sign=>free(walk(q,q.yaw,sign*(car?1.17:.586)))))
-   while(Math.abs(sim.side)>.001&&!clear(pos)){
-      sim.side*=.76
-      pos=c.at(sim.metres,sim.side)
+   if(!car){
+      const free=q=>g.space.free(q,.34,false)
+      const clear=q=>free(q)&&(!v||[1,-1].every(sign=>free(walk(q,q.yaw,sign*.586))))
+      while(Math.abs(sim.side)>.001&&!clear(pos)){
+         sim.side*=.76
+         pos=c.at(sim.metres,sim.side)
+      }
    }
-   const yaw=pos.yaw+clamp(Math.atan2(sim.lateral,sim.speed||1),-.39,.39)
+   const yaw=pos.yaw+raceYaw(sim)
    if(sim.finished)this.after=(this.after||0)+dt
    const speed=sim.finished?0:sim.speed
    if(v){
@@ -157,14 +163,19 @@ export class TrackRace extends EventScene{
    const cam=g.cam
    if(!dt){cam.yaw=pos.yaw;cam.pitch=.161}
    if(g.t>cam.lockedUntil)cam.yaw+=wrap(pos.yaw-cam.yaw)*(1-Math.exp(-dt*8.6))
+   let displayedCar
    for(const [i,o] of this.opponents.entries()){
       const r=sim.rivals[i],offset=(i?1:-1)*Math.min(car?2.65:1.91,c.width*.346)
       const past=r.finish?Math.max(0,sim.elapsed-r.finish):0
       const travel=r.m+(b?Math.min(4.6,past*r.speed):0)
-      const pt=c.at(travel,b?sim.trimSide(travel,r.side):offset)
+      const pt=car?ghostPose(sim,travel,offset,g.space):c.at(travel,b?sim.trimSide(travel,r.side):offset)
+      if(car&&!pt){o.v.root.visible=false;continue}
       // Time-trial pacers are non-colliding. On very narrow lanes hide
       // overlapping ghosts while side by side, including across the line.
-      const show=(b||dist(pt,p)>(car?2.02:v?1:.59))&&dist(pt,p)<94&&(!r.finish||past<(b?.48:1.4))
+      const shell=car&&raceBody(pt)
+      const visible=car?!footprintOverlap(shell,raceBody(v))&&(!displayedCar||!footprintOverlap(shell,displayedCar)):b||dist(pt,p)>(v?1:.59)
+      const show=visible&&dist(pt,p)<94&&(!r.finish||past<(b?.48:1.4))
+      if(car&&show)displayedCar=shell
       if(b){
          pt.yaw+=clamp(Math.atan2(r.lateral,r.speed||1),-.24,.24)
          const danger=r.warn?.target===0

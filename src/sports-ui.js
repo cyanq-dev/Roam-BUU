@@ -55,6 +55,7 @@ function fill(ui){
     const score=r[trackKey(p,d.track,d.mode,d.difficulty)]
     summary=record('timer',mode.label+(bike?' · '+level.label:'')+'最佳',formatRecord(score,formatTime))
     rules=touch?'按住前进或上推摇杆，左右换道。按住闪电键提速，冲过青色箭头补充能量。':'按住 W 前进，A / D 换道，Shift 提速，S 减速。自动跟随弯道，踩过青色箭头补充能量。'
+    if(d.mode==='car')info+='　·　计时影车　120 km/h'
     if(bike){
        info+='　·　'+level.tip
        if(d.difficulty!=='classic')rules=touch?'推摇杆换道，按闪电提速。看到来袭提示，点同侧踹键反击。跟车可以回能。':'W 前进，A / D 换道，Shift 提速。Q 左踹，E 右踹。看到来袭提示，按同侧键反击。跟车回能。'
@@ -162,7 +163,7 @@ export function eventHUD(ui){
     const a=s.sim,c=s.course
     paint('scoreLeft','第 '+a.rank+' 名')
     paint('scoreMain',formatTime(Math.max(0,a.elapsed+1e-8)))
-    paint('scoreRight',Math.ceil(c.length-a.metres)+' m')
+    paint('scoreRight',(a.mode.id==='car'?Math.round(a.speed*3.6)+' km/h · ':'')+Math.ceil(c.length-a.metres)+' m')
     const pct=a.metres/c.length*100+'%'
     document.getElementById('runProgress').style.width=pct
     document.getElementById('paceDot').style.left=pct

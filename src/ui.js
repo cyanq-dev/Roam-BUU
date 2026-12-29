@@ -475,7 +475,11 @@ export class UI{
    if(!this.touch)skillHUD(g,$('skillHUD'))
    this.updateTags()
    $('speed').hidden=!ride||!!g.flying||g.fp&&ride.type==='car'
-   if(ride)html($('speed'),'<b>'+String(Math.round(ride.speed*3.6)).replace('-','−')+'</b><div>KM/H<span>'+ride.label+'</span></div>')
+   if(ride){
+      const crash=ride.crash&&g.t-ride.crash.at<.8&&g.t>=ride.crash.at
+      html($('speed'),'<b>'+String(Math.round(ride.speed*3.6)).replace('-','−')+'</b><div>KM/H<span>'+(crash?'碰撞 · '+ride.crash.kind:ride.label)+'</span></div>')
+      $('speed').classList.toggle('bump',!!crash)
+   }
    const race=g.sport?.sim||g.race
    $('counter').hidden=!race||race.elapsed>.57
    if(race)setText($('counter'),race.elapsed>=0?'出发':String(Math.ceil(-race.elapsed)))
@@ -919,4 +923,3 @@ function closestDoor(list,p){
  }
  return near
 }
-

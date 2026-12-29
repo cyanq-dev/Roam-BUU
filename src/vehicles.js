@@ -7,6 +7,7 @@ import {shadowShape} from './people.js'
 import {labelTexture,v3,radialTexture,decalMat} from './geometry.js'
 import {PI,HALF,TAU,random,pick,clamp} from './math.js'
 import {vehicleBlock} from './physics.js'
+import {firstContact,footprintOverlap} from './car-body.js'
 import {laneStep} from './mobility.js'
 import {bicycle,pedalBike} from './bicycle.js'
 
@@ -124,6 +125,7 @@ function scooter(v){
 export function spawnVehicle(o,parent,stage,traffic=false,style=null){
  const v={...o,home:{...o},root:group(parent),wheels:[],mat:bodyMaterial(),speed:0,steer:0}
  v.stock=o.color??0x277b9d
+ v.carKit=traffic?0:rideStyle(style).kit
  v.paint=JSON.stringify(rideStyle(style))
  v.color=paints[style?.paint]??v.stock
  v.label=v.type==='car'?'两厢车':v.type==='bicycle'?'自行车':'电动车'
@@ -145,7 +147,7 @@ export function equipRide(v,stage,options){
  for(const [i,w] of model.wheels.entries())w.spin.rotation.x=v.wheels[i].spin.rotation.x
  model.root.visible=v.root.visible
  discard(v.root)
- for(const key of ['root','mat','wheels','shadow','paint','color','label','brakeM','crank','bars','pedals'])
+ for(const key of ['root','mat','wheels','shadow','carKit','paint','color','label','brakeM','crank','bars','pedals'])
     if(model[key]!==undefined)v[key]=model[key]
  refreshVehicle(v,0)
 }
@@ -159,7 +161,7 @@ export function refreshVehicle(v,dt){
  }
  if(v.brakeM)v.brakeM.color.setScalar(v.braking?2.85:1.06)
 }
-export function traffic(stage,p,parent){
+export function traffic(stage,p,parent,space){
  const container=group(parent),cars=[]
  const r=random(130+p.index)
  function align(v){
@@ -182,15 +184,23 @@ export function traffic(stage,p,parent){
  }
  const blocks=cars.map(vehicleBlock)
  return {cars,container,blocks,update(dt,focus,people,parked,player){
+    const hero=player.ride?vehicleBlock(player.ride):null
     for(let i=0;i<cars.length;i++){
-       const v=cars[i]
+       const v=cars[i],lastX=v.x
        laneStep(v,cars,people,parked,player,dt)
        const l=v.lane.route[0].x,r=v.lane.route.at(-1).x,edge=v.sign>0?l:r
        if(v.x>r||v.x<l){
          if(!cars.some(o=>o!==v&&o.lane===v.lane&&o.sign===v.sign&&Math.abs(o.x-edge)<15))v.x=edge
        }
        align(v)
-       Object.assign(blocks[i],vehicleBlock(v))
+       // Road cars continue outside the playable box. Check the actual
+       // chassis before advancing onto a crossing or around a bend.
+       const next=vehicleBlock(v)
+       if((space&&firstContact(space,next,true,false,false))||
+          (hero&&footprintOverlap(next,hero))||blocks.some((other,j)=>j!==i&&
+            Math.abs(other.x-next.x)<5&&Math.abs(other.z-next.z)<5&&footprintOverlap(next,other))){
+          v.x=lastX;v.speed=0;v.braking=true;align(v)
+       }else Object.assign(blocks[i],next)
        v.root.visible=Math.hypot(v.x-focus.x,v.z-focus.z)<158
        if(v.root.visible)refreshVehicle(v,dt)
     }

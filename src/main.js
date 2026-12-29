@@ -18,6 +18,13 @@ function fail(error){
  get('loadStatus').textContent=(/webgl|context creation/i.test(String(error))?'未能启动 WebGL 2。'+advice:'载入时遇到问题，请刷新页面重试。 '+(error?.message||''))
 }
 async function boot(){
+ // Drop private fragments before loading the large offline textures. Keep
+ // the invitation only for this boot, never in the saved game or a request.
+ let invite=''
+ if(location.hash.startsWith('#buu=')){
+    invite=location.hash
+    try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+ }
  const maps=await loadMaps(n=>{get('progress').style.width=(n*48)+'%'})
  const notebook=new Notebook()
  const stage=new Stage(get('scene'),maps,notebook.settings.autoQuality?3:notebook.settings.quality)
@@ -35,7 +42,8 @@ async function boot(){
    else ui.challenges(kind)
  }
  const duo=new Duo(game)
- duo.start()
+ duo.start(invite||location.hash)
+ invite=''
  if(query.has('friends')&&!game.panel&&!duo.net.kind)duo.open()
  const start=performance.now()
  if(query.has('qa')){
