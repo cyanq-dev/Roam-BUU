@@ -1,5 +1,7 @@
 import {ico as I,keycap as K} from './icons.js'
 import {modes,trackKey,sportPoints} from './sports-plan.js'
+import {challengeHUD} from './challenge-ui.js'
+import {racingBike,rideModes} from './bike-battle.js'
 import {CAMPUSES} from './places.js'
 import {dist,formatTime,clamp} from './math.js'
 const sports=[
@@ -15,11 +17,12 @@ function record(icon,label,value){
  return '<div class="sportsRecord">'+I(icon,18)+'<span>'+label+'</span><strong>'+value+'</strong></div>'
 }
 export function openSports(ui,kind,venue){
- const g=ui.G,{courses,courts}=g.world.sports,prev=g.sport?.retry
+ const g=ui.G,{courses,courts}=g.world.sports,prev=g.sport?.challenge?null:g.sport?.retry
  ui.pause('sports')
  const p=g.room?.prev||g.player
  const same=(!kind&&prev)||kind===prev?.kind
  ui.eventPick={kind:kind||prev?.kind||'track',mode:g.player.ride?.type||'foot',
+   difficulty:prev?.kind==='track'&&racingBike(prev.mode)?prev.difficulty:g.rideDifficulty||'duel',
    track:kind==='track'&&venue!=null?venue:same&&prev?.kind==='track'?prev.venue:nearIndex(courses,p),
    badminton:kind==='badminton'&&venue!=null?venue:same&&prev?.kind==='badminton'?prev.venue:nearIndex(courts,p),
    shootout:0,campus:g.world.pitches.length?g.plan.index:0}
@@ -46,9 +49,16 @@ function fill(ui){
     info=(c.oval?'环跑一圈':'直道冲刺')+'　·　约 '+Math.round(c.length)+' 米'
     if(courses.length>1)detail+=picks(courses.map((c,k)=>[k,c.name]))
     detail+=picks(modes.map(m=>[m.id,m.label,m.icon]),'mode')
-    const score=r[trackKey(p,d.track,d.mode)]
-    summary=record('timer',mode.label+'最佳',formatRecord(score,formatTime))
+    const bike=racingBike(d.mode)
+    const level=rideModes.find(m=>m.id===d.difficulty)
+    if(bike)detail+=picks(rideModes.map(m=>[m.id,m.label]),'difficulty')
+    const score=r[trackKey(p,d.track,d.mode,d.difficulty)]
+    summary=record('timer',mode.label+(bike?' · '+level.label:'')+'最佳',formatRecord(score,formatTime))
     rules=touch?'按住前进或上推摇杆，左右换道。按住闪电键提速，冲过青色箭头补充能量。':'按住 W 前进，A / D 换道，Shift 提速，S 减速。自动跟随弯道，踩过青色箭头补充能量。'
+    if(bike){
+       info+='　·　'+level.tip
+       if(d.difficulty!=='classic')rules=touch?'推摇杆换道，按闪电提速。看到来袭提示，点同侧踹键反击。跟车可以回能。':'W 前进，A / D 换道，Shift 提速。Q 左踹，E 右踹。看到来袭提示，按同侧键反击。跟车回能。'
+    }
     label=g.player.ride?.type===d.mode?'驾驶当前载具参赛':'到起点参赛'
  }else if(current==='shootout'){
     title=away?'选择足球场':p.name+'足球场'
@@ -80,10 +90,12 @@ export function pickSport(ui,code,id){
  if(code==='sportTab')d.kind=id
  else if(code==='sportvenue')d[d.kind]=Number(id)
  else if(code==='sportmode')d.mode=id
+ else if(code==='sportdifficulty'&&rideModes.some(m=>m.id===id))d.difficulty=id
  else if(code==='sportcampus')d.campus=Number(id)
  fill(ui)
 }
 export function sportsKey(ui,code){
+ if(code==='Digit0'||code==='Numpad0'){ui.challenges();return}
   if(code==='Digit4'){ui.handle('robot:travel');return}
  if(code==='Escape'||code==='KeyO'){ui.close();return}
  if(code==='Enter'){void launchSport(ui);return}
@@ -105,7 +117,8 @@ export async function launchSport(ui,visit=false){
     if(pt)g.fastTravel(pt)
     return
  }
- g.startSport({kind,venue,mode:d.mode})
+ if(kind==='track'&&racingBike(d.mode))g.rideDifficulty=d.difficulty
+ g.startSport({kind,venue,mode:d.mode,difficulty:d.difficulty})
 }
 const digits=n=>String(n).padStart(2,'0')
 const paint=(id,value)=>{
@@ -117,12 +130,14 @@ export function eventHUD(ui){
  if(!s){
     if(ui.currentMatch){
        ui.currentMatch=null;el.hidden=true;el.replaceChildren()
-       document.getElementById('inGame').classList.remove('withSport')
+       document.getElementById('inGame').classList.remove('withSport','bikeDuel','challengePlaying')
     }
     return
  }
+ if(s.challenge){challengeHUD(ui,s,el);return}
  const track=s.kind==='track',shot=s.kind==='shootout',touch=!!ui.touch
  if(ui.currentMatch!==s){
+    document.getElementById('inGame').classList.remove('challengePlaying')
     ui.currentMatch=s
     el.hidden=false;el.className='board-'+s.kind
     document.getElementById('inGame').classList.add('withSport')
@@ -130,7 +145,11 @@ export function eventHUD(ui){
      shot?'<div id="goalDots">'+Array.from({length:5},()=>'<i></i>').join('')+'</div>':''
     const power=track?'<div id="boostBar"><i></i></div>':shot?'<div id="kickBar"><i></i><b></b></div>':''
     let guide=track?'W 前进　A / D 换道　Shift 提速　S 减速':shot?'移动鼠标瞄准　按住左键或空格蓄力':'WASD 移动　空格挥拍　E 吊球　Q 扣杀'
+    const duel=!!s.sim?.battle
+    document.getElementById('inGame').classList.toggle('bikeDuel',duel)
+    if(duel)guide='W 前进　A / D 换道　Shift 提速　Q 左踹　E 右踹　S 刹车'
     el.innerHTML='<div class="sportScore"><span id="scoreLeft"></span><b id="scoreMain"></b><span id="scoreRight"></span>'+meter+'</div>'+
+      (duel?'<div id="rideSignal" hidden><span></span><i></i></div>':'')+
       '<div class="sportFeed">'+power+'<div id="sportsHint"></div></div>'+
       (touch?'':'<div class="eventKeys">'+guide+'　'+K('R')+' 重试　'+K('Esc')+' 退出</div>')
  }
@@ -138,18 +157,41 @@ export function eventHUD(ui){
  if(track){
     const a=s.sim,c=s.course
     paint('scoreLeft','第 '+a.rank+' 名')
-    paint('scoreMain',formatTime(Math.max(0,a.elapsed)))
+    paint('scoreMain',formatTime(Math.max(0,a.elapsed+1e-8)))
     paint('scoreRight',Math.ceil(c.length-a.metres)+' m')
     const pct=a.metres/c.length*100+'%'
     document.getElementById('runProgress').style.width=pct
     document.getElementById('paceDot').style.left=pct
-    for(const [i,r] of a.rivals.entries())document.getElementById(i?'runnerB':'runnerA').style.left=r.m/c.length*100+'%'
+    for(const [i,r] of a.rivals.entries())document.getElementById(i?'runnerB':'runnerA').style.left=Math.max(0,r.m)/c.length*100+'%'
     const bar=document.getElementById('boostBar')
     bar.firstChild.style.transform='scaleX('+a.energy.toFixed(3)+')'
     bar.classList.toggle('active',a.boosting)
     const boost=a.elapsed-a.flash<.79
     hint.classList.toggle('live',boost)
-    paint('sportsHint',a.finished?'冲线！':boost?'能量补充 +24%':a.speed<.1?(touch?'按住前进 · 左右换道':'按住 W 起跑'):a.cool>0?'提速冷却中':(a.boosting?'正在提速':'加速带 '+a.hits+' / '+a.pads.length))
+    if(a.battle){
+       const b=a.battle,warning=b.alert,hero=b.riders[0],signal=document.getElementById('rideSignal')
+       const notice=b.noticeUntil>a.elapsed?b.notice:''
+       const left=warning?.side===-1
+       const side=left?'左':'右',key=touch?side+'踹':left?'Q':'E'
+       signal.hidden=!warning||a.finished
+       if(warning){
+          signal.classList.toggle('fromLeft',left)
+          signal.firstChild.textContent=side+'侧来袭　'+(hero.cool?'换道躲闪':key+' 反击')
+          signal.lastChild.style.transform='scaleX('+Math.min(1,warning.ratio)+')'
+       }
+       for(const [i,code] of ['KeyQ','KeyE'].entries()){
+          const btn=touch&&document.querySelector('#touchActions [data-pad="'+code+'"]')
+          if(btn){
+             btn.classList.toggle('returnKick',!!warning&&left===(i===0)&&!hero.cool)
+             btn.classList.toggle('reloading',!!hero.cool)
+          }
+       }
+       hint.classList.toggle('live',!!notice||boost||b.drafting)
+       hint.classList.toggle('knock',!!hero.stun)
+       paint('sportsHint',a.finished?'冲线！':a.elapsed<0?s.modeName+' · 同侧反击':notice||
+         (boost?'加速带 · 回能 24%':b.drafting?'跟车回能':a.speed<.1?(touch?'上推摇杆前进':'按住 W 前进'):hero.cool?'收腿 '+hero.cool.toFixed(1)+' s':
+           '命中 '+hero.hits+'　反击 '+hero.counters))
+    }else paint('sportsHint',a.finished?'冲线！':boost?'能量补充 +24%':a.speed<.1?(touch?'按住前进 · 左右换道':'按住 W 起跑'):a.cool>0?'提速冷却中':(a.boosting?'正在提速':'加速带 '+a.hits+' / '+a.pads.length))
  }else if(shot){
     const a=s.series
     paint('scoreLeft','第 '+a.attempt+' / 5 球')

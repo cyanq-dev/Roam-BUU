@@ -24,6 +24,7 @@ async index=>{
       demand(g.panel==='sports','hub did not open')
       if(courses.length>1)click('sportvenue:'+course.index)
       click('sportmode:'+mode)
+      if(mode==='bicycle'||mode==='scooter')click('sportdifficulty:classic')
       click('startSport')
       const a=g.sport
       demand(a.course===course,'course selection')

@@ -1,5 +1,6 @@
 import {surfacePoint} from './viewport.js'
 import {sportPoints} from './sports-plan.js'
+import {openVenues} from './open-world.js'
 import {roofLabel} from './provenance.js'
 import {pointInside,perimeter} from './outlines.js'
 import {approachBuilding} from './map-index.js'
@@ -155,7 +156,7 @@ function text(c,str,x,y,size,fg=paper){
 export class CampusMap{
  constructor(game,radar){
    this.game=game;this.radar=radar
-   this.venues=sportPoints(game.world)
+   this.venues=[...sportPoints(game.world),...openVenues(game.world)]
    this.base=baseMap(game.plan)
    this.radar.width=this.radar.height=408
    this.ctx=radar.getContext('2d')
@@ -202,6 +203,22 @@ export class CampusMap{
       const a=point(h)
       if(!a||G.jobDone(h.host)||Math.hypot(a.x,a.z)<14)continue
       dot(c,a.x,a.z,7.8,'#f9e8ac',ink,1.53);text(c,'!',a.x,a.z+1,12)
+   }
+   if(!G.sport&&!G.race&&!G.job&&!G.hoops&&!G.flying&&!G.push){
+      for(const q of G.world.street.spots){
+         const a=point(q)
+         if(a&&Math.hypot(a.x,a.z)>13)dot(c,a.x,a.z,4.8,q.color,ink,1.26)
+      }
+      for(const {q} of G.world.street.shards){
+         const a=point(q)
+         if(a&&!G.catalog.records[q.key]&&Math.hypot(a.x,a.z)>10)rect(c,a.x,a.z,8,8,gold,PI/4,.8,ink)
+      }
+   }
+   if(G.sport?.runners){
+      for(const [i,r] of G.sport.runners.entries()){
+         const a=point(r,true)
+         if(a)dot(c,a.x,a.z,5.34,i?'#78bcff':'#ff9b61',ink,1.54)
+      }
    }
    if(G.activeStop){
       const a=point(G.activeStop,true)

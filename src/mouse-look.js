@@ -7,7 +7,7 @@ import {screenBox} from './viewport.js'
 const motionKeys=/^(Key[WASDFGNVRCPXZ]|Space|ShiftLeft|ShiftRight|Arrow(?:Left|Right|Up|Down)|(?:Digit|Numpad)[1-9])$/
 export function needsPointer(g){
  const r=g.room
- return !!(g.hoops||g.sport&&g.sport.kind!=='track'||r?.cupping||r?.match||r?.show||r?.visualQuiz)
+ return !!(g.hoops||g.sport&&!g.sport.freeMotion&&g.sport.kind!=='track'||r?.cupping||r?.match||r?.show||r?.visualQuiz)
 }
 export class MouseLook{
  constructor(ui,canvas){

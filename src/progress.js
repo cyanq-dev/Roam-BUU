@@ -97,6 +97,7 @@ export class Notebook{
            if(text)seed.wish={text,color:item.color}
         }
         const s=saved.settings||{}
+        if(Number.isInteger(s.trail))seed.settings.trail=clamp(s.trail,0,6)
         for(const [k,max] of [['light',4],['quality',2],['look',5],['pin',12],['lastPin',12]])if(Number.isInteger(s[k]))seed.settings[k]=clamp(s[k],0,max)
         if(s.autoQuality==null&&s.quality<2)seed.settings.autoQuality=false
         for(const k of ['sound','minimap','autoQuality'])if(typeof s[k]==='boolean')seed.settings[k]=s[k]

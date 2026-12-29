@@ -5,6 +5,8 @@ import {MouseLook} from './mouse-look.js'
 import {TouchControls} from './touch.js'
 import {screenBox,surfacePoint} from './viewport.js'
 import {openSports,pickSport,sportsKey,launchSport,eventHUD} from './sports-ui.js'
+import {openChallenges,challengeKey,chooseAction} from './challenge-ui.js'
+import {definition} from './challenge-plan.js'
 import {fieldSigns} from './events.js'
 import {browse,selectRoom} from './directory.js'
 import {boardAction,boardKey,write} from './blackboard.js'
@@ -35,6 +37,8 @@ const panelCodes={Tab:'campus',KeyM:'map',KeyJ:'missions',KeyB:'album',KeyH:'set
 import {dotsKey,handleDots} from './braille.js'
 const gameCodes=new Set('Tab Enter Escape Space Backspace KeyI KeyQ KeyX KeyY KeyZ Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Numpad1 Numpad2 Numpad3 Numpad4 Numpad5 Numpad6 Numpad7 Numpad8 Numpad9 KeyK ArrowUp ArrowDown ArrowRight ArrowLeft KeyW KeyA KeyS KeyD KeyP KeyF KeyE KeyG KeyT KeyU KeyL KeyV KeyC KeyR KeyH KeyJ KeyM KeyB KeyN ShiftLeft ShiftRight ControlLeft ControlRight'.split(' '))
 gameCodes.add('KeyO')
+gameCodes.add('Digit0')
+gameCodes.add('Numpad0')
 const clean=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const fmt=(i)=>String(i+1).padStart(2,'0')
 const btn=(act,title,html,cls='')=>'<button class="'+cls+'" type="button" title="'+title+'" aria-label="'+title+'" data-do="'+act+'">'+html+'</button>'
@@ -56,6 +60,7 @@ export class UI{
         <button id="objective" data-do="missions" title="打开校园活动 (J)"></button>
         <div id="toolbar">
            <button id="day" data-do="light" title="切换时段 (T)"></button>
+           <button id="challengeOpen" data-do="challenges" title="开放挑战 (0)">${I('bolt',18)}<span>挑战</span>${K('0')}</button>
            <button id="sportsOpen" data-do="sports" title="校园运动场 (O)">${I('flag',18)}<span>运动</span>${K('O')}</button>
            <button id="swap" data-do="campus" title="切换校区 (Tab)">${I('swap',17)}<span>切换校区</span>${K('Tab')}</button>
            <button id="sfx" data-do="sound" title="音效 (L)"></button>
@@ -215,6 +220,10 @@ export class UI{
       if(g.room?.cupping){cupPick(g,e,c);return}
       if(g.hoops){g.hoops.hold();c.setPointerCapture(e.pointerId);this.captureId=e.pointerId;return}
       if(this.touch){this.touch.lookStart(e);return}
+      if(g.sport?.kind==='spar'){
+         if(e.button===0||e.button===2)g.sport.key(e.button===0?'Digit1':'Digit2')
+         return
+      }
       if(g.sport?.kind==='shootout'&&e.button===0){
          aimKick(e);g.sport.key('Space');c.setPointerCapture(e.pointerId);this.captureId=e.pointerId;return
       }
@@ -229,7 +238,8 @@ export class UI{
          if(!look.captured){if(e.isTrusted)look.engage(true);return}
          if(g.inPhoto){if(e.button===0)void g.capture();return}
          if(e.button===0||e.button===2){
-            if(g.skills.canKick)g.skills.kick(e.button===0?-1:1)
+            if(g.sport?.sim?.battle)g.sport.key(e.button===0?'KeyQ':'KeyE')
+            else if(g.skills.canKick)g.skills.kick(e.button===0?-1:1)
             else if(g.skills.free)g.skills.press(e.button===0?1:2)
          }
          return
@@ -271,7 +281,10 @@ export class UI{
    switch(a){
     case 'more':this.touch?.more();break
     case 'sports':this.sports();break
-    case 'sportTab':case 'sportmode':case 'sportvenue':case 'sportcampus':pickSport(this,a,id);break
+    case 'challenges':this.challenges(id);break
+    case 'challengeBike':this.sports('track');pickSport(this,'sportmode','bicycle');break
+    case 'pickAction':case 'beginAction':case 'seeAction':case 'pickTrail':case 'findShard':chooseAction(this,a,id);break
+    case 'sportTab':case 'sportmode':case 'sportvenue':case 'sportcampus':case 'sportdifficulty':pickSport(this,a,id);break
     case 'startSport':void launchSport(this);break
     case 'toField':void launchSport(this,true);break
     case 'hand':this.touch?.choose(id);break
@@ -353,7 +366,8 @@ export class UI{
    }
  }
  directory(door){browse(this,door)}
- sports(kind,venue){openSports(this,kind,venue)}
+ sports(kind,venue){if(definition(kind))this.challenges(kind);else openSports(this,kind,venue)}
+ challenges(kind){openChallenges(this,kind)}
  board(){write(this)}
  study(kind){playStudy(this,kind)}
  actions(){lifeUI.actions(this)}
@@ -365,6 +379,7 @@ export class UI{
    const g=this.G
    if(g.panel==='robotSetup'||g.panel==='robotPause'){robotPanelKey(g,code);return}
    if(g.panel==='sports'){sportsKey(this,code);return}
+   if(g.panel==='challenges'){challengeKey(this,code);return}
    if(g.panel==='missions'&&this.sites?.length){
       const arrows={ArrowRight:1,ArrowLeft:-1,ArrowDown:3,ArrowUp:-3}
       if(/^Digit[1-6]$/.test(code)){this.pickExperience(Number(code.slice(-1))-1);return}
@@ -436,7 +451,7 @@ export class UI{
    html($('day'),I(icon,19)+'<b>'+g.light.time+'</b>')
    html($('campusLabel'),'<b></b>'+p.name+'校区 <em>/</em> '+(g.room?'室内':g.flying?'航拍':cluster))
    setText($('spot'),current)
-   const mini=g.settings.minimap&&!g.room&&!g.hoops&&(!g.sport||g.sport.kind==='track')
+   const mini=g.settings.minimap&&!g.room&&!g.hoops&&(!g.sport||g.sport.freeMotion||g.sport.kind==='track')
    $('shooting').hidden=!g.hoops
    if(g.hoops)this.shooting(g.hoops)
    $('mapbtn').hidden=!mini
@@ -521,7 +536,7 @@ export class UI{
    if(this.touch)return
    $('interact').classList.toggle('occupied',g.life.third)
    $('interact').classList.toggle('lookingDown',!!g.room&&g.fp&&g.cam.pitch>.96)
-   $('interact').hidden=!!g.skills.current||!!v&&q?.type!=='sports'||!q||q.type==='camera'&&!g.guide||q.type==='kick'&&!!ball
+   $('interact').hidden=!!g.skills.current||!!v&&!['sports','challenge'].includes(q?.type)||!q||q.type==='camera'&&!g.guide||q.type==='kick'&&!!ball
    if(q)html($('interact'),btn('key:'+({E:'KeyE',F:'KeyF',P:'KeyP',Enter:'Enter','空格':'Space'}[q.key]),q.text,K(q.key)+q.text,'prompt'))
    const actions=g.push?[['W','推车'],['AD','转向'],['S','倒车'],['Shift','加速'],['R','重试'],['Esc','离开']]:g.hoops?[['R','重试'],['Esc','离开球场']]:g.flying?[['WASD','移动'],['I','认楼'],['P','拍照'],['C','返回']]:v?[['WASD','驾驶'],['空格','刹车'],['V','视角'],['F','下车'],['M','地图']]:g.room?[['WASD','移动'],['V','视角'],['Q','动作'],['X','自拍'],['P','相机'],['⌫','返回']]:g.race?[['Shift','冲刺'],['R','重试'],['J','活动']]:[['WASD','移动'],['Shift','奔跑'],['Alt','光标'],['Q','动作'],['X','自拍'],['M','地图'],['J','活动']]
    if(g.skills.canKick){
@@ -750,6 +765,7 @@ export class UI{
     let s=this.section('校园活动',p.name+'校区　·　数字键选择体验，回车前往。向下滚动查看运动与委托。',button('passport','漫游护照','book'))
     if(lead)s+=mission('route','进行中',g.visibleTask,g.sport?'比赛已暂停。':g.hoops?'投篮进行中，按住蓄力。':g.race?'返回游戏继续计时。':g.guide.name+'　'+formatDist(dist(g.player,g.guide)),button('cancelAct','结束活动')+button('close','继续','play',true),'activeRow')
     s+=mission('flag','校园运动场','操场竞速 · 五球点射 · 羽毛球单打','选择运动项目，徒步、骑车或开车参赛。',button('sports','选择比赛','trophy',true))
+    s+=mission('bolt','开放挑战','夺旗 · 切磋 · 穿环 · 追光','八个校区各有挑战星，集星解锁光轨。',button('challenges','选择挑战','bolt',true))
     this.sites=experiences(g)
     const n=this.sites.length
     if(n)s+='<section class="visitShelf" aria-label="本校区体验"><div class="sites">'+this.sites.map((e,i)=>btn('sitePick:'+i,e.title+' · '+e.label,

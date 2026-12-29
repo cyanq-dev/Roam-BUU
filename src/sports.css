@@ -140,3 +140,31 @@
 .touch-play.compact-height .sportsRecord .icon{width:15px;height:15px}
 .touch-play.compact-height .sportFeed{padding:5px 8px;bottom:max(6px,var(--sb))}
 .touch-play.compact-height .sportScore{top:max(6px,var(--st));padding-block:5px}
+.sportsPicks.difficulty{padding:4px;border-radius:10px;gap:3px;background:#091824}
+.sportsPicks.difficulty button{min-height:34px;border-color:transparent;padding:4px 8px;background:transparent}
+.sportsPicks.difficulty button[aria-pressed=true]{background:#293f52;color:#ffda80;border-color:#ffdd853b}
+.bikeDuel #runnerA{background:#42f1d4}
+.bikeDuel #runnerB{background:#ff885c}
+.bikeDuel #sportsHint.knock{color:#ff9168}
+#rideSignal{position:absolute;left:50%;top:calc(var(--gap) + 84px);transform:translateX(-50%);color:white;border-radius:9px;overflow:hidden;box-shadow:0 4px 14px #0003;background:linear-gradient(105deg,#51212cfa,#ad381efa);padding:10px 19px 13px;font-size:16px;font-weight:800;white-space:nowrap}
+#rideSignal.fromLeft{background:linear-gradient(105deg,#ad381efa,#51212cfa)}
+#rideSignal i{position:absolute;bottom:0;left:0;width:100%;height:4px;background:#ffc978;transform-origin:right}
+#rideSignal.fromLeft i{transform-origin:left}
+#rideSignal:not(.fromLeft) span:after{content:'　››'}
+#rideSignal.fromLeft span:before{content:'‹‹　'}
+.touch-play #rideSignal{top:calc(var(--top) + 50px);padding:5px 12px 7px;font-size:12px}
+.pad-button.returnKick{background:#ff8352;color:#291d1e;box-shadow:0 0 0 4px #ffd5698c}
+.pad-button.reloading{opacity:.6}
+.pad-button.rideExit{right:110%;bottom:3%;width:calc(var(--btn)*.92);height:calc(var(--btn)*.92)}
+.touch-play .bikeDuel #boostBar{width:min(22vw,196px)}
+.touch-play .bikeDuel .sportFeed{min-width:90px;padding:6px 8px;font-size:clamp(10px,2.8vh,13px)}
+.touch-play .bikeDuel #touchMore{display:flex}
+.touch-play .bikeDuel #speed span{display:none}
+.touch-play.compact-height .sportsPicks.difficulty{padding:2px}
+.touch-play.compact-height .sportsPicks.difficulty button{min-height:29px}
+.touch-play.compact-height .bikeDuel #speed{display:none}
+.touch-play.compact-height .bikeDuel #boostBar{width:18vw}
+.touch-play.compact-height .bikeDuel .sportFeed{transform:translateX(-62%)}
+@media(max-width:1090px){
+ .bikeDuel .eventKeys{font-size:11px;padding:8px 10px}
+}

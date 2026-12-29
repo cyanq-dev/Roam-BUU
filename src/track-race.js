@@ -4,6 +4,8 @@ import {group,Sculpt} from './sculpt.js'
 import {pose} from './people.js'
 import {spawnVehicle,refreshVehicle} from './vehicles.js'
 import {riderPose} from './riding.js'
+import {rideModes,racerNames,bikeBounds} from './bike-battle.js'
+import {tag,burst,ribbon} from './play-art.js'
 import {clamp,wrap,dist,formatTime,walk} from './math.js'
 
 function anchor(root,c,m){
@@ -24,11 +26,14 @@ function makeMarkers(scene){
     finish.box(x,.576,0,.14,.145,.12,mint)
     finish.box(x,.23,0,.14,.1,.12,white)
  }
- finish.box(0,3.03,0,w+.2,.39,.09,ink)
- finish.box(0,2.832,0,w+.2,.053,.09,gold)
+ const overhead=new Sculpt(0)
+ scene.banner=group(gate)
+ overhead.box(0,3.03,0,w+.2,.39,.09,ink)
+ overhead.box(0,2.832,0,w+.2,.053,.09,gold)
  for(let k=0;k<count;k++){
-    finish.box((k+.5-count/2)*unit,3.033+(k%2?1:-1)*.072,.05,unit,.144,.014,white)
+    overhead.box((k+.5-count/2)*unit,3.033+(k%2?1:-1)*.072,.05,unit,.144,.014,white)
  }
+ overhead.finish(scene.banner,lightPaint(),false)
  finish.finish(gate,lightPaint(),false)
  if(!c.oval)new Sculpt(0).box(0,.08,0,w,.014,.13,white).finish(anchor(root,c,0),lightPaint(),false)
  const stripes=new Sculpt(0)
@@ -63,26 +68,59 @@ function raceOpponent(session,i){
  return {racer,v}
 }
 export class TrackRace extends EventScene{
- constructor(g,course,type){
+ constructor(g,course,type,difficulty){
    super(g,'track',course.name+'竞速')
    this.course=course
-   this.sim=new RaceSim(course,type)
-   this.retry={kind:this.kind,venue:course.index,mode:this.sim.mode.id}
-   this.keyName=trackKey(g.plan,course.index,type)
+   this.sim=new RaceSim(course,type,difficulty)
+   this.retry={kind:this.kind,venue:course.index,mode:this.sim.mode.id,difficulty:this.sim.difficulty}
+   this.keyName=trackKey(g.plan,course.index,type,this.sim.difficulty)
    this.opponents=[0,1].map(i=>raceOpponent(this,i))
+   if(this.sim.battle){
+      this.sim.trimSide=bikeBounds(course,this.sim.edge,g.space)
+      this.modeName=rideModes.find(x=>x.id===this.sim.difficulty).label
+      this.trail=ribbon(this.root,0x36ffde)
+      this.burst=burst(this.root)
+      for(const [i,o] of this.opponents.entries()){
+         o.name=tag(this.root,racerNames[1+i],i?'#ff9964':'#4ef1de',1.13,.088)
+         o.warning=tag(this.root,'出腿','#ff7745',1.25,.10)
+      }
+      this.sim.clearShot=(a,b)=>{
+         const from=course.at(a.m,a.side),to=course.at(b.m,b.side)
+         from.y=to.y=.928
+         return g.space.probe(from,to,.055,false)>.99
+      }
+   }
    this.line=Array.from({length:Math.ceil(course.length/3)+1},(_,i)=>course.at(Math.min(i*3,course.length)))
    makeMarkers(this)
    this.update(0,{})
  }
+ key(code){
+    if((code==='KeyQ'||code==='KeyE')&&this.sim.kick(code==='KeyQ'?-1:1)){
+       this.game.audio.noise(1400,.22,.154)
+    }
+ }
  update(dt,input){
    const g=this.game,sim=this.sim,c=this.course
-   const old=sim.chime,hits=sim.hits
+   const old=sim.chime,hits=sim.hits,b=sim.battle,serial=b?.serial
    if(!sim.finished)sim.advance(dt,input)
+   if(b&&serial!==b.serial){
+      if(b.signal==='warning')g.audio.tone(760,488,.14,.15)
+      else if(['hit','land','counter'].includes(b.signal)){
+         const hero=b.riders[0],at=c.at(sim.metres,sim.side+(hero.kick?.side||-hero.lean)*.39)
+         this.burst.emit(at.x,1.03,at.z,b.signal==='hit'?0xff6134:0x4cffe2)
+         g.audio.noise(513,.18,.25)
+         if(b.signal!=='hit')g.audio.tone(590,b.signal==='counter'?1280:890,.19,.13)
+      }
+   }
+   this.burst?.update(dt)
    if(sim.chime!==old)g.audio.tone(sim.elapsed>=0?970:520,430,.16,.19)
    if(hits!==sim.hits){
       g.audio.tone(440,1380,.165,.127)
       g.audio.noise(2350,.255,.113)
    }
+   // On a loop the start and finish coincide. The crossbar would pass
+   // between the chase camera and the rider during the first overtake.
+   this.banner.visible=!c.oval||sim.metres>13
    for(const [i,p] of sim.pads.entries())this.tiles[i].visible=p.hit===null||sim.metres<p.metres+2
    const p=g.player,v=p.ride
    const car=v?.type==='car'
@@ -102,6 +140,10 @@ export class TrackRace extends EventScene{
       const steer=clamp(wrap(yaw-v.yaw)*9+sim.lateral*.21,-1,1)
       Object.assign(v,pos,{yaw,speed,steer,pedalling:speed>0&&!input.brake,braking:!!input.brake||sim.finished})
       refreshVehicle(v,dt)
+      if(b){
+         v.root.rotation.z+=b.riders[0].lean*.21
+         this.trail(dt,walk(pos,yaw,-.76),yaw,.148,!sim.finished&&(sim.boosting||sim.elapsed-sim.flash<.66))
+      }
    }
    movePlayer(g,pos,yaw,speed)
    p.phase+=speed*dt*2.16
@@ -110,14 +152,24 @@ export class TrackRace extends EventScene{
    if(g.t>cam.lockedUntil)cam.yaw+=wrap(pos.yaw-cam.yaw)*(1-Math.exp(-dt*8.6))
    for(const [i,o] of this.opponents.entries()){
       const r=sim.rivals[i],offset=(i?1:-1)*Math.min(car?2.65:1.91,c.width*.346)
-      const pt=c.at(r.m,offset)
+      const past=r.finish?Math.max(0,sim.elapsed-r.finish):0
+      const travel=r.m+(b?Math.min(4.6,past*r.speed):0)
+      const pt=c.at(travel,b?sim.trimSide(travel,r.side):offset)
       // Time-trial pacers are non-colliding. On very narrow lanes hide
       // overlapping ghosts while side by side, including across the line.
-      const show=dist(pt,p)>(car?2.02:v?1:.59)&&dist(pt,p)<94&&(!r.finish||sim.elapsed-r.finish<1.4)
+      const show=(b||dist(pt,p)>(car?2.02:v?1:.59))&&dist(pt,p)<94&&(!r.finish||past<(b?.48:1.4))
+      if(b){
+         pt.yaw+=clamp(Math.atan2(r.lateral,r.speed||1),-.24,.24)
+         const danger=r.warn?.target===0
+         const visible=show&&dist(p,pt)<16&&(!r.finish||past<.1)
+         o.name.visible=visible&&!danger;o.warning.visible=visible&&danger
+         o.here=pt
+      }
       if(o.v){
          o.v.root.visible=show
-         Object.assign(o.v,pt,{speed:r.finish?0:r.speed,pedalling:true})
+         Object.assign(o.v,pt,{speed:r.finish&&!b?0:r.speed,pedalling:!r.stun,steer:b?clamp(r.lateral*.24,-1,1):0})
          refreshVehicle(o.v,dt)
+         if(b)o.v.root.rotation.z+=r.lean*.21
       }
       if(o.racer){
          const {model:a,shadow}=o.racer
@@ -125,7 +177,7 @@ export class TrackRace extends EventScene{
          if(!show)continue
          this.stand(o.racer,pt.x,pt.z,.064,pt.yaw)
          pose(a,r.m*2.16+i*2,r.finish?0:r.speed,g.t,o.v?'ride':'walk')
-         if(o.v)riderPose({hero:a},o.v,null)
+         if(o.v)riderPose({hero:a,space:g.space},o.v,r.kick)
       }
    }
    if(this.after>.62)this.done=true
@@ -148,11 +200,23 @@ export class TrackRace extends EventScene{
        camera.y=Math.max(camera.y,2.84)
     }
     const fov=54+Math.min(9,sim.speed*.39)+clamp(1-(sim.elapsed-sim.flash)*1.4,0,1)*5
+    if(sim.battle)camera.y+=.22
     this.view(camera,target,fov)
+    if(sim.battle)for(const o of this.opponents){
+       const sign=o.warning.visible?o.warning:o.name
+       if(sign.visible)sign.face(g.stage.camera,o.here.x,2.24,o.here.z)
+    }
  }
  result(){
    const s=this.sim,t=s.elapsed
    const {best,changed}=scoreBest(this.game,this.keyName,t,true)
+   if(s.battle){
+      const a=s.battle.riders[0]
+      const trail='加速带 '+s.hits+' / '+s.pads.length+'　跟车 '+s.battle.draftTime.toFixed(1)+' 秒'
+      const hits='命中 '+a.hits+'　反击 '+a.counters+'　受击 '+a.taken
+      return {icon:s.rank===1?'trophy':'flag',caption:this.course.name+'  /  '+s.mode.label+' · '+this.modeName,
+        title:'第 '+s.rank+' 名　'+formatTime(t),text:hits+'\n'+trail+'\n'+(changed?'刷新本组最佳！':'本组最佳 '+formatTime(best))}
+   }
    return {icon:'flag',caption:this.course.name+'  /  '+s.mode.label+'  ·  第 '+s.rank+' 名',title:formatTime(t),
      text:'赛程 '+Math.round(this.course.length)+' 米，命中 '+s.hits+' / '+s.pads.length+' 块加速带。'+(changed?'刷新个人最佳！':'个人最佳 '+formatTime(best))+'\n同赛道、同类载具单独计时。'}
  }

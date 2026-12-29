@@ -5,6 +5,8 @@ import {modes,nearBadminton} from './sports-plan.js'
 import {dist,local,rotate} from './math.js'
 import {spawnVehicle,refreshVehicle} from './vehicles.js'
 import {movePlayer} from './sports-base.js'
+import {definition} from './challenge-plan.js'
+import {createChallenge} from './open-world.js'
 
 export function sportEntry(g){
    if(g.room||g.race||g.job||g.hoops||g.sport||g.push||g.flying||g.inPhoto)return
@@ -87,11 +89,12 @@ function clearVenue(g,kind,field,mode){
  }
  space.setVehicles(cars,g.player.ride)
 }
-export function beginEvent(g,{kind,venue=0,mode=g.player.ride?.type||'foot'}){
+export function beginEvent(g,{kind,venue=0,mode=g.player.ride?.type||'foot',difficulty='duel'}){
  if(!g.world||g.busy)return
  const {courses,courts}=g.world.sports
  const field=kind==='track'?courses[venue]:kind==='shootout'?g.world.pitches[venue]:kind==='badminton'?courts[venue]:null
- if(!field||!modes.some(m=>m.id===mode))return
+ const challenge=definition(kind)
+ if(!challenge&&(!field||!modes.some(m=>m.id===mode)))return
  g.ui.close()
  g.cancelActivity()
  g.skills.reset()
@@ -100,15 +103,18 @@ export function beginEvent(g,{kind,venue=0,mode=g.player.ride?.type||'foot'}){
  if(g.flying)g.flight()
  if(g.room)g.leaveRoom(false,true)
  g.noHud=false
- clearVenue(g,kind,field,mode)
+ if(challenge){
+   if(g.player.ride)g.offVehicle(true)
+   g.sport=createChallenge(g,kind)
+ }else clearVenue(g,kind,field,mode)
  if(kind==='track'){
    positionForRace(g,field.start,mode)
-   g.sport=new TrackRace(g,field,mode)
+   g.sport=new TrackRace(g,field,mode,difficulty)
  }else if(kind==='shootout'){
    field.ball.reset(true)
    g.teleport(field.ball.spawn)
    g.sport=new Shootout(g,field)
- }else{
+ }else if(kind==='badminton'){
    g.teleport({...local(field,0,4.05),yaw:-field.angle})
    g.sport=new Badminton(g,field)
  }
@@ -116,6 +122,7 @@ export function beginEvent(g,{kind,venue=0,mode=g.player.ride?.type||'foot'}){
  g.ui.notes.replaceChildren()
  g.cam.lockedUntil=0
  g.ui.look.suspend()
+ g.world.street.update(g,0)
  g.syncPlayer(0);g.updateCamera(0);g.ui.tick()
  g.audio.click()
 }

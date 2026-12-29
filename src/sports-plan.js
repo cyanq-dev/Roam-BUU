@@ -1,5 +1,7 @@
 import {HALF,PI,TAU,clamp,dist,local,rotate,aim} from './math.js'
 import {trackMetrics} from './mobility.js'
+import {racingBike,difficultyOf,startBattle,battleStep,requestKick} from './bike-battle.js'
+import {challenges,actionKey,shardKey} from './challenge-plan.js'
 
 export const modes=[
  {id:'foot',label:'徒步',icon:'runner',speed:6.28,accel:6.5,boost:1.42},
@@ -101,11 +103,16 @@ export function sportPoints(world){
      name:c.native?c.name:'临时羽毛球场',text:'羽毛球单打 · 先得 5 分获胜。'+(c.native?'沿用北院小操场的场线。':'比赛期间铺设临时场地和球网。')}))
  ]
 }
-export const trackKey=(p,i,mode)=>p.id+':track:'+i+':'+mode
+export const trackKey=(p,i,mode,difficulty='classic')=>p.id+':track:'+i+':'+mode+
+   (difficultyOf(mode,difficulty)==='classic'?'':':'+difficulty)
 export function competitionRecords(p){
- const times=coursesFor(p).flatMap((c,i)=>modes.map(t=>trackKey(p,i,t.id)))
+ const times=coursesFor(p).flatMap((c,i)=>modes.flatMap(t=>[
+    trackKey(p,i,t.id),...(racingBike(t.id)?['duel','expert'].map(d=>trackKey(p,i,t.id,d)):[])
+ ]))
  for(const [i] of p.races.entries())for(const t of modes.slice(1))times.push(p.id+':race:'+i+':'+t.id)
  const scores=[[p.id+':badminton',5],[p.id+':rally',10000],[p.id+':shuttleWins',1000000]]
+ for(const m of challenges)scores.push([actionKey(p.id,m.kind,'stars'),3],[actionKey(p.id,m.kind,'best'),1000000])
+ for(let i=0;i<5;i++)scores.push([shardKey(p.id,i),1])
  if(p.sports.some(s=>!s.noBall&&(s.kind==='football'||s.kind==='track')))scores.push([p.id+':shootout',5])
  return {times,scores}
 }
@@ -113,7 +120,7 @@ export function competitionRecords(p){
 // Lane position and stamina are integrated in seconds. Steering is relative
 // to the track so one thumb can negotiate a bend and the other can boost.
 export class RaceSim{
- constructor(course,mode){
+ constructor(course,mode,difficulty='classic'){
    this.course=course
    this.mode=modes.find(m=>m.id===mode)||modes[0]
    const car=mode==='car'
@@ -134,16 +141,30 @@ export class RaceSim{
    const t=course.length/target+.5*target/(accel*1.12)
    this.limit=t
    this.rivals=[{m:0,speed:0,finish:0,pace:1.035},{m:0,speed:0,finish:0,pace:.956}]
+   this.difficulty=difficultyOf(mode,difficulty)
+   this.accumulator=0
+   if(this.difficulty!=='classic')startBattle(this)
  }
  get rank(){return 1+this.rivals.filter(a=>a.finish&&(!this.finished||a.finish<this.elapsed)||a.m>this.metres+.02).length}
- advance(dt,{x=0,forward=0,fast=false,brake=false}={}){
+ kick(side){return requestKick(this,side)}
+ advance(dt,input={}){
+   if(this.finished||dt<=0)return
+   if(!this.battle)return this.step(dt,input)
+   this.accumulator+=dt
+   while(this.accumulator>=1/120-1e-10&&!this.finished){
+      this.accumulator-=1/120;this.step(1/120,input)
+   }
+ }
+ step(dt,{x=0,forward=0,fast=false,brake=false}){
    if(this.finished||dt<=0)return
    const old=this.elapsed
    this.elapsed+=dt
+   if(Math.abs(this.elapsed)<1e-10)this.elapsed=0
    if(old<0&&Math.floor(old)!==Math.floor(this.elapsed))this.chime++
    if(this.elapsed<=0)return
    if(old<0)dt=this.elapsed
    const {length}=this.course,{speed,accel,boost}=this.mode
+   if(this.battle?.riders[0].stun){fast=false;x*=.33;forward=0}
    const axis=clamp(x,-1,1)
    const active=forward>0||fast
    const stopping=brake||forward<-.1
@@ -173,7 +194,8 @@ export class RaceSim{
       }
       if(p.hit!==null)this.split++
    }
-   for(const [i,r] of this.rivals.entries()){
+   if(this.battle)battleStep(this,dt)
+   else for(const [i,r] of this.rivals.entries()){
       if(r.finish)continue
       const u=r.m/length
       const target=speed*(r.pace+.072*Math.sin(u*12+i*4)+.07*(u>.78))

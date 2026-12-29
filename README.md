@@ -1,8 +1,39 @@
-# 联大漫游　机器人足球规则版 · 手机横屏与电脑双端
+# 联大漫游　开放挑战版 · 手机横屏与电脑双端
 
 北京联合大学八校区单人 3D 探索游戏。首次从北四环校本部的青春广场出发。可以步行、骑电动车或自行车、开车、航拍和参加校内活动。七个分校区各自加载，进度共用。
 
-[开始校园漫游](https://cyanq-dev.github.io/Roam-BUU/)　·　[直达机器人足球](https://cyanq-dev.github.io/Roam-BUU/?robot=1)　·　[30 秒实机演示](previews/机器人足球实机.mp4)　·　[快速开始](快速开始.txt)　·　[验证记录](docs/验证记录.md)
+[开始校园漫游](https://cyanq-dev.github.io/Roam-BUU/)　·　[进入开放挑战](https://cyanq-dev.github.io/Roam-BUU/?challenge=flag)　·　[骑行对抗](https://cyanq-dev.github.io/Roam-BUU/?challenge=bike)　·　[机器人足球](https://cyanq-dev.github.io/Roam-BUU/?robot=1)　·　[快速开始](快速开始.txt)　·　[验证记录](docs/验证记录.md)
+
+[![在北四环田径场追赶持旗人](assets/action-flag.jpg)](previews/开放挑战实机.mp4)
+
+## 开放挑战
+
+从校门出发，找小地图上的彩色圆点。走近光圈按 **E**，骑车时按 **Enter**，手机点场边提示。也可以按 **0** 或点顶部「挑战」直接开局。先选「导航」可沿校园道路自己过去。四种挑战在八个校区都能玩，共有 32 组独立成绩。
+
+| 入口 | 怎么玩 | 电脑操作 |
+| --- | --- | --- |
+| [1　校园夺旗](https://cyanq-dev.github.io/Roam-BUU/?challenge=flag) | 你和橙、蓝两名电脑选手争一面旗。50 秒内先累计持旗 15 秒获胜。抢到旗有短暂保护，留意追兵从哪侧接近。 | WASD 移动，Shift 跑，靠近按 E 抢旗，空格翻滚 |
+| [2　擂台切磋](https://cyanq-dev.github.io/Roam-BUU/?challenge=spar) | 面对面切磋，先得 12 分或 60 秒结束时领先获胜。连续重复出招容易被挡，完美格挡后抓住机会反击可加 1 分。 | A、D 走位，1–8 出招，鼠标左右键直拳、正踢，Q 格挡，空格后滚 |
+| [3　穿环飞行](https://cyanq-dev.github.io/Roam-BUU/?challenge=air) | 无人机沿校园上空航线转弯。65 秒内依次飞过 10 环，左上角白点指向下一环的中心。偏离时可松开前进键悬停，错过光环会退到环前。 | W 前进，A、D 横移，空格升，E 降，Shift 提速 |
+| [4　追光连击](https://cyanq-dev.github.io/Roam-BUU/?challenge=lights) | 36 秒内沿光点收集 12 枚光标。相邻两次拾取间隔不超过 2.6 秒就能连击。距离 2 至 4.7 米时按吸附可获得额外分数。 | WASD 移动，Shift 跑，空格吸附，E 对准路线 |
+
+手机用摇杆移动，右手点独立动作键。跑步推到外圈即可。飞行时可同时按住上升或下降。比赛中按 **0** 暂停和继续，**R** 重来，**Esc** 退出。手机使用右上角的暂停、重试和退出按钮。切换到另一项会结束当前活动。
+
+每关最多 3 颗星，每校区合计 12 颗。挑战页展示本校最佳分和三星目标。累计获得 **1、6、16、32、64、96** 颗星可依次解锁六种光轨。在挑战页底部选颜色，奔跑或骑行提速时就能看到。点第一个按钮关闭。
+
+**漫游星片** 可以在比赛之外收集。每校区有 5 枚，共 40 枚。靠近小地图上的金色菱形，步行、骑车或开车经过即可收取。选「找星片」会导航到本校最近的一枚。集齐本校星片后在该校区启用双光轨。星片和挑战成绩可以通过漫游护照迁移，选用的颜色留在本机。
+
+## 骑行对抗
+
+在「挑战」里点 **骑行对抗**，或按 **O** 进入操场竞速，选择自行车或电动车。九条赛道都有计时、对抗、高手三档。计时档沿用原有纪录，对抗和高手分开保存。高手更积极地抢加速带，给你的反击时间也更短。
+
+和对手并排时，**Q 左踹、E 右踹**，锁定鼠标后也能用左右键。手机可一手换道，另一手点「左踹」「右踹」。对手也会互相侧踹。看见「左侧来袭」就按左踹，右侧同理。命中回复 14% 能量，反击成功回复 26%。挨踹会偏移、减速，随后有短暂无敌时间。跟车和压过青色加速带都能补能。
+
+手机玩对抗或高手档时，点右上角「…」可暂停并选择「重试」。点右下角「退出」结束比赛并继续骑行，点「下车」回到步行。
+
+[观看开放挑战实机演示](previews/开放挑战实机.mp4)　·　[机器人足球实机演示](previews/机器人足球实机.mp4)
+
+挑战光圈、擂台、空中航线、星片和参赛者均为游戏设计。临时场地按现有道路与场地布置，完成或退出后回到漫游。
 
 ## 工体北路 · 六层机器人足球
 
@@ -210,6 +241,17 @@
 本包用于非商业校园体验。请保留[第三方许可与署名](docs/第三方许可.txt)、[空间数据使用范围](docs/空间数据.md)及随包数据文件。
 
 ## 开发和复现
+
+开放挑战入口和漫游星片在 `src/open-world.js`，路径和奖励在 `src/challenge-plan.js`。夺旗与追光共用 `src/street-games.js`，擂台判定和飞行控制分别在 `src/sparring.js`、`src/sky-course.js`。骑行对抗在 `src/bike-battle.js`，沿用原有的赛道、骑姿与载具。测试可用以下命令运行。
+
+```powershell
+python tests/challenges.py --rides
+python tests/challenges.py --mobile --rides
+python tests/challenge-input.py
+python tests/challenge-input.py --webkit
+```
+
+用 `python tools/challenge-cards.py --out assets` 从本地游戏重拍四张菜单配图，再构建一次网页。运行 `python tools/challenge-demo.py` 可从游戏按键操作录制无声实机演示，需要安装 Playwright、Chrome 和 imageio-ffmpeg。
 
 触控与屏幕方向由 `src/touch.js` 和 `src/viewport.js` 处理。运动场地和赛道取自 `src/sports-plan.js`，比赛由 `src/events.js` 调度。电脑扫码程序的源码为 `desktop/Phone.cs` 与 `desktop/PlayWindow.cs`。PowerShell 执行 `& .\desktop\build-phone.ps1 -Output 扫码复核版.exe` 即可重建，使用随包的 [QRCoder 1.6.0](https://www.nuget.org/packages/QRCoder/1.6.0)。
 

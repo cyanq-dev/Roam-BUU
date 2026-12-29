@@ -22,6 +22,7 @@ import {skies} from './stage.js'
 import {makePlan,CAMPUSES} from './places.js'
 import {sportsFor} from './sports-plan.js'
 import {beginEvent,leaveEvent,sportEntry,positionForRace} from './events.js'
+import {OpenWorld} from './open-world.js'
 import {buildHeightField,useHeightField} from './shading.js'
 import {Brush} from './geometry.js'
 import {grounds} from './grounds.js'
@@ -65,7 +66,9 @@ function createWorld(stage,index){
  const people=pedestrians(p,space,routes,moving)
  const pitches=makePitches(p,moving)
  const trolley=newTrolley(p,space,moving)
- return {p,g,space,routes,cars,people,roadCars,moving,pitches,trolley,sports:sportsFor(p)}
+ const world={p,g,space,routes,cars,people,roadCars,moving,pitches,trolley,sports:sportsFor(p)}
+ world.street=new OpenWorld(world)
+ return world
 }
 export class Game{
  constructor(stage,notebook){
@@ -241,7 +244,7 @@ export class Game{
  }
  rotate(dx,dy){
     if(this.room?.match)return
-    if(!this.active||this.hoops||this.sport&&this.sport.kind!=='track')return
+    if(!this.active||this.hoops||this.sport&&!this.sport.freeMotion&&this.sport.kind!=='track')return
     const k=.00365*this.settings.sensitivity*(this.inPhoto?.62:1)
     this.cam.yaw=wrap(this.cam.yaw+dx*k)
     this.cam.pitch=clamp(this.cam.pitch+dy*k,this.fp||this.inPhoto? -1.25:-.75,bodyView(this)?1.536:1.43)
@@ -249,7 +252,7 @@ export class Game{
  }
  zoom(delta){
     if(this.room?.match)return
-    if(this.hoops||this.sport&&this.sport.kind!=='track')return
+    if(this.hoops||this.sport&&!this.sport.freeMotion&&this.sport.kind!=='track')return
     if(this.inPhoto)this.photoFov=clamp(this.photoFov+delta*.039,this.postcard?.buildingTitle?7:24,87)
     else if(this.flying)this.flying.y=clamp(this.flying.y-delta*.065,7,315)
     else this.cam.dist=clamp(this.cam.dist+delta*.004,2.74,9.8)
@@ -274,7 +277,7 @@ export class Game{
  updateCamera(dt){
    const first=bodyView(this)
    this.hero.head.visible=this.hero.chest.neck.visible=!first;this.hero.shadowHead.visible=first
-   if(this.sport){this.sport.camera();return}
+   if(this.sport&&!this.sport.freeMotion){this.sport.camera();return}
    if(this.room?.match){robotCamera(this,dt);return}
    if(this.hoops){courtCamera(this);return}
    const {stage,player:p,cam:c}=this
@@ -315,6 +318,7 @@ export class Game{
       }
       const pitch=clamp(c.pitch+(car?.26:act&&!this.life.low?-.052:.127),-.127,1.485)
       let len=(this.life.third?Math.min(seat?2.729:3.24,c.dist):c.dist)+(riding?(car?2.65:1.06)+Math.abs(riding.speed)*.04:0)
+      if(this.sport?.kind==='flag')len+=1.12
       len=lerp(len,Math.min(len,4.01),mix)
       const delta={x:-Math.sin(viewYaw)*Math.cos(pitch),y:Math.sin(pitch),z:Math.cos(viewYaw)*Math.cos(pitch)}
       if(this.push){
@@ -508,7 +512,7 @@ export class Game{
    this.roadDots.frustumCulled=false
    this.pins.add(this.roadDots)
  }
- get activeStop(){return this.race?this.race.points[this.race.point]:this.guide}
+ get activeStop(){return this.sport?.target||(this.race?this.race.points[this.race.point]:this.guide)}
  updatePins(){
    const target=this.activeStop
    this.pins.visible=!!target&&!this.room&&!this.inPhoto&&!this.noHud
@@ -548,6 +552,7 @@ export class Game{
    if(show&&pt)this.note('导航至'+pt.name,'地面光点和小地图会显示路线','route')
  }
  path(){
+   if(this.sport?.freeMotion){this.line=this.sport.line;return}
    if(!this.activeStop||this.room){this.line=[];return}
    if(this.guide?.type==='host'){
       const host=this.world.people.hosts[this.guide.hostIndex]
@@ -574,7 +579,7 @@ export class Game{
    if(this.room)this.leaveRoom(false)
    if(this.flying)this.flight()
    this.ui.close()
-   this.nav(pt)
+   this.nav(pt,pt.key?.includes(':roam:shard:')?'shard':'place')
  }
  canNavigate(){
    if(this.push||this.hoops||this.sport||this.race||this.job){this.note('活动进行中','在任务面板结束当前活动后可更改路线');return false}
@@ -726,6 +731,8 @@ export class Game{
    if(this.job&&dist(this.guide,p)<6.1)return {type:'drop',text:'交付物品',key:twoWheels(p.ride)?'Enter':'E'}
    const entry=sportEntry(this)
    if(entry)return entry
+   const challenge=this.world.street.entry(this)
+   if(challenge)return challenge
    if(p.ride)return {type:'off',text:'下车',key:'F'}
    const storage=bagPrompt(this)||this.life.wish()||this.life.locker()||this.life.fountain()||this.life.outdoor()
    if(storage)return storage
@@ -761,6 +768,7 @@ export class Game{
    if(q&&q.type!=='camera')this.life.stop()
    if(q)switch(q.type){
      case 'sports':this.ui.sports(q.kind,q.venue);return
+     case 'challenge':this.ui.challenges(q.kind);return
      case 'bags':pickBags(this);return
      case 'dropBags':returnBags(this,true);return
      case 'talk':{
@@ -883,6 +891,7 @@ export class Game{
       return
    }
    if(code==='KeyO'){this.ui.sports();return}
+   if(code==='Digit0'||code==='Numpad0'){this.ui.challenges();return}
    const panelKeys={Tab:'campus',KeyM:'map',KeyJ:'missions',KeyB:'album',KeyH:'settings'}
    if(code in panelKeys){this.ui.open(panelKeys[code]);return}
    if(this.sport){
@@ -893,7 +902,7 @@ export class Game{
       else this.sport.key?.(code)
       return
    }
-   if(code==='Enter'&&this.context()?.type==='sports'){this.action();return}
+   if(code==='Enter'&&['sports','challenge'].includes(this.context()?.type)){this.action();return}
    if(this.push){
       if(code==='Escape'){this.cancelActivity(true);return}
       if(code==='KeyR'){pickBags(this);return}
@@ -982,7 +991,10 @@ export class Game{
    const xAngle=down('ArrowRight')-down('ArrowLeft'),yAngle=down('ArrowDown')-down('ArrowUp')
    if(xAngle||yAngle)this.rotate(xAngle*dt*505,yAngle*dt*342)
    if(this.inPhoto)return
-   if(this.sport){this.sport.update(dt,{x:dx,forward,fast,brake:down('Space')});return}
+   if(this.sport){
+      this.sport.update(dt,{x:dx,forward,fast,brake:down('Space'),down:down('KeyE')})
+      if(!this.sport.freeMotion||this.sport.blockMove||this.sport.done)return
+   }
    if(this.push){pushStep(this,dt,dx,forward,fast);return}
    if(this.skills.tick(dt))return
    if(this.life.step(dx||forward))return
@@ -1044,7 +1056,7 @@ export class Game{
     hero.root.rotation.set(0,-p.yaw,0,'YXZ')
     pose(hero,p.phase,p.speed,this.t,v?'ride':p.grounded?'walk':'jump',v?.steer||0)
     this.life.pose()
-    if(twoWheels(v))riderPose(this,v,this.skills.rideKick)
+    if(twoWheels(v))riderPose(this,v,this.sport?.sim?.battle?.riders[0]?.kick||this.skills.rideKick)
     else if(this.push)pushHandles(hero)
     else if(this.hoops)courtPose(this,dt)
     else if(!this.sport)kicking(this)
@@ -1064,6 +1076,7 @@ export class Game{
     this.syncPlayer(dt)
     if(this.skills.current||this.skills.rideKick)this.skills.contact()
     this.updateCamera(dt)
+    this.world.street.update(this,dt)
     if(this.sport?.done){leaveEvent(this,true);return}
     this.raceUpdate(dt)
     this.room?.lunch?.(this.t,this)

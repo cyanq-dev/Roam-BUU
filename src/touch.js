@@ -9,7 +9,7 @@ const control=(code,icon,label,cls='')=>'<button class="pad-button '+cls+'" data
 const item=(code,icon,label)=>'<button data-do="hand:'+code+'">'+ico(icon,22)+label+'</button>'
 const hasTable=r=>r?.cupping||r?.visualQuiz||r?.show
 const trigger=q=>({E:'KeyE',F:'KeyF',P:'KeyP',Enter:'Enter'}[q?.key]||'KeyE')
-const held=new Set(['Space','ControlLeft','ShiftLeft','KeyW','KeyS','KeyA','KeyD'])
+const held=new Set(['Space','ControlLeft','ShiftLeft','KeyW','KeyS','KeyA','KeyD','KeyE'])
 
 // One pointer moves, one looks around, and independent fingers hold action
 // buttons. Captures live on the persistent layer, never on replaceable text.
@@ -87,7 +87,7 @@ export class TouchControls{
    this.knob.style.transform='translate('+Math.round(radius*x)+'px,'+Math.round(-radius*z)+'px)'
    const factor=amount/(Math.hypot(x,z)||1)
    this.x=x*factor;this.forward=z*factor
-   this.fast=!this.driving&&!this.g.sport&&length>.82
+   this.fast=!this.driving&&(!this.g.sport||this.g.sport.freeMotion)&&length>.82
    if(this.driving){
      this.x=Math.sign(x)*clamp((Math.abs(x)-.12)/.7,0,1)
      this.forward=Math.abs(z)<.17?0:Math.sign(z)
@@ -135,7 +135,7 @@ export class TouchControls{
    if(this.view.size>1){
       const other=[...this.view.values()].find(t=>t!==p)
       const change=Math.hypot(last.x-other.x,last.y-other.y)-Math.hypot(p.x-other.x,p.y-other.y)
-      if(!g.sport)g.zoom(change*(g.inPhoto?6:4))
+      if(!g.sport||g.sport.freeMotion)g.zoom(change*(g.inPhoto?6:4))
    }else if(g.sport?.drag)g.sport.drag(dx,dy)
    else{
       const speed=clamp(1120/screenBox.width,1.2,2.24)
@@ -146,7 +146,7 @@ export class TouchControls{
  update(q){
     const g=this.g,v=g.player.ride,r=g.room,s=g.sport
     const mode=r?.match?(r.match.sim?'robot':'robotPen'):hasTable(r)?'table':s?s.kind:g.hoops?'hoops':g.race?'race':g.push?'trolley':g.flying?'drone':v?v.type:'foot'
-    const state=[mode,!!v,!!r,g.life.low,!!g.life.seat,!!g.life.tray,!!r?.door.directory,g.skills.canKick,!!s].join('|')
+    const state=[mode,!!v,!!r,g.life.low,!!g.life.seat,!!g.life.tray,!!r?.door.directory,g.skills.canKick,!!s,!!s?.sim?.battle].join('|')
     if(this.state!==state){
       this.state=state
       node('inGame').dataset.mode=mode
@@ -178,11 +178,33 @@ export class TouchControls{
         add('KeyE','feather','吊球','side')
         add('KeyQ','bolt','扣杀','high')
         add('Escape','close','退出','top')
+      }else if(s?.kind==='flag'||s?.kind==='lights'){
+        const hunt=s.kind==='lights'
+        add(hunt?'Space':'KeyE',hunt?'bolt':'flag',hunt?'吸附':'夺旗','main')
+        add(hunt?'KeyE':'Space',hunt?'locate':'repeat',hunt?'对准':'翻滚','side')
+        add('ShiftLeft','runner','跑','high')
+      }else if(s?.kind==='spar'){
+        add('Digit1','hand','直拳','main')
+        add('Digit2','runner','正踢','side')
+        add('Digit3','repeat','回旋','top')
+        add('KeyQ','hand','格挡','high')
+        add('Space','arrow','闪避','rideExit')
+      }else if(s?.kind==='air'){
+        add('Space','up','上升','main')
+        add('KeyE','down','下降','side')
+        add('ShiftLeft','bolt','提速','high')
+        add('KeyW','arrow','前进','top')
       }else if(s?.kind==='track'){
         add('ShiftLeft','bolt',v?'提速':'冲刺','main')
         add('KeyW',v?'gas':'runner','前进','side')
-        add('KeyR','repeat','重试','high')
-        add('Escape','close','退出','top')
+        if(s.sim.battle){
+           add('KeyQ','prev','左踹','top')
+           add('KeyE','next','右踹','high')
+           add('Escape','close','退出','rideExit')
+        }else{
+           add('KeyR','repeat','重试','high')
+           add('Escape','close','退出','top')
+        }
       }else if(g.race||g.push){
         add(g.push?'ShiftLeft':'Space',g.push?'bolt':v?'brake':'jump',g.push?'加速':v?'刹车':'跳跃','main')
         add('KeyR','repeat','重试','high')

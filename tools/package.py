@@ -5,9 +5,9 @@ from hashlib import sha256
 import argparse
 
 ROOT=Path(__file__).resolve().parents[1]
-DEFAULT=ROOT/'联大漫游-机器人足球规则版-全端与源码.zip'
-PLAYER=ROOT/'联大漫游-机器人足球规则版-Windows与手机试玩.zip'
-WEB=ROOT/'联大漫游-机器人足球规则版-手机与电脑网页.zip'
+DEFAULT=ROOT/'联大漫游-开放挑战版-全端与源码.zip'
+PLAYER=ROOT/'联大漫游-开放挑战版-Windows与手机试玩.zip'
+WEB=ROOT/'联大漫游-开放挑战版-手机与电脑网页.zip'
 
 
 def contents(player=False,web=False):
@@ -27,7 +27,7 @@ def contents(player=False,web=False):
                               'desktop/Campus.cs','desktop/build.ps1','desktop/app.manifest','desktop/campus.ico',
                               'desktop/Phone.cs','desktop/PlayWindow.cs','desktop/build-phone.ps1','desktop/phone/QRCoder.dll',
                               'docs/验证记录.md','previews/index.html','previews/近身招式演示.mp4','previews/骑行侧踹演示.mp4',
-                              'previews/校园运动实机.mp4','previews/机器人足球实机.mp4'))
+                              'previews/校园运动实机.mp4','previews/机器人足球实机.mp4','previews/开放挑战实机.mp4'))
     patterns={'src':('*.js','*.css','*.html'), 'assets':('*.jpg','*.hdr','booster.json','lineup-*.webp'),
               'tools':('*.mjs','*.py'), 'tests':('*.py','*.mjs','*.js'),
               'previews':('*.jpg',)}
@@ -35,6 +35,7 @@ def contents(player=False,web=False):
         for pattern in ext:
             files.extend((ROOT/folder).glob(pattern))
     assert len(list((ROOT/'assets').glob('view_*.jpg')))==8
+    assert {p.stem for p in (ROOT/'assets').glob('action-*.jpg')}=={'action-'+k for k in ('flag','spar','air','lights')}
     assert len(list((ROOT/'previews').glob('*.jpg')))==82
     assert all(p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(ROOT) for p in files)
     return sorted(files,key=lambda p:p.as_posix())

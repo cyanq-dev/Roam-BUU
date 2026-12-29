@@ -116,6 +116,33 @@ s=s[:a]+r'''
            return !g.room;
         })()");
         if(robot!="true")throw new Exception("Robot football tests: "+robot);
+        var play=await view.ExecuteScriptAsync(@"(()=>{
+           const {game:g,ui}=dev;
+           const step=n=>{for(let i=0;i<n;i++)g.update(1/60);g.draw(.016);ui.tick()};
+           g.reset();step(1);
+           for(const [i,kind] of ['flag','spar','air','lights'].entries()){
+              g.key('Digit0');g.key('Digit'+(i+1));
+              if(g.panel!=='challenges'||ui.kindPicked!==kind)return 'hub '+kind;
+              g.key('Enter');step(153);
+              if(g.sport?.kind!==kind||g.sport.clock<0)return 'launch '+kind;
+              const s=g.sport,t=s.clock;
+              g.key('Digit0');g.update(.2);g.key('Enter');
+              if(!g.active||s!==g.sport||s.clock!==t)return 'resume '+kind;
+              if(kind==='flag'){g.key('Space');step(3);if(!s.roll)return 'dodge'}
+              if(kind==='spar'){g.key('Digit1');step(3);if(!s.match.players[0].action)return 'jab'}
+              if(kind==='air'){g.keys.add('Space');step(18);if(s.air.height<.4)return 'lift'}
+              if(kind==='lights'){g.key('Space');step(3);if(!s.pulse)return 'magnet'}
+              g.key('Escape');step(2);
+              if(g.sport||s.root.parent||g.keys.size)return 'leave '+kind;
+           }
+           g.key('Digit0');ui.handle('challengeBike');
+           ui.handle('sportdifficulty:expert');ui.handle('startSport');
+           g.keys.add('KeyW');step(190);g.key('KeyE');step(3);
+           if(g.sport?.sim.battle.riders[0].kick?.side!==1)return 'race kick';
+           g.key('Escape');
+           return !g.sport&&g.player.ride?.type==='bicycle';
+        })()");
+        if(play!="true")throw new Exception("Open challenges: "+play);
 ''' +s[z:]
 p.write_text(s,'utf-8')
 print(base)
@@ -128,4 +155,4 @@ for n in ['mouse-webview.log','window-error.txt','window-check.json']:
  x=base/'.qa'/n
  if x.exists():print(x.read_text('utf-8-sig')[:680])
 assert proc.returncode==0
-print('PASS WebView2 mouse, pause/resume, two-wheel kicks, jumping, free football Space / Shift + Space, K1/T2 3v3 and 5v5')
+print('PASS WebView2 mouse, pause/resume, two-wheel kicks, jumping, free football Space / Shift + Space, K1/T2 3v3 and 5v5, four challenges and bike battle')

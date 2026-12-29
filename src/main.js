@@ -28,6 +28,11 @@ async function boot(){
  const index=Number.isInteger(i)&&i>=0&&i<8?i:0
  await game.visit(index,robots||query.has('campus')?'gate':'resume')
  if(robots)await travelToRobots(game)
+ else if(query.has('challenge')){
+   const kind=query.get('challenge')
+   if(kind==='bike')ui.handle('challengeBike')
+   else ui.challenges(kind)
+ }
  const start=performance.now()
  if(query.has('qa')){
    const aim=(x,y,z,yaw,angle=.07,fov=55)=>{
