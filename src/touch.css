@@ -1,0 +1,183 @@
+/* Simulated rotation uses the same coordinates as the landscape canvas. */
+/* Show the landscape splash while the inline texture data is downloading. */
+@media (pointer:coarse) and (orientation:portrait){
+ html:not(.ready-view) #loader{inset:0 auto auto 0;width:100vh;height:100vw;transform:translateX(100vw) rotate(90deg);transform-origin:0 0}
+ html:not(.ready-view) #autoFull{display:none}
+}
+.touch-play,.touch-play body{width:100%;height:100%;overscroll-behavior:none;touch-action:auto;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;-webkit-touch-callout:none}
+.touch-play #playRoot{position:fixed;inset:0 auto auto 0;width:var(--game-w);height:var(--game-h);overflow:hidden;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--left:max(13px,calc(var(--sl) + 7px));--right:max(13px,calc(var(--sr) + 7px));--top:max(10px,calc(var(--st) + 5px));--bottom:max(12px,calc(var(--sb) + 4px))}
+.turned #playRoot{transform-origin:0 0;transform:translateX(var(--game-h)) rotate(90deg);--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-left,0px)}
+.touch-play :is(#scene,#hud,#touchControls,#toolbar,#largeMap,#loader),.turned #panels{touch-action:none}
+.touch-play #hud{--gap:var(--top);--safe:var(--left);--pad:clamp(109px,31vh,147px);--btn:clamp(45px,13vh,60px);--action:calc(var(--btn) * 1.28)}
+.touch-play #loader h1{font-size:clamp(30px,9vh,48px);margin-bottom:6px}
+.touch-play #menuPointer,.touch-play #keys,.touch-play #interact,.touch-play #sfx,.touch-play #day,.touch-play #mapbtn span,.touch-play #hud kbd,.touch-play .navItem kbd,.touch-play .leave kbd,.touch-play #toolbar kbd,.touch-play #hud .photoHelp{display:none!important}
+.touch-play #toolbar{right:var(--right);left:auto;top:var(--top);gap:6px}
+.touch-play #toolbar button{background:#0d1b29ce;color:#fff;backdrop-filter:none;min-width:40px;height:40px;gap:5px;padding:0;border-radius:13px;box-shadow:0 1px 6px #0002;border:1px solid #fff3;font-size:13px}
+.touch-play #toolbar #swap,.touch-play #toolbar #sportsOpen{padding:0 11px}
+.touch-play #toolbar #swap .icon{display:none}
+.touch-play #toolbar #menu{order:5}
+.touch-play #toolbar #sportsOpen{color:#ffdc80}
+.touch-play #place{top:var(--top);left:var(--left);bottom:auto;align-items:flex-start;gap:10px}
+.touch-play #mapbtn{width:clamp(73px,22vh,108px);border-width:2px}
+.touch-play #location{gap:2px;max-width:27vw;margin-top:1px;text-shadow:0 1px 2px #102032}
+.touch-play #campusLabel{font-size:11px;letter-spacing:.03em;gap:4px}
+.touch-play #spot{font-size:16px;max-width:22vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.touch-play #objective{position:absolute;top:calc(var(--top) + 44px);left:calc(var(--left) + clamp(73px,22vh,108px) + 9px);min-width:0;min-height:33px;height:auto;max-width:25vw;width:max-content;border-radius:10px;gap:5px;padding:6px 9px;background:#071b2cbf;border-color:#fff3}
+.touch-play #objective .missionIcon{width:16px;height:16px;background:none;color:var(--sun)}
+.touch-play #objective .missionIcon .icon{width:16px;height:16px}
+.touch-play .objectiveText{min-width:0}
+.touch-play .objectiveText>div{gap:8px}
+.touch-play .objectiveText b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.touch-play .objectiveText span{font-size:12px}
+.touch-play .objectiveText small{display:none}
+.touch-play #inGame:has(#mapbtn[hidden]) #objective{left:var(--left)}
+.touch-play #inGame:has(#mapbtn[hidden]) #location{margin-left:1px}
+.touch-play #inGame[data-mode=table] :is(#place,#objective,#touchMore,#swap,#sportsOpen){display:none}
+.touch-play #inGame[data-mode=race] .objectiveText small,.touch-play #inGame[data-mode=trolley] .objectiveText small{display:block;font-size:11px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.touch-play #speed{bottom:var(--bottom);left:50%;right:auto;transform:translateX(-50%);font-size:12px;gap:5px;align-items:center;filter:drop-shadow(0 2px 3px #111)}
+.touch-play #speed b{font-size:28px}
+.touch-play #speed div{font-size:11px}
+.touch-play #speed span{display:none}
+.touch-play #counter{font-size:49px}
+.touch-play .tag i{width:26px;height:26px}
+.touch-play .tag span{font-size:11px}
+.touch-play #notes{top:calc(var(--top) + 48px);max-width:39vw;left:54%;width:max-content}
+.touch-play .toast{border-radius:10px;padding:8px 12px;gap:6px;background:#101e2eda}
+.touch-play .toast b{font-size:13px}
+.touch-play .toast small{font-size:11px;line-height:1.4}
+#touchControls{position:absolute;inset:0;pointer-events:none}
+#stick{width:var(--pad);height:var(--pad);left:calc(var(--left) + 4vw);bottom:calc(var(--bottom) + 4vh);position:absolute;pointer-events:auto;display:grid;place-items:center;touch-action:none}
+#stick::before{content:'';position:absolute;inset:-14%;border-radius:50%}
+.stickTrack{position:absolute;inset:0;border-radius:50%;border:1.5px solid #ffffff8f;background:radial-gradient(circle,#0b172750 47%,#0a1c2d66 49%,#121e3152 64%,#0b1a2d87);box-shadow:inset 0 0 1px 2px #10273835,0 2px 6px #0e142421}
+.stickTrack>*{position:absolute;width:8%;height:8%;border-top:2px solid #fff9;border-left:2px solid #fff9}
+.stickTrack b{top:8%;left:46%;transform:rotate(45deg)}
+.stickTrack i{top:46%;left:8%;transform:rotate(-45deg)}
+.stickTrack em{top:46%;right:8%;transform:rotate(135deg)}
+.stickTrack strong{bottom:8%;left:46%;transform:rotate(-135deg)}
+#knob{width:43%;height:43%;border-radius:50%;background:linear-gradient(145deg,#ffffffb5,#e6ecf77d);border:1.5px solid #ffffffe0;box-shadow:0 3px 8px #1017274a;will-change:transform}
+#stick.held #knob{background:#fff9dcde}
+#stick.sprinting #knob{background:var(--sun);border-color:#fff3bd}
+#stick.sprinting .stickTrack{border-color:var(--sun)}
+#stickHint{position:absolute;top:calc(100% + 3px);font-size:10px;line-height:1;color:#fff;text-shadow:0 1px 3px #000;font-weight:600;letter-spacing:.1em}
+#touchActions{position:absolute;bottom:calc(var(--bottom) + 3vh);right:calc(var(--right) + 3vw);width:calc(var(--btn)*2.74);height:calc(var(--btn)*2.72)}
+.pad-button{position:absolute;border-radius:50%;width:var(--btn);height:var(--btn);background:linear-gradient(135deg,#132337b5,#08182880);border:1.5px solid #ffffff87;box-shadow:0 2px 7px #06122226;flex-direction:column;gap:2px;font-size:clamp(10px,2.85vh,13px);font-weight:650;touch-action:none;color:white}
+.pad-button .icon{width:44%;height:44%}
+.pad-button.main{bottom:8%;right:3%;width:var(--action);height:var(--action);background:linear-gradient(135deg,#ffdd79e8,#feb938e5);color:#192338;box-shadow:0 0 0 4px #111b2e3d,0 3px 5px #080f231f;border-color:#ffe3a5}
+.pad-button.main .icon{stroke-width:2}
+.pad-button.side{left:3%;bottom:0}
+.pad-button.high{right:0;top:0}
+.pad-button.top{left:9%;top:13%}
+.pad-button.pressed,.pad-button:active{color:#11283b;background:#ffedb4;transform:scale(.92)}
+#touchPrompt{display:flex;gap:8px;position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%)}
+#touchPrompt button{width:max-content;max-width:38vw;position:relative;flex-direction:row;gap:7px;background:#101f2eef;border-radius:22px;min-height:40px;padding:7px 15px;height:auto;color:#fff;font-size:14px;border-color:#ffdc84}
+#touchPrompt .icon{color:var(--sun);width:19px;height:19px}
+#touchPrompt span{overflow:hidden;text-overflow:ellipsis}
+#inGame:has(#speed:not([hidden])) #touchPrompt{bottom:calc(var(--bottom) + 34px)}
+.touch-play #skillHUD,.touch-play #shooting{left:50%;right:auto;bottom:var(--bottom);transform:translateX(-50%);width:min(38vw,283px);border-radius:12px;padding:9px 12px}
+.touch-play #skillHUD .motion{width:30px}
+.touch-play #skillHUD small{display:none}
+.touch-play #shotHelp,.touch-play #shotDistance{font-size:11px}
+.touch-play .powerTrack{margin:9px 0}
+.touch-play .shutterWrap{right:var(--right);top:50%;bottom:auto;left:auto;transform:translateY(-50%)}
+.touch-play .shutterWrap>div{display:none}
+.touch-play .shutter{width:62px;height:62px}
+.touch-play .shutter i{width:49px;height:49px}
+.touch-play #positionBtn{left:auto;bottom:var(--bottom);right:var(--right);display:flex;gap:7px}
+.touch-play .backPhoto{top:var(--top);right:var(--right);min-width:42px;min-height:42px}
+.touch-play #photoMeta{top:var(--top);left:var(--left);font-size:13px;padding:8px 10px;background:#0c1927ad;border-radius:9px}
+.touch-play .frameToggle{min-height:39px;font-size:13px}
+.touch-play #panels.show{padding:var(--st) var(--right) var(--sb) var(--left);backdrop-filter:none;overscroll-behavior:contain}
+.touch-play #panels input{user-select:text;-webkit-user-select:text;font-size:16px}
+.touch-play .shell{width:min(100%,1050px);height:100%;padding-bottom:5px}
+.touch-play .brand,.touch-play .selectionLine{display:none}
+.touch-play header{height:clamp(42px,11vh,62px);gap:9px}
+.touch-play header nav{flex:1;justify-content:space-between;gap:10px;max-width:675px}
+.touch-play .navItem{font-size:14px;padding:0 4px}
+.touch-play header .leave{width:40px;height:40px;background:#ffffff0e;border-radius:12px}
+.touch-play #content{padding:0 1px 14px;overflow:auto;overscroll-behavior:contain}
+.touch-play .sectionTitle{flex:none;padding:12px 0;gap:10px}
+.touch-play .sectionTitle h1{font-size:21px}
+.touch-play .sectionTitle p{font-size:12px;line-height:1.4;margin-top:3px}
+.touch-play .campus .sectionTitle,.touch-play .map .sectionTitle{display:none}
+.touch-play .portals{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(112px,1fr));padding:9px 0 2px;gap:8px;min-height:243px;max-height:492px}
+.touch-play .portal{min-height:0;border-radius:10px}
+.touch-play .corner{inset:8px 8px auto;font-size:11px}
+.touch-play .corner em{font-size:10px;padding:3px 5px}
+.touch-play .cardText{left:8px;right:7px;bottom:8px}
+.touch-play .cardText h2{font-size:19px;margin:2px 0 0;letter-spacing:0}
+.touch-play .cardText h2 small{font-size:11px;margin-left:3px}
+.touch-play .cardText h2 .icon,.touch-play .cardText p{display:none}
+.touch-play .cardTop{font-size:11px}
+.touch-play .mapLayout{display:grid;grid-template-columns:1fr min(38vw,300px);min-height:223px;gap:8px;padding-top:7px}
+.touch-play .mapBox{height:100%;min-height:0}
+.touch-play .locations{margin:0;overflow-y:auto}
+.touch-play .mapTools{gap:0;top:7px;right:7px}
+.touch-play .mapTools button{height:36px}
+.touch-play .mapTab{min-height:34px;font-size:13px}
+.touch-play .scrollList{min-height:60px;max-height:none;padding:3px}
+.touch-play .rowStop,.touch-play .mapItem{padding:9px 8px;font-size:13px}
+.touch-play .mapItem small,.touch-play .legend{display:none}
+.touch-play #card,.touch-play #card.isBuilding{flex:none;padding:7px 9px}
+.touch-play #card h2,.touch-play #card.isBuilding h2{font-size:14px}
+.touch-play #card .mapFact{max-height:12vh}
+.touch-play #card .mapFact p{font-size:11px;line-height:1.45;margin:5px 0}
+.touch-play #card .actions,.touch-play #card.isBuilding .actions{margin-top:6px;gap:6px}
+.touch-play .action,.touch-play #card .action,.touch-play #card.isBuilding .action{font-size:13px;min-height:37px;gap:5px;padding:8px}
+.touch-play .missionRow{display:flex;gap:10px;padding:10px;justify-content:space-between}
+.touch-play .missionRow .actions{max-width:174px;margin:0 0 0 auto;gap:5px}
+.touch-play .missionRow p{font-size:12px}
+.touch-play .missionRow h2{font-size:16px}
+.touch-play .missionRow .symbol{display:none}
+.touch-play .siteEntry kbd,.touch-play .skillChoice kbd,.touch-play .moveOpt kbd,.touch-play .moveFooter kbd{display:none}
+.touch-play .sites{grid-template-columns:repeat(3,minmax(0,1fr))}
+.touch-play .prefs{gap:12px;grid-template-columns:1fr 1fr}
+.touch-play .prefs section{padding:12px}
+.touch-play .prefs label{margin:9px 0 7px}
+.touch-play .prefs h2{font-size:16px;padding-bottom:10px}
+.touch-play .prefs .segments button{font-size:12px;min-height:35px;padding:4px 6px}
+.touch-play .prefs .actions{gap:6px;flex-wrap:wrap}
+.touch-play .helpGrid{grid-template-columns:1fr;gap:6px;padding:9px 0 14px}
+.touch-play .helpGrid>div{font-size:12px}
+.touch-play .helpGrid kbd{width:64px;font-size:11px}
+.touch-play .swatches{gap:5px}
+.touch-play .swatches button{width:33px;height:33px}
+.touch-play .dialogBox,.touch-play .pictureFrame,.touch-play .skillBook,.touch-play .lessonBox{max-height:97%;padding:16px 20px}
+.touch-play .dialogBox h1{margin:12px 0 6px;font-size:22px}
+.touch-play .dialogBox p{font-size:14px}
+.touch-play .dialogBox .actions{margin-top:16px}
+.touch-play .moves{--radius:min(80vh,65vw,445px)}
+.touch-play .moveFooter{margin-top:5px;padding:8px 14px}
+.touch-play .dialHub p{display:none}
+.touch-play .skillBook header{height:48px}
+.touch-play .skillBook footer{gap:6px}
+.touch-play .skillBook p,.touch-play .skillBook header small{display:none}
+.touch-play .skillGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.touch-play .skillChoice{padding:7px;gap:7px;min-height:52px}
+.touch-play .skillChoice b{font-size:14px}
+.touch-play .skillChoice small{font-size:10px;margin-top:4px}
+.touch-play #callSheet{width:min(91vw,840px);bottom:var(--bottom)}
+.touch-play .callTitle{font-size:13px;margin:6px auto}
+.touch-play .callButtons{padding:0 6px 7px}
+.touch-play .callButtons button{font-size:13px;min-height:35px}
+.touch-play .handMenu{width:min(558px,94%);padding:14px 20px 20px;background:linear-gradient(135deg,#173244,#132331);border:1px solid #fff3;border-radius:18px;max-height:97%;overflow:auto}
+.handMenu>div{display:flex;align-items:center;justify-content:space-between;font-size:19px}
+.handMenu>div button{width:40px;height:40px}
+.handMenu nav{display:grid;grid-template-columns:repeat(4,1fr);margin-top:8px;gap:7px}
+.handMenu nav button{display:flex;flex-direction:column;gap:6px;min-height:clamp(51px,16vh,78px);border-radius:10px;background:#ffffff10;font-size:13px}
+.handMenu nav .icon{color:var(--sun)}
+.touch-play.short-screen #hud{--pad:99px;--btn:43px}
+.touch-play.short-screen #stickHint{display:none}
+.touch-play.short-screen .sectionTitle p{display:none}
+.touch-play.narrow-screen .navItem{font-size:12px;padding:0}
+.touch-play.narrow-screen #card .action .icon,.touch-play.narrow-screen #sportsOpen .icon{display:none}
+.touch-play.narrow-screen #toolbar{gap:4px}
+.touch-play.narrow-screen #toolbar button{min-width:36px;min-height:36px;padding:0 7px}
+.touch-play.narrow-screen #toolbar #swap,.touch-play.narrow-screen #toolbar #sportsOpen{padding:0 8px}
+.touch-play.narrow-screen #campusLabel{max-width:24vw;overflow:hidden}
+.touch-play.narrow-screen #notes{top:calc(var(--top) + 87px);max-width:55vw}
+.touch-play.narrow-screen .cardText h2{font-size:16px}
+.touch-play.narrow-screen .cardText h2 small,.touch-play.narrow-screen .corner em,.touch-play.narrow-screen .cardTop{display:none}
+.touch-play.narrow-screen .prefs{grid-template-columns:1fr}
+.touch-play.narrow-screen .siteEntry .icon{display:none}
+.touch-play.narrow-screen #touchPrompt button{max-width:34vw;font-size:12px}
+.touch-play.narrow-screen .skillChoice small{display:none}

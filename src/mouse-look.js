@@ -1,4 +1,5 @@
 import {menuPointer} from './display.js'
+import {screenBox} from './viewport.js'
 
 // The view consumes relative motion. Keep desktop mouse buttons available
 // for actions. A file: page can receive motion before it has permission to
@@ -6,7 +7,7 @@ import {menuPointer} from './display.js'
 const motionKeys=/^(Key[WASDFGNVRCPXZ]|Space|ShiftLeft|ShiftRight|Arrow(?:Left|Right|Up|Down)|(?:Digit|Numpad)[1-9])$/
 export function needsPointer(g){
  const r=g.room
- return !!(g.hoops||r?.cupping||r?.match||r?.show||r?.visualQuiz)
+ return !!(g.hoops||g.sport&&g.sport.kind!=='track'||r?.cupping||r?.match||r?.show||r?.visualQuiz)
 }
 export class MouseLook{
  constructor(ui,canvas){
@@ -44,7 +45,7 @@ export class MouseLook{
  get captured(){return document.pointerLockElement===this.canvas}
  get enabled(){
     const g=this.g
-    return !!(g.world&&g.active&&!g.taking&&!this.alt&&this.focused&&!document.hidden&&!needsPointer(g))
+    return !!(!screenBox.touch&&g.world&&g.active&&!g.taking&&!this.alt&&this.focused&&!document.hidden&&!needsPointer(g))
  }
  resetMotion(){
     this.last=null;this.edgeX=0;this.edgeY=0

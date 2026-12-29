@@ -2,6 +2,7 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {TAU,PI,HALF,clamp} from './math.js'
 import {v3} from './geometry.js'
+import {screenBox} from './viewport.js'
 
 const unit=v3(0,1,0)
 const temp=new T.Vector3()
@@ -46,10 +47,13 @@ export class Sculpt{
    return this
  }
  box(x,y,z,w,h,d,c,r=0,rot){
-   const geo=r>0?baseGeo([w,h,d,r,this.q].join(','),()=>new RoundedBoxGeometry(w,h,d,this.q>1?3:1,Math.min(r,w*.49,h*.49,d*.49))):baseGeo('cube',()=>new T.BoxGeometry(1,1,1))
+   const bevel=this.q>1?(screenBox.touch?2:3):1
+   const geo=r>0?baseGeo([w,h,d,r,bevel].join(','),()=>new RoundedBoxGeometry(w,h,d,bevel,Math.min(r,w*.49,h*.49,d*.49))):baseGeo('cube',()=>new T.BoxGeometry(1,1,1))
    return this.pushGeo(geo,x,y,z,r?1:w,r?1:h,r?1:d,c,rot)
  }
  orb(x,y,z,w,h,d,c,rot=null,q=this.q){
+   // Small facial and clothing details keep their location and silhouette.
+   if(screenBox.touch&&Math.max(w,h,d)<.1)q=Math.max(0,q-1)
    const geo=baseGeo('orb'+q,()=>new T.SphereGeometry(1,q===2?21:q?11:7,q===2?14:q?8:5))
    return this.pushGeo(geo,x,y,z,w,h,d,c,rot)
  }
@@ -61,8 +65,10 @@ export class Sculpt{
    return this.pushGeo(geo,(ax+bx)*.5,(ay+by)*.5,(az+bz)*.5,r,L,r,c,new T.Quaternion().setFromUnitVectors(unit,vec.normalize()))
  }
  hoop(x,y,z,r,t,c,rot=[0,HALF,0],segs=28){
-   const key='hoop'+t/r+','+segs
-   const geo=baseGeo(key,()=>new T.TorusGeometry(1,t/r,this.q===2?12:8,segs))
+   if(screenBox.touch&&r<.44)segs=Math.min(20,segs)
+   const tube=screenBox.touch?6:this.q===2?12:8
+   const key='hoop'+t/r+','+segs+','+tube
+   const geo=baseGeo(key,()=>new T.TorusGeometry(1,t/r,tube,segs))
    return this.pushGeo(geo,x,y,z,r,r,r,c,rot)
  }
  // Rings are [height, half-width, half-depth, center-z, center-x, tint, roll].

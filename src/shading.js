@@ -7,9 +7,10 @@ export function buildHeightField(g){
  const p=g.plan,pad=87
  const canvas=document.createElement('canvas')
  const w=Math.ceil(p.w+pad*2),d=Math.ceil(p.d+pad*2)
- canvas.width=w*2;canvas.height=d*2
+ const density=g.stage.budget?.mobile?1:2
+ canvas.width=w*density;canvas.height=d*density
  const c=canvas.getContext('2d')
- c.scale(2,2);c.translate(pad,pad)
+ c.scale(density,density);c.translate(pad,pad)
  c.fillStyle='#000';c.fillRect(-pad,-pad,w,d)
  for(const b of [...p.outside,...p.buildings].filter(b=>b.height&&!b.flat).sort((a,b)=>a.height-b.height)){
    const color=b.style==='brick'||b.style==='red'?106:b.style==='zhixing'||b.style==='library'?62:83

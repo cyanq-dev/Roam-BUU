@@ -50,6 +50,19 @@ export class Football {
     this.v={...vel,y:Math.min(1.16,.23+actor.speed*.145)}
     this.shot={...this.p};this.touch=.178
  }
+ // Aim at a point on the goal plane. A faster shot reaches the keeper
+ // sooner. Vertical speed compensates for the flight time and gravity.
+ placeKick(side,height,power){
+    this.shot={...this.p}
+    const depth=this.p.z+this.fd*.5
+    const length=Math.hypot(side,depth)
+    const speed=11.9+15.8*power
+    const t=(Math.exp(.012*length)-1)/(.012*speed)
+    const time=t*(1+.024*t)
+    this.v={x:side*speed/length,z:-depth*speed/length,y:(height-this.p.y)/time+4.905*time}
+    this.touch=this.release=1.7
+    return time
+ }
  // Resolve sphere vs. post/crossbar in the plane perpendicular to its axis.
  hit(axis,center,line){
     const a=this.p[axis]-center,b=this.p.z-line

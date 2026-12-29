@@ -99,7 +99,7 @@ export function courtCamera(g){
  const look=m.ball?clamp((m.ball.y-2.03)*.34,0,1):0
  cam.position.set(v.x,2.026+look*.16,v.z)
  cam.lookAt(rim.x+.38*co,2.012+look*.53,rim.z+.38*si)
- const fov=52+(innerWidth<innerHeight?10:0)
+ const fov=52+(g.stage.camera.aspect<1?10:0)
  if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
  cam.updateMatrixWorld()
  g.hero.root.visible=true;g.shadow.visible=true

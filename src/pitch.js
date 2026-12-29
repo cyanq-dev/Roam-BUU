@@ -61,12 +61,12 @@ export function makePitches(plan,parent){
     const ball=new Football(track),model=mesh.clone(),shadow=shadowShape(.48,.382,.87)
     parent.add(model,shadow)
     const pitch={ball,model,shadow,track}
-    refresh(pitch,0)
+    refreshPitch(pitch,0)
     return pitch
  })
 }
 const axis=new T.Vector3()
-function refresh({ball,model,shadow},dt){
+export function refreshPitch({ball,model,shadow},dt){
  const {x,y,z}=ball.pos
  model.position.set(x,y,z)
  const v=rotate(ball.v.x,ball.v.z,ball.track.angle)
@@ -80,7 +80,7 @@ export function playPitches(game,dt){
  for(const pitch of game.world.pitches){
     const b=pitch.ball
     const result=b.step(dt,game.hoops||game.race||game.job||game.flying?null:game.player)
-    refresh(pitch,dt)
+    refreshPitch(pitch,dt)
     if(!result||dist(game.player,pitch.track)>pitch.ball.fd*.8+8||game.hoops||game.race)continue
     if(result.goal){
        const id=game.plan.id+':goals'

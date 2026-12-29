@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {naturalTones,groundShaders,reflectionBody,reflectionHeader} from './shading.js'
 import {FrameBudget} from './frame-budget.js'
+import {screenBox} from './viewport.js'
 import {ContactLight} from './lighting.js'
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import {PI,TAU,smooth,lerp,clamp,damp} from './math.js'
@@ -14,6 +15,29 @@ export const skies=[
  {label:'清晨',time:'07:30',dir:[1,.48,.42],strength:2.95,fill:1.68,sky:0xbddaef,bottom:0xffe5e0,sun:0xffdfb9,haze:0xf5d8be,density:.00438,night:.02,warm:.44}
 ]
 
+// Keep the same nine source files and UVs in the single-file build. A phone
+// uploads quarter-size surfaces. Do not average the bit patterns of half floats.
+function smallSky(img){
+ const w=img.width>>1,h=img.height>>1
+ const data=new img.data.constructor(w*h*4)
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const from=8*(y*img.width+x),to=4*(y*w+x)
+    for(let i=0;i<4;i++)data[to+i]=img.data[from+i]
+ }
+ return {data,width:w,height:h,type:img.type}
+}
+function smallSurface(t){
+ const img=t.image
+ if(!img||Math.max(img.width,img.height)<=512)return
+ const c=document.createElement('canvas')
+ c.width=img.width>>1;c.height=img.height>>1
+ const ctx=c.getContext('2d',{alpha:false})
+ if(!ctx)return
+ ctx.imageSmoothingQuality='high'
+ ctx.drawImage(img,0,0,c.width,c.height)
+ t.image=c
+ t.needsUpdate=true
+}
 export async function loadMaps(progress) {
  const data=window.EMBEDDED
  const maps={}
@@ -23,15 +47,17 @@ export async function loadMaps(progress) {
    let t
    if(name.endsWith('.hdr')){
      const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(url.split(',')[1]):Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0))
-     const img=new HDRLoader().parse(bytes.buffer)
+     const source=new HDRLoader().parse(bytes.buffer)
+     const img=screenBox.touch?smallSky(source):source
      t=new T.DataTexture(img.data,img.width,img.height,T.RGBAFormat,img.type)
      t.minFilter=t.magFilter=T.LinearFilter
      t.wrapS=T.RepeatWrapping
      t.needsUpdate=true
    }else{
      t=await new T.TextureLoader().loadAsync(url)
+     if(screenBox.touch)smallSurface(t)
      t.wrapS=t.wrapT=T.RepeatWrapping
-     t.anisotropy=8
+     t.anisotropy=screenBox.touch?2:8
      if(!name.includes('_nor_gl'))t.colorSpace=T.SRGBColorSpace
    }
    maps[base]=t
@@ -98,7 +124,7 @@ function usePosition(sh){
 export class Stage{
  constructor(canvas,maps,level=2){
    this.maps=maps
-   this.budget=new FrameBudget()
+   this.budget=new FrameBudget(screenBox.touch)
    const renderer=this.renderer=new T.WebGLRenderer({canvas,logarithmicDepthBuffer:true,antialias:false,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:false})
    renderer.outputColorSpace=T.SRGBColorSpace
    renderer.toneMapping=T.ACESFilmicToneMapping
@@ -162,7 +188,7 @@ export class Stage{
    this.renderer.shadowMap.autoUpdate=q===2
    this.renderer.shadowMap.needsUpdate=true
    this.shadowDelay=0
-   const side=[1024,2048,4096][q]
+   const side=(screenBox.touch?[768,1024,2048]:[1024,2048,4096])[q]
    const s=this.sun.shadow
    if(s.map){s.map.dispose();s.map=null}
    s.mapSize.set(side,side)
@@ -172,7 +198,7 @@ export class Stage{
    this.resize()
  }
  resize(){
-   const w=innerWidth,h=innerHeight
+   const w=screenBox.width||innerWidth,h=screenBox.height||innerHeight
    this.camera.aspect=w/h
    this.camera.updateProjectionMatrix()
    this.renderer.setDrawingBufferSize(w,h,this.budget.pixels(w,h,devicePixelRatio))

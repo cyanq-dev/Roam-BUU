@@ -1,3 +1,5 @@
+import {surfacePoint} from './viewport.js'
+import {sportPoints} from './sports-plan.js'
 import {roofLabel} from './provenance.js'
 import {pointInside,perimeter} from './outlines.js'
 import {approachBuilding} from './map-index.js'
@@ -32,7 +34,7 @@ function parking(c,x,y,car,large=false){
 function rect(c,x,y,w,h,col,angle=0,r=.47,stroke=null){
    c.save()
    c.translate(x,y);c.rotate(-angle)
-   c.beginPath();c.roundRect(-w/2,-h/2,w,h,r)
+   c.beginPath();(c.roundRect||c.rect).call(c,-w/2,-h/2,w,h,r)
    c.fillStyle=col;c.fill()
    if(stroke){c.lineWidth=.76;c.strokeStyle=stroke;c.stroke()}
    c.restore()
@@ -57,7 +59,7 @@ function cameraIcon(c,x,y,size,done){
    c.strokeStyle=paper;c.lineWidth=1.94;c.beginPath()
    c.moveTo(-4.4,.1);c.lineTo(-1,3.1);c.lineTo(4.75,-3.23);c.stroke()
  }else{
-   c.beginPath();c.roundRect(-6.3,-3.3,12.6,8.42,1.55);c.fill()
+   c.beginPath();(c.roundRect||c.rect).call(c,-6.3,-3.3,12.6,8.42,1.55);c.fill()
    c.fillRect(-2.76,-5.06,5.52,2.5)
    dot(c,0,.83,2.96,gold);dot(c,0,.83,1.83,ink)
  }
@@ -146,12 +148,14 @@ function drawPath(c,pts,project){
 function text(c,str,x,y,size,fg=paper){
  c.font='bold '+size+'px '+fonts;c.textAlign='center';c.textBaseline='middle'
  c.lineWidth=3.5;c.strokeStyle='rgba(12,27,36,.89)';c.lineJoin='round'
- c.strokeText(str,x,y);c.fillStyle=fg;c.fillText(str,x,y)
+ if(fg!==ink)c.strokeText(str,x,y)
+ c.fillStyle=fg;c.fillText(str,x,y)
 }
 
 export class CampusMap{
  constructor(game,radar){
    this.game=game;this.radar=radar
+   this.venues=sportPoints(game.world)
    this.base=baseMap(game.plan)
    this.radar.width=this.radar.height=408
    this.ctx=radar.getContext('2d')
@@ -173,7 +177,7 @@ export class CampusMap{
    c.save();c.scale(k,k);c.rotate(-hd);c.translate(-o.x,-o.z)
    this.bake(c);c.restore()
    c.fillStyle='rgba(11,21,29,.155)';c.fillRect(-100,-100,200,200)
-   drawPath(c,G.line,project)
+   drawPath(c,G.sport?.line||G.line,project)
    const point=(pt,edge=false)=>{
      const v=project(pt),d=Math.hypot(v.x,v.z)
      if(d>r-9){
@@ -227,21 +231,38 @@ export class CampusMap{
    this.center={x:this.game.plan.w/2,z:this.game.plan.d/2}
    this.zoom=1
    this.sel=this.game.nearSpot(Infinity,this.game.room?.prev||this.game.player)
-   let drag=null
+   let drag=null,gap=0
+   const fingers=new Map()
    canvas.onpointerdown=e=>{
-     drag={x:e.clientX,y:e.clientY,center:{...this.center}}
+     const pos=surfacePoint(e,canvas)
+     fingers.set(e.pointerId,pos)
+     drag=fingers.size===1?{...pos,center:{...this.center}}:null
+     if(fingers.size===2){
+       const [a,b]=fingers.values()
+       gap=Math.hypot(a.x-b.x,a.y-b.y)
+     }
      canvas.setPointerCapture(e.pointerId)
    }
    canvas.onpointermove=e=>{
+     if(!fingers.has(e.pointerId))return
+     const pos=surfacePoint(e,canvas)
+     fingers.set(e.pointerId,pos)
+     if(fingers.size===2){
+       const [a,b]=fingers.values()
+       const current=Math.hypot(a.x-b.x,a.y-b.y)
+       if(gap>8&&current>8)this.zoomBy(current/gap,(a.x+b.x)/2,(a.y+b.y)/2)
+       gap=current;return
+     }
      if(!drag)return
-     this.center={x:drag.center.x-(e.clientX-drag.x)/this.scale,z:drag.center.z-(e.clientY-drag.y)/this.scale}
+     this.center={x:drag.center.x-(pos.x-drag.x)/this.scale,z:drag.center.z-(pos.y-drag.y)/this.scale}
      this.draw()
    }
    canvas.onpointerup=e=>{
       const old=drag;drag=null
-      if(!old||Math.hypot(e.clientX-old.x,e.clientY-old.y)>4)return
-      const bounds=canvas.getBoundingClientRect()
-      const x=e.clientX-bounds.left,y=e.clientY-bounds.top
+      fingers.delete(e.pointerId)
+      const bounds=surfacePoint(e,canvas)
+      const {x,y}=bounds
+      if(!old||Math.hypot(x-old.x,y-old.y)>5)return
       const point={x:(x-bounds.width/2)/this.scale+this.center.x,z:(y-bounds.height/2)/this.scale+this.center.z}
       const item=findPin(this.hit,x,y)
       if(item){this.select(item.stop);return}
@@ -256,7 +277,7 @@ export class CampusMap{
       point.z=clamp(point.z,B.z-B.d*.5+1,B.z+B.d*.5-1)
       this.select({...this.game.world.space.place(point,.66),name:'自定义标记',yaw:this.game.cam.yaw,text:'可在校园地图上选择新的地点。路线会避开建筑与围栏。'})
    }
-   canvas.onpointercancel=()=>drag=null
+   canvas.onpointercancel=canvas.onlostpointercapture=e=>{fingers.delete(e.pointerId);drag=null}
    canvas.onwheel=e=>{
       e.preventDefault()
       this.zoomBy(e.deltaY<0?1.26:.8,e.offsetX,e.offsetY)
@@ -300,7 +321,7 @@ export class CampusMap{
    const canvas=this.canvas
    if(!canvas?.isConnected)return
    const G=this.game,p=G.plan
-   const {width:w,height:h}=canvas.getBoundingClientRect()
+   const w=canvas.clientWidth,h=canvas.clientHeight
    if(!w||!h)return
    const m=Math.min(devicePixelRatio,2)
    canvas.width=w*m;canvas.height=h*m
@@ -325,9 +346,12 @@ export class CampusMap{
    for(let i=0;i<h;i+=34)line(c,vec(0,i),vec(w,i),.5,'#ffffff0c')
    const person=G.room?.prev||G.player
    const hero=project(person)
-   const layout=layoutPins(p.stops,this.sel,project,hero,w,h)
+   const layout=layoutPins(this.showSports?this.venues:p.stops,this.sel,project,hero,w,h)
    this.hit=layout.points
-   drawPath(c,G.line,project)
+   if(this.showSports&&this.sel?.sport==='track'){
+      const course=G.world.sports.courses[this.sel.venue]
+      drawPath(c,Array.from({length:Math.ceil(course.length/3)+1},(_,i)=>course.at(Math.min(i*3,course.length))),project)
+   }else drawPath(c,G.sport?.line||G.line,project)
    this.carsShown=[]
    for(const [i,v] of G.world.cars.entries()){
      if(v===G.player.ride||this.sel?.parked===i)continue
@@ -362,7 +386,10 @@ export class CampusMap{
    }
    for(const {x,y,stop:s,focus,label} of this.hit){
      if(focus)dot(c,x,y,16,'#ffc33654',paper,1.5)
-     if(s.parked!=null)parking(c,x,y,G.world.cars[s.parked]?.type==='car',true)
+     if(s.sport){
+       dot(c,x,y,focus?12.5:9.72,focus?gold:cyan,ink,1.3)
+       text(c,({track:'跑',shootout:'足',badminton:'羽'})[s.sport],x,y+1,focus?14:12,ink)
+     }else if(s.parked!=null)parking(c,x,y,G.world.cars[s.parked]?.type==='car',true)
      else if(!s.id){dot(c,x,y,11.6,gold,ink,1.3);dot(c,x,y,5.6,ink);dot(c,x,y,2,gold)}
      else cameraIcon(c,x,y,focus?12:9.61,G.catalog.stamps[s.id])
      if(label)text(c,s.name,label.x,label.y,focus?14:12,focus?gold:paper)

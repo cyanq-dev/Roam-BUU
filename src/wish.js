@@ -13,10 +13,11 @@ const fill=(c,w,h,color,text)=>{
  c.clearRect(0,0,w,h)
  c.fillStyle=papers[color]
  c.beginPath()
- c.roundRect(2,2,w-4,h-4,24)
+ if(c.roundRect)c.roundRect(2,2,w-4,h-4,24)
+ else c.rect(2,2,w-4,h-4)
  c.fill()
  c.strokeStyle='#be8b6b';c.lineWidth=3
- c.beginPath();c.roundRect(10,10,w-20,h-20,17);c.stroke()
+ c.beginPath();(c.roundRect||c.rect).call(c,10,10,w-20,h-20,17);c.stroke()
  c.fillStyle='#a95850'
  c.beginPath();c.arc(w/2,30,10,0,Math.PI*2);c.fill()
  const chars=Array.from(text),length=Math.min(6,chars.length)

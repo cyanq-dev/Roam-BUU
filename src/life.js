@@ -40,7 +40,7 @@ export class CampusLife {
  }
  get allowed(){
     const g=this.g
-    return !g.busy&&!g.push&&!g.player.ride&&!g.race&&!g.hoops&&!g.flying&&g.player.grounded
+    return !g.busy&&!g.push&&!g.player.ride&&!g.race&&!g.hoops&&!g.sport&&!g.flying&&g.player.grounded
  }
  get third(){return !!(this.seat||this.current)}
  get height(){return this.seat?-.34:this.low?-.432:0}

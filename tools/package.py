@@ -5,9 +5,9 @@ from hashlib import sha256
 import argparse
 
 ROOT=Path(__file__).resolve().parents[1]
-DEFAULT=ROOT/'联大漫游-骑行侧踹版-双端与源码.zip'
-PLAYER=ROOT/'联大漫游-骑行侧踹版-Windows桌面.zip'
-WEB=ROOT/'联大漫游-骑行侧踹版-电脑网页.zip'
+DEFAULT=ROOT/'联大漫游-校园运动版-全端与源码.zip'
+PLAYER=ROOT/'联大漫游-校园运动版-Windows与手机试玩.zip'
+WEB=ROOT/'联大漫游-校园运动版-手机与电脑网页.zip'
 
 
 def contents(player=False,web=False):
@@ -18,12 +18,16 @@ def contents(player=False,web=False):
                               'desktop/runtime/WebView2Loader.dll','desktop/runtime/LICENSE.txt','desktop/runtime/NOTICE.txt')]
     if web:
         files=[p for p in files if p.name!='联大漫游.exe' and 'desktop' not in p.relative_to(ROOT).parts]
+    else:
+        files.extend([ROOT/'手机试玩.exe',ROOT/'desktop/phone/LICENSE.txt'])
     if player or web:
         assert all(p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(ROOT) for p in files)
         return files
     files.extend(ROOT / s for s in ('README.md','package.json','package-lock.json','.gitignore',
                               'desktop/Campus.cs','desktop/build.ps1','desktop/app.manifest','desktop/campus.ico',
-                              'docs/验证记录.md','previews/index.html','previews/近身招式演示.mp4','previews/骑行侧踹演示.mp4'))
+                              'desktop/Phone.cs','desktop/PlayWindow.cs','desktop/build-phone.ps1','desktop/phone/QRCoder.dll',
+                              'docs/验证记录.md','previews/index.html','previews/近身招式演示.mp4','previews/骑行侧踹演示.mp4',
+                              'previews/校园运动实机.mp4'))
     patterns={'src':('*.js','*.css','*.html'), 'assets':('*.jpg','*.hdr'),
               'tools':('*.mjs','*.py'), 'tests':('*.py','*.mjs','*.js'),
               'previews':('*.jpg',)}

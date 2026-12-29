@@ -19,6 +19,8 @@ import {Cabin,driverEye} from './cabin.js'
 import {makePitches,playPitches,kicking} from './pitch.js'
 import {skies} from './stage.js'
 import {makePlan,CAMPUSES} from './places.js'
+import {sportsFor} from './sports-plan.js'
+import {beginEvent,leaveEvent,sportEntry,positionForRace} from './events.js'
 import {buildHeightField,useHeightField} from './shading.js'
 import {Brush} from './geometry.js'
 import {grounds} from './grounds.js'
@@ -62,7 +64,7 @@ function createWorld(stage,index){
  const people=pedestrians(p,space,routes,moving)
  const pitches=makePitches(p,moving)
  const trolley=newTrolley(p,space,moving)
- return {p,g,space,routes,cars,people,roadCars,moving,pitches,trolley}
+ return {p,g,space,routes,cars,people,roadCars,moving,pitches,trolley,sports:sportsFor(p)}
 }
 export class Game{
  constructor(stage,notebook){
@@ -81,7 +83,7 @@ export class Game{
     this.panel='';this.inPhoto=false;this.flying=null;this.noHud=false
     this.keys=new Set()
     this.race=null;this.job=null;this.guide=null;this.line=[]
-    this.hoops=null;this.ball=null
+    this.hoops=null;this.ball=null;this.sport=null
     this.life=new CampusLife(this);this.selfie=false
     this.skills=new Skills(this)
     this.skills.fx=new StrikeEffects(stage)
@@ -97,6 +99,7 @@ export class Game{
  get space(){return this.room?.space||this.world.space}
  get active(){return !this.busy&&!this.panel&&!this.hidden}
  get fp(){
+   if(this.sport)return false
    if(this.room&&(!this.life.third||this.life.low))return !this.room.follow
    return this.cam.first
  }
@@ -108,12 +111,13 @@ export class Game{
    const places=[-HALF,HALF,PI,0].map((a,i)=>walk(v,v.yaw+a,car?(i<2?1.83:3.13):(i<2?1.24:1.74)))
    const pos=places.find(p=>space.free(p,.46)&&space.probe(p,v,.1)>.98)||space.place(v,.48)
    return {x:pos.x,z:pos.z,yaw:aim(pos,v),parked:this.world.cars.indexOf(v),
-     name:v.label,text:car?'走近后按 F 上车。按 V 进入驾驶座，空格刹车。':'按 F 骑行，Q 左踹，E 右踹。空地按 '+(v.type==='bicycle'?'N':'G')+' 叫车。'}
+     name:v.label,text:this.ui.touch?'抵达后点下方按钮上车，右上角眼睛按钮切换视角。':car?'走近后按 F 上车。按 V 进入驾驶座，空格刹车。':'按 F 骑行，Q 左踹，E 右踹。空地按 '+(v.type==='bicycle'?'N':'G')+' 叫车。'}
  }
  nearSpot(r=Infinity,pt=this.focus){return closest(this.plan.stops,pt,r)}
  get count(){return this.book.count(this.plan.id)}
- get recordKey(){return this.plan.id+':race:'+(this.race?.index||0)}
+ get recordKey(){return this.plan.id+':race:'+(this.race?.index||0)+(this.race?.mode?':'+this.race.mode:'')}
  get visibleTask(){
+    if(this.sport)return this.sport.title
     if(this.push)return '迎新志愿者'
     if(this.hoops)return '五点投篮'
     if(this.race)return this.race.title
@@ -124,6 +128,8 @@ export class Game{
  note(text,sub='',tone='info'){this.ui?.toast(text,sub,tone)}
  resetKeys(){
     this.keys.clear()
+    this.ui?.touch?.reset()
+    this.sport?.cancelHold?.()
     if(this.hoops?.phase==='hold')this.hoops.ready()
     this.ui?.releaseDrag()
  }
@@ -133,6 +139,7 @@ export class Game{
       this.hero=student({hero:true,look:i})
       outfit(this.hero,this.settings.pin)
       this.stage.scene.add(this.hero.root)
+      this.sport?.outfit?.()
    }
    this.settings.look=i
    this.book.save()
@@ -145,7 +152,7 @@ export class Game{
  }
  remember(){
     const s=this.player
-    if(!this.world||this.room||this.race||this.push||this.hoops||this.busy||this.life.seat||this.inPhoto)return
+    if(!this.world||this.room||this.race||this.push||this.hoops||this.sport||this.busy||this.life.seat||this.inPhoto)return
     // Position saves happen only on valid ground, outside vehicles and timed activities.
     const pt=this.world.space.place(s,.38)
     this.catalog.positions[this.plan.id]={x:pt.x,z:pt.z,y:this.world.space.floor(pt.x,pt.z,s.y),yaw:this.cam.yaw,survey:2}
@@ -228,17 +235,17 @@ export class Game{
    else this.cam.first=!this.cam.first
    if(this.fp&&this.life.third)this.cam.yaw=this.player.yaw
    this.cam.pitch=this.fp?(this.player.ride?.type==='car'?.152:this.life.seat?.72:.018):.116
-   this.note(this.fp?'第一人称':'第三人称',this.fp&&!this.player.ride?'鼠标下移或按 ↓ 看身体':'','eye')
+   this.note(this.fp?'第一人称':'第三人称',this.fp&&!this.player.ride?(this.ui.touch?'下滑画面看身体':'鼠标下移或按 ↓ 看身体'):'','eye')
  }
  rotate(dx,dy){
-    if(!this.active||this.hoops)return
+    if(!this.active||this.hoops||this.sport&&this.sport.kind!=='track')return
     const k=.00365*this.settings.sensitivity*(this.inPhoto?.62:1)
     this.cam.yaw=wrap(this.cam.yaw+dx*k)
     this.cam.pitch=clamp(this.cam.pitch+dy*k,this.fp||this.inPhoto? -1.25:-.75,bodyView(this)?1.536:1.43)
     this.cam.lockedUntil=this.t+1.3
  }
  zoom(delta){
-    if(this.hoops)return
+    if(this.hoops||this.sport&&this.sport.kind!=='track')return
     if(this.inPhoto)this.photoFov=clamp(this.photoFov+delta*.039,this.postcard?.buildingTitle?7:24,87)
     else if(this.flying)this.flying.y=clamp(this.flying.y-delta*.065,7,315)
     else this.cam.dist=clamp(this.cam.dist+delta*.004,2.74,9.8)
@@ -263,6 +270,7 @@ export class Game{
  updateCamera(dt){
    const first=bodyView(this)
    this.hero.head.visible=this.hero.chest.neck.visible=!first;this.hero.shadowHead.visible=first
+   if(this.sport){this.sport.camera();return}
    if(this.hoops){courtCamera(this);return}
    const {stage,player:p,cam:c}=this
    const camera=stage.camera
@@ -320,7 +328,7 @@ export class Game{
       fov+=riding?Math.min(7,Math.abs(riding.speed)*.38):clamp(p.speed-3,0,3)*.9
    }
    if(this.inPhoto)fov=this.photoFov
-   if(window.innerWidth<window.innerHeight)fov+=this.inPhoto?0:10
+   if(camera.aspect<1)fov+=this.inPhoto?0:10
    const attack=this.skills.current
    let tilt=0
    if(attack&&first){
@@ -418,7 +426,7 @@ export class Game{
     const p=this.player
     if(p.ride){this.offVehicle();return}
     const v=this.nearVehicle()
-    if(!v){this.note('没有靠近的车辆','G 呼叫电动车 · N 呼叫自行车','car');return}
+    if(!v){this.note('没有靠近的车辆',this.ui.touch?'点右上角「•••」叫车，或在地图上找车':'G 呼叫电动车 · N 呼叫自行车','car');return}
     if(this.space.probe(p,v,.05)<.97){this.note('请走到车辆旁边');return}
     this.life.cancel()
     this.world.called=null
@@ -429,13 +437,13 @@ export class Game{
     this.cam.yaw=v.yaw;this.cam.pitch=this.cam.first?.152:.142
     this.resetKeys()
     this.audio.noise(530,.16,.24)
-    if(twoWheels(v))this.note('正在骑行 · '+v.label,'Q 左踹 · E 右踹 · 锁定鼠标后也可按左右键',v.type)
-    else this.note('已上车 · '+v.label,'W 加速 · S 刹车或倒车 · F 下车','car')
+    if(twoWheels(v))this.note('正在骑行 · '+v.label,this.ui.touch?'摇杆控制骑行 · 点右侧按键向两边踹':'Q 左踹 · E 右踹 · 锁定鼠标后也可按左右键',v.type)
+    else this.note('已上车 · '+v.label,this.ui.touch?'摇杆前推加速，后拉刹车或倒车':'W 加速 · S 刹车或倒车 · F 下车','car')
  }
  offVehicle(force=false){
     const p=this.player,v=p.ride
     if(!v)return
-    if(!force&&Math.abs(v.speed)>2.3){this.note('请先减速','按住空格刹车','car');return}
+    if(!force&&Math.abs(v.speed)>2.3){this.note('请先减速',this.ui.touch?'长按右下角刹车':'按住空格刹车','car');return}
     this.skills.reset()
     v.speed=v.steer=0;v.root.visible=true;refreshVehicle(v,0)
     p.ride=null
@@ -471,11 +479,12 @@ export class Game{
      }
      Object.assign(v,pt,{yaw:this.cam.yaw,speed:0,steer:0,braking:false})
      w.called={x:p.x,z:p.z,v}
-     refreshVehicle(v,0);this.note(v.label+'已到身边','按 F 骑行 · Q 左踹 · E 右踹',v.type)
+     refreshVehicle(v,0);this.note(v.label+'已到身边',this.ui.touch?'轻触「骑行」上车': '按 F 骑行 · Q 左踹 · E 右踹',v.type)
    }else this.note('这里空间较小','走到空地再试一次')
    this.space.setVehicles(w.cars)
  }
  reset(){
+   if(this.sport){this.startSport(this.sport.retry);return}
    if(this.hoops){this.startHoops(this.hoops.court);return}
    if(this.race){this.startRace(this.race.index);return}
    if(this.room){this.leaveRoom(true,true);return}
@@ -566,7 +575,7 @@ export class Game{
    this.nav(pt)
  }
  canNavigate(){
-   if(this.push||this.hoops||this.race||this.job){this.note('活动进行中','在任务面板结束当前活动后可更改路线');return false}
+   if(this.push||this.hoops||this.sport||this.race||this.job){this.note('活动进行中','在任务面板结束当前活动后可更改路线');return false}
    return true
  }
  jobDone(i){return !!this.catalog.jobs[this.plan.id+'-'+i]}
@@ -605,12 +614,14 @@ export class Game{
    this.ui.dialog({icon:'check',caption:'委托完成',title:j.name,text:j.end,ok:'继续漫游',done:()=>this.ui.close()})
  }
  cancelActivity(show=false){
+   leaveEvent(this)
    if(this.push)returnBags(this)
    this.stopHoops()
    this.race=null;this.job=null;this.nav(null)
    if(show)this.note('已结束引导','可以继续自由漫游','route')
  }
  get hoopKey(){return this.plan.id+':hoops'}
+ startSport(options){beginEvent(this,options)}
  practice(){
    const pitches=this.world.pitches
    if(!pitches.length)return
@@ -622,11 +633,11 @@ export class Game{
    this.teleport(pitch.ball.spawn)
    this.cam.pitch=this.fp?.42:.174
    this.noHud=false
-   this.note('自由射门','对准球门按 E · 按住 Shift 强射 · 走近足球可带球','soccer')
+   this.note('自由射门',this.ui.touch?'走近足球带球 · 对准球门点射门':'对准球门按 E · 按住 Shift 强射 · 走近足球可带球','soccer')
  }
- shoot(ball){
+ shoot(ball,strong=false){
    if(!ball.available(this.player))return
-   const hard=this.keys.has('ShiftLeft')||this.keys.has('ShiftRight')
+   const hard=strong||this.keys.has('ShiftLeft')||this.keys.has('ShiftRight')
    this.player.yaw=this.cam.yaw
    this.kickAt=this.t
    ball.strike(this.cam.yaw,hard)
@@ -670,8 +681,13 @@ export class Game{
    this.ui.close()
    this.cancelActivity()
    const route=event.points
-   this.teleport({...route[0],yaw:aim(route[0],route[1])})
-   this.race={...event,index,title:event.name,point:1,elapsed:-3,radius:index===0&&this.plan.index===0?5.7:4.4,limit:event.time}
+   const mode=this.player.ride?.type
+   const start={...route[0],yaw:aim(route[0],route[1])}
+   if(mode){
+      const q=this.space.place(start,mode==='car'?2.27:1.04,false)
+      positionForRace(this,{...q,yaw:start.yaw},mode)
+   }else this.teleport(start)
+   this.race={...event,index,mode,title:event.name,point:1,elapsed:-3,radius:index===0&&this.plan.index===0?5.7:4.4,limit:event.time}
    this.cam.pitch=.15
    this.lastRoute=0;this.path()
    this.audio.click()
@@ -692,6 +708,7 @@ export class Game{
        if(newBest)this.catalog.records[this.recordKey]=a.elapsed
        this.book.save()
        const rank=a.elapsed<=a.limit?'达成目标':'完成全程'
+       if(this.player.ride)this.player.ride.speed=this.player.speed=0
        this.race=null;this.nav(null)
        this.audio.success()
        this.ui.dialog({icon:'timer',caption:rank,title:formatTime(a.elapsed),text:a.name+'全程用时。'+(newBest?'这是你的新纪录！':'个人最佳 '+formatTime(best))+'  目标 '+formatTime(a.limit),
@@ -699,12 +716,14 @@ export class Game{
     }else {this.lastRoute=0;this.path()}
  }
  context(){
-   if(this.inPhoto||this.flying||this.race||this.hoops)return null
+   if(this.inPhoto||this.flying||this.race||this.hoops||this.sport)return null
    if(this.push)return bagPrompt(this)
    if(this.life.seat)return {type:'stand',text:'起身',key:'E'}
    if(this.room)return this.life.roomAction()
    const p=this.player
    if(this.job&&dist(this.guide,p)<6.1)return {type:'drop',text:'交付物品',key:twoWheels(p.ride)?'Enter':'E'}
+   const entry=sportEntry(this)
+   if(entry)return entry
    if(p.ride)return {type:'off',text:'下车',key:'F'}
    const storage=bagPrompt(this)||this.life.wish()||this.life.locker()||this.life.fountain()||this.life.outdoor()
    if(storage)return storage
@@ -738,6 +757,7 @@ export class Game{
    if(q&&this.life.use(q))return
    if(q&&q.type!=='camera')this.life.stop()
    if(q)switch(q.type){
+     case 'sports':this.ui.sports(q.kind,q.venue);return
      case 'bags':pickBags(this);return
      case 'dropBags':returnBags(this,true);return
      case 'talk':{
@@ -834,6 +854,12 @@ export class Game{
      this.taking=false;this.note('未能保存照片','请检查浏览器本地存储是否可用')
    }
  }
+ keyUp(code){
+   this.keys.delete(code)
+   if(!this.active)return
+   if(this.hoops&&code==='Space')this.hoops.release()
+   this.sport?.release?.(code)
+ }
  key(code){
    if(this.busy||this.taking)return
    this.audio.start()
@@ -852,8 +878,18 @@ export class Game{
       else if(code==='KeyT')this.setLight(this.settings.light+1)
       return
    }
+   if(code==='KeyO'){this.ui.sports();return}
    const panelKeys={Tab:'campus',KeyM:'map',KeyJ:'missions',KeyB:'album',KeyH:'settings'}
    if(code in panelKeys){this.ui.open(panelKeys[code]);return}
+   if(this.sport){
+      if(code==='Escape'){this.cancelActivity();this.note('已退出比赛','','flag')}
+      else if(code==='KeyR')this.reset()
+      else if(code==='KeyT')this.setLight(this.settings.light+1)
+      else if(code==='KeyL')this.ui.toggleSound()
+      else this.sport.key?.(code)
+      return
+   }
+   if(code==='Enter'&&this.context()?.type==='sports'){this.action();return}
    if(this.push){
       if(code==='Escape'){this.cancelActivity(true);return}
       if(code==='KeyR'){pickBags(this);return}
@@ -878,6 +914,7 @@ export class Game{
    switch(code){
      case 'Escape':
        if(this.noHud)this.noHud=false
+       else if(this.race)this.cancelActivity(true)
        else if(this.life.third)this.life.cancel()
        else if(this.flying)this.flight()
        else this.ui.open('settings')
@@ -931,11 +968,13 @@ export class Game{
    const p=this.player,c=this.cam
    this.ui?.look.step(dt)
    const down=key=>Number(this.keys.has(key))
-   const dx=down('KeyD')-down('KeyA'),forward=down('KeyW')-down('KeyS')
-   const fast=down('ShiftLeft')||down('ShiftRight')
+   const pad=this.ui?.touch
+   const dx=clamp(down('KeyD')-down('KeyA')+(pad?.x||0),-1,1),forward=clamp(down('KeyW')-down('KeyS')+(pad?.forward||0),-1,1)
+   const fast=down('ShiftLeft')||down('ShiftRight')||pad?.fast
    const xAngle=down('ArrowRight')-down('ArrowLeft'),yAngle=down('ArrowDown')-down('ArrowUp')
    if(xAngle||yAngle)this.rotate(xAngle*dt*505,yAngle*dt*342)
    if(this.inPhoto)return
+   if(this.sport){this.sport.update(dt,{x:dx,forward,fast,brake:down('Space')});return}
    if(this.push){pushStep(this,dt,dx,forward,fast);return}
    if(this.skills.tick(dt))return
    if(this.life.step(dx||forward))return
@@ -968,7 +1007,7 @@ export class Game{
    }
    const m=Math.hypot(dx,forward)
    const speed=this.life.low?1.35:this.room?(fast?4.3:2.55):(fast?7.54:3.23)
-   const factor=m?speed/m:0
+   const factor=m?speed/Math.max(1,m):0
    const vx=(Math.cos(c.yaw)*dx+Math.sin(c.yaw)*forward)*factor,vz=(Math.sin(c.yaw)*dx-Math.cos(c.yaw)*forward)*factor
    const k=p.grounded?(m?12:17):4.3
    p.vx=damp(p.vx,vx,k,dt);p.vz=damp(p.vz,vz,k,dt)
@@ -1000,11 +1039,12 @@ export class Game{
     if(twoWheels(v))riderPose(this,v,this.skills.rideKick)
     else if(this.push)pushHandles(hero)
     else if(this.hoops)courtPose(this,dt)
-    else kicking(this)
+    else if(!this.sport)kicking(this)
     if(bodyView(this))bodyPose(this)
     if(this.skills.current)skillPose(this,this.skills.current)
     this.shadow.position.set(p.x,this.space.floor(p.x,p.z,p.y)+.024,p.z)
     this.shadow.material.opacity=.71-clamp((p.y-this.shadow.position.y)*.42,0,.52)
+    this.sport?.pose?.()
  }
  update(dt){
     if(!this.world||!this.active)return
@@ -1016,6 +1056,7 @@ export class Game{
     this.syncPlayer(dt)
     if(this.skills.current||this.skills.rideKick)this.skills.contact()
     this.updateCamera(dt)
+    if(this.sport?.done){leaveEvent(this,true);return}
     this.raceUpdate(dt)
     this.room?.lunch?.(this.t,this)
     if(this.room?.g.guests)for(const l of this.room.g.guests){
@@ -1025,8 +1066,9 @@ export class Game{
     }
     if(!this.room){
        if(!this.inPhoto){
-         playPitches(this,dt)
+         if(!this.sport)playPitches(this,dt)
          this.world.people.tick(dt,this.t,this.stage.camera,this.player,this.stage.level===0)
+         this.sport?.clearGround()
          this.world.roadCars.update(dt,this.flying||this.player,this.world.people.list,this.space.vehicles,this.player)
        }
        this.path()

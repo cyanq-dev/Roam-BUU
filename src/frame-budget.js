@@ -1,10 +1,10 @@
 // Measure delivered frames, including the GPU/compositor wait. One expensive
 // upload, a breakpoint or a tab switch must not change the entire session.
 export class FrameBudget{
- constructor(){this.manual=1;this.fps=0;this.reset(1)}
+ constructor(mobile=false){this.mobile=mobile;this.manual=1;this.fps=0;this.reset(1)}
  reset(preference){
     this.manual=preference
-    this.level=preference===3?1:preference
+    this.level=preference===3?(this.mobile?0:1):preference
     this.reduced=false
     this.cooldown=1.3;this.good=this.bad=0
     this.resetSamples()
@@ -44,6 +44,10 @@ export class FrameBudget{
     return true
  }
  pixels(w,h,ratio){
+    if(this.mobile){
+       const cap=this.reduced?248000:[470000,750000,1280000][this.level]
+       return Math.min(ratio,this.reduced?.83:[1.15,1.5,1.95][this.level],Math.sqrt(cap/(w*h)))
+    }
     const budget=this.reduced?500000:
       this.manual===3?[860000,1560000][this.level]:
       [920000,2120000,4350000][this.level]

@@ -1,4 +1,5 @@
 import {CAMPUSES,makePlan} from './places.js'
+import {competitionRecords} from './sports-plan.js'
 import {pad,clamp} from './math.js'
 
 export const STORAGE_KEY='buu-open-campus-v1'
@@ -7,7 +8,7 @@ let handbook
 function known(){
  if(!handbook)handbook=CAMPUSES.map((c,index)=>{
     const p=makePlan(index)
-    return {id:c.id,name:c.name,index,
+    return {id:c.id,name:c.name,index,competitions:competitionRecords(p),
             stamps:p.stops.map(s=>s.id),
             jobs:p.errands.map((_,i)=>c.id+'-'+i),
             races:p.races.map((_,i)=>c.id+':race:'+i),
@@ -40,9 +41,13 @@ function combine(data,incoming){
        const time=incoming[k][id]
        if(Number.isSafeInteger(time)&&time>0&&time<=8640000000000000&&!data[k][id])add(data[k],id,time)
     }
-    for(const id of c.races){
+    for(const id of [...c.races,...c.competitions.times]){
        const n=incoming.records[id]
        if(Number.isFinite(n)&&n>0&&n<86400)add(data.records,id,Math.min(n,data.records[id]??Infinity))
+    }
+    for(const [id,limit] of c.competitions.scores){
+       const value=incoming.records[id]
+       if(Number.isSafeInteger(value)&&value>=0&&value<=limit)add(data.records,id,Math.max(value,data.records[id]??0))
     }
     const score=incoming.records[c.hoops]
     if(Number.isInteger(score)&&score>=0&&score<=5)add(data.records,c.hoops,Math.max(score,data.records[c.hoops]??0))

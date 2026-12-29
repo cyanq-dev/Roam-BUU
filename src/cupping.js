@@ -1,3 +1,4 @@
+import {surfacePoint} from './viewport.js'
 import * as T from 'three'
 import {canvasTexture,planeGeo} from './geometry.js'
 import {PI,HALF,random,smooth} from './math.js'
@@ -133,7 +134,7 @@ export function cupKey(g,code){
 }
 export function cupPick(g,event,canvas){
  const {x,z}=g.room.g.samples
- const rect=canvas.getBoundingClientRect(),u=2*(event.clientX-rect.left)/rect.width-1,v=1-2*(event.clientY-rect.top)/rect.height
+ const rect=surfacePoint(event,canvas),u=2*rect.x/rect.width-1,v=1-2*rect.y/rect.height
  const p=new T.Vector3(u,v,.45).unproject(g.stage.camera),eye=g.stage.camera.position
  const point=p.sub(eye).multiplyScalar((base+.054-eye.y)/p.y).add(eye)
  // Allow a click on the card, bowl or drink. Work in metres on the

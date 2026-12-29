@@ -1,3 +1,4 @@
+import {surfacePoint} from './viewport.js'
 import * as T from 'three'
 import {canvasTexture,planeGeo} from './geometry.js'
 import {ico as I,keycap as K} from './icons.js'
@@ -110,9 +111,9 @@ export function write(ui){
  updatePanel(ui)
  let active=null,a=null
  const addPoint=e=>{
-    const r=c.getBoundingClientRect()
-    const x=clamp(Math.round((e.clientX-r.left)*c.width/r.width),0,c.width)
-    const y=clamp(Math.round((e.clientY-r.top)*c.height/r.height),0,c.height)
+    const r=surfacePoint(e,c)
+    const x=clamp(Math.round(r.x*c.width/r.width),0,c.width)
+    const y=clamp(Math.round(r.y*c.height/r.height),0,c.height)
     const q=a.points,L=q.length
     if(!L&&v.past.length===0)stroke(ctx,{type:'empty'})
     if(L&&q[L-2]===x&&q[L-1]===y)return

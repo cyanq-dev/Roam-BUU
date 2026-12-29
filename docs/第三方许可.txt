@@ -88,3 +88,10 @@ https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3537.50
 https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3537.50/microsoft.web.webview2.1.0.3537.50.nupkg
 原始 NuGet 文件 SHA-256 为 5ea526bbd728adda0da4d31219267e96460494a427e4894c4e09d9f320f4b9aa。
 包内未附整个 WebView2 浏览器运行时或用户配置文件。
+
+可选的 Windows「手机试玩」使用 QRCoder 1.6.0 的 .NET Framework 4.0 组件离线生成二维码。
+https://www.nuget.org/packages/QRCoder/1.6.0
+原始 NuGet 文件 SHA-256 为 d84bffe9decf1fa2b8755610407959f998209029c3b6b95a1b282ceb9983a36f。
+QRCoder.dll 的 SHA-256 为 5ae2792c76262943a4e34140bbd64b2aa7d9ed5c5822680c00d9eaa322412680。
+Copyright (c) 2013-2018 Raffael Herrmann。MIT 许可全文随 Windows 包保存在 desktop/phone/LICENSE.txt，也嵌入「手机试玩.exe」。
+手机和电脑浏览器中的游戏网页本身不使用 QRCoder。

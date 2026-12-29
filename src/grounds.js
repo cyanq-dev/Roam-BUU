@@ -20,6 +20,7 @@ import {collegeNames,collegeGate} from './features.js'
 import {PI,TAU,HALF,pick,clamp,contains,segmentDistance,local,angleOf,dist} from './math.js'
 import {v3,planeGeo,canvasTexture,decalMat,radialTexture} from './geometry.js'
 import {trackMetrics} from './mobility.js'
+import {lineCenters} from './sports-plan.js'
 
 const grey=0x9ca5aa,iron=0x3c474d,silver=0xc5cacc,cream=0xece7d8,wood=0x965532
 const white=0xf3f2e9,blue=0x10548c
@@ -135,8 +136,7 @@ function track(g,w,d,field){
  if(field.noBall){
    // Shared court markings on the smaller northern oval at Fatou.
    for(const [a,b] of [[0,-15],[0,15]])g.tile(a,b,27.66,.052,white,'solid',.056)
-   for(let i=-1;i<=1;i++)for(let j of [-1,1]){
-      const x=i*8.6,z=j*7.73
+   for(const [x,z] of lineCenters){
       for(const t of [-1,1]){
         g.tile(x+3.05*t,z,.045,13.37,white,'solid',.056)
         g.tile(x,z+6.69*t,6.12,.045,white,'solid',.056)

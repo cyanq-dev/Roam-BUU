@@ -124,7 +124,7 @@ export class Skills{
  }
  get canKick(){
     const g=this.g
-    return twoWheels(g.player.ride)&&!g.flying&&!g.room&&!g.inPhoto&&!g.hoops&&!g.push&&!g.race&&!g.taking
+    return twoWheels(g.player.ride)&&!g.flying&&!g.room&&!g.inPhoto&&!g.hoops&&!g.sport&&!g.push&&!g.race&&!g.taking
  }
  kick(side){
     const g=this.g

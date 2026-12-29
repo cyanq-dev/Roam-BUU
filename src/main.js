@@ -1,4 +1,5 @@
 import {installDisplay,attachUI} from './display.js'
+import {installViewport,screenBox} from './viewport.js'
 import {Stage,loadMaps} from './stage.js'
 import {Game} from './game.js'
 import {UI} from './ui.js'
@@ -11,7 +12,8 @@ function fail(error){
  get('loader').classList.remove('done')
  get('loader').classList.add('failed')
  get('loadBar').hidden=true
- get('loadStatus').textContent=(/webgl|context creation/i.test(String(error))?'未能启动 WebGL 2。请使用已开启硬件加速的 Chrome 或 Edge 打开文件。':'载入时遇到问题，请刷新页面重试。 '+(error?.message||''))
+ const advice=screenBox.touch?'请用支持 WebGL 2 的系统浏览器打开，关闭其他页面后刷新。':'请使用已开启硬件加速的 Chrome 或 Edge 打开文件。'
+ get('loadStatus').textContent=(/webgl|context creation/i.test(String(error))?'未能启动 WebGL 2。'+advice:'载入时遇到问题，请刷新页面重试。 '+(error?.message||''))
 }
 async function boot(){
  const maps=await loadMaps(n=>{get('progress').style.width=(n*48)+'%'})
@@ -48,5 +50,6 @@ async function boot(){
  get('scene').addEventListener('webglcontextlost',()=>fail(new Error('WebGL context lost')))
  run(start)
 }
+installViewport()
 installDisplay()
 boot().catch(fail)

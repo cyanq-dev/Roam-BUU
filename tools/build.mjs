@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
 const read = p => readFile(p, 'utf8')
 const {outputFiles} = await build({
-  entryPoints:['src/main.js'], charset:'utf8', target:['chrome105','edge105','firefox110'],
+  entryPoints:['src/main.js'], charset:'utf8', target:['chrome105','edge105','firefox110','safari15.6'],
   bundle:true, format:'iife', minify:!process.argv.includes('--dev'), write:false,
   legalComments:'inline'
 })
@@ -18,7 +18,10 @@ for(const name of (await readdir('assets')).sort()) {
   else data[name] = src
 }
 const js = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
-const readCSS=await read('src/ui.css')
+// CSS viewport units still follow the physical screen when a portrait-only
+// browser rotates the play surface. Measure them in game coordinates instead.
+const readCSS=(await Promise.all(['ui','sports','touch'].map(n=>read('src/'+n+'.css')))).join('\n')
+  .replace(/(\d*\.?\d+)(vw|vh)\b/g,(_,n,u)=>'calc('+n+' * var(--g'+u+', 1'+u+'))')
 const license=await read('node_modules/three/LICENSE')
 const html = (await read('src/shell.html'))
   .replace('/*__CSS__*/',()=>readCSS)

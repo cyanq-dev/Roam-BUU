@@ -38,7 +38,7 @@ export function riderHands(a,width,height,z,sweep,turn){
     p.applyQuaternion(r.copy(a.chest.quaternion).invert())
     reach(limb,p.x/a.chest.scale.x,p.y,p.z,1,.547,.269)
     q.copy(a.chest.quaternion).multiply(limb.arm.quaternion).multiply(limb.fore.quaternion)
-    limb.wrist.quaternion.copy(q.invert()).multiply(palm[limb.s>0?1:0])
+    limb.wrist?.quaternion.copy(q.invert()).multiply(palm[limb.s>0?1:0])
  }
 }
 

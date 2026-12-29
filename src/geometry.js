@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {screenBox} from './viewport.js'
+import {MobileBatches} from './mobile-batches.js'
 import {flushSurfaces} from './surface.js'
 import {PI,HALF,angleOf,local,random,rotate,clamp} from './math.js'
 
@@ -22,12 +24,17 @@ const mat=new T.Matrix4()
 const obj=new T.Object3D()
 const identity={x:0,z:0,angle:0}
 export function canvasTexture(w,h,draw,srgb=true){
- const el=document.createElement('canvas');el.width=w;el.height=h
+ // Blank drawing surfaces are updated in their original pixel coordinates
+ // by room activities (e.g. the blackboard). Only scale static artwork here.
+ const scale=screenBox.touch&&draw.length?Math.min(1,768/Math.max(w,h)):1
+ const el=document.createElement('canvas')
+ el.width=Math.round(w*scale);el.height=Math.round(h*scale)
  const ctx=el.getContext('2d')
+ if(scale!==1)ctx.scale(el.width/w,el.height/h)
  draw(ctx,w,h)
  const map=new T.CanvasTexture(el)
  if(srgb)map.colorSpace=T.SRGBColorSpace
- map.anisotropy=8
+ map.anisotropy=screenBox.touch?2:8
  return map
 }
 export function radialTexture(alpha=.8){
@@ -41,6 +48,7 @@ export function decalMat(map,opts={}){
  return new T.MeshBasicMaterial({map,side:T.DoubleSide,transparent:true,depthWrite:false,...opts})
 }
 export function labelTexture(text,{color='#ffffff',bg='',vertical=false,font='ui',weight=700,spacing=.055,padding=.075,h=128,shadow=false}={}){
+ if(screenBox.touch&&h>72)h=Math.max(72,Math.round(h*.58))
  const chars=Array.from(text)
  const type=font==='pen'?'"STXingkai","华文行楷","KaiTi","楷体",serif':font==='kai'?'"KaiTi","STKaiti","楷体",serif':font==='latin'?'Arial,sans-serif':'"Microsoft YaHei UI","PingFang SC","Microsoft YaHei",sans-serif'
  const count=chars.reduce((n,c)=>n+(c.codePointAt(0)<256?.61:1)+spacing,0)
@@ -91,6 +99,7 @@ export class Brush{
    this.doors=[]
    this.seats=[]
    this.lod=[];this.reduced=[]
+   this.mobileBatches=screenBox.touch&&plan.id!=='inside'?new MobileBatches():null
    this.lastQuality=-1
    this.signs=new Map()
    this.marks=[]
@@ -236,6 +245,7 @@ export class Brush{
      }
      mesh.castShadow=!!b.casts
      mesh.receiveShadow=true
+     this.mobileBatches?.add(mesh,counts)
      mesh.frustumCulled=true
      mesh.matrixAutoUpdate=false
      if(b.m===this.materials.blob)mesh.renderOrder=1
@@ -251,6 +261,7 @@ export class Brush{
       }
       this.lastQuality=q
    }
+   this.mobileBatches?.update(cam,q)
    for(const f of this.tickers)f(dt,elapsed,cam)
    for(const [m,range] of this.lod)m.visible=cam.position.distanceToSquared(m.position)<range*range
    const night=this.stage.shared.night.value

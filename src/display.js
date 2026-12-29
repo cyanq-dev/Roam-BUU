@@ -1,6 +1,7 @@
 // Fullscreen needs a real user gesture on normal file: origins. Keep it
 // separate from pointer lock so movement keys and HUD clicks retain focus.
 // Esc and F11 are always the browser's and are never used for auto-entry.
+import {lockLandscape,screenBox} from './viewport.js'
 const root=document.documentElement
 const mode=matchMedia('(display-mode: fullscreen)')
 export const desktop=window.buuDesktop&&window.chrome?.webview
@@ -20,6 +21,7 @@ function sync(){
   }
 }
 function fallback(){
+  if(screenBox.touch){lockLandscape();return}
   ui?.toast('可按 F11 切换全屏','浏览器未允许网页全屏，游戏仍可正常操作')
 }
 async function enter(){
@@ -30,6 +32,7 @@ async function enter(){
   entering=true
   try{
     await root.requestFullscreen({navigationUI:'hide'})
+    lockLandscape()
   }catch{fallback()}
   finally{entering=false;sync()}
 }
@@ -66,13 +69,20 @@ export function installDisplay(){
     if(e.type==='keydown'){
       if(e.code==='F11'){tried=true;sync();return}
       if(e.code==='Escape')return
-      if(!/^(Enter|Space|Tab|ShiftLeft|ShiftRight|Arrow(?:Up|Down|Left|Right)|Key[WASDEPFXZGQCVMJHBRTLUIYKN]|Digit[1-9]|Numpad[1-9])$/.test(e.code))return
+      if(!/^(Enter|Space|Tab|ShiftLeft|ShiftRight|Arrow(?:Up|Down|Left|Right)|Key[WASDEPFXZGQCVMJHBRTLUIYKNO]|Digit[1-9]|Numpad[1-9])$/.test(e.code))return
     }else if(e.button!==0)return
     if(navigator.userActivation?.isActive===false)return
     void enter()
   }
   addEventListener('keydown',onInteraction,true)
   addEventListener('click',onInteraction,true)
+  if(screenBox.touch){
+    // A touch may be consumed by the joystick before it produces a click.
+    addEventListener('pointerup',e=>{
+       if(e.pointerType==='touch'&&!tried)onInteraction(e)
+    },true)
+    if(native())lockLandscape()
+  }
   document.addEventListener('fullscreenchange',sync)
   mode.addEventListener?.('change',sync)
   sync()
@@ -95,7 +105,7 @@ export function displayCursor(game){
   // A few in-world minigames use actual screen coordinates to select
   // objects. Restore their pointer even when the player started locked.
   const room=game.room
-  const select=!!(room&&(room.cupping||room.show||room.match||room.visualQuiz))
+  const select=!!(room&&(room.cupping||room.show||room.match||room.visualQuiz)||game.sport?.kind==='shootout')
   const canvas=document.getElementById('scene')
   if(canvas.classList.contains('selecting')!==select){
     canvas.classList.toggle('selecting',select)
@@ -129,7 +139,7 @@ addEventListener('blur',()=>{halo().hidden=true})
 addEventListener('focus',()=>{if(root.classList.contains('in-menu'))menuPointer(true)})
 export function menuPointer(open){
    root.classList.toggle('in-menu',open)
-   halo().hidden=!open||!mouse
+   halo().hidden=!open||!mouse||screenBox.touch
    if(!open)return
    root.classList.remove('pointing')
    positionRing()
