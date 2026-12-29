@@ -40,6 +40,8 @@ function smallSurface(t){
 }
 export async function loadMaps(progress) {
  const data=window.EMBEDDED
+ // The lineup portraits are UI assets, never GPU material maps.
+ for(const name of Object.keys(data))if(name.startsWith('lineup-'))delete data[name]
  const maps={}
  let n=0
  await Promise.all(Object.entries(data).map(async ([name,url])=>{

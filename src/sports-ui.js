@@ -24,6 +24,7 @@ export function openSports(ui,kind,venue){
    badminton:kind==='badminton'&&venue!=null?venue:same&&prev?.kind==='badminton'?prev.venue:nearIndex(courts,p),
    shootout:0,campus:g.world.pitches.length?g.plan.index:0}
  ui.panel.innerHTML='<section class="sportsDesk"><header><div class="sportsHeading">'+I('flag',25)+'<h1>校园运动场</h1><span>'+g.plan.name+'校区</span></div>'+
+   '<button class="robotTravel" data-do="robot:travel">'+I('soccer',18)+'机器人足球'+I('next',15)+'</button>'+
    '<button data-do="close" class="sportsClose" aria-label="关闭运动场">'+I('close',21)+'</button></header>'+
    '<div class="sportsBody"><nav class="sportsTabs">'+sports.map(([id,title,icon,sub],i)=>
      '<button data-do="sportTab:'+id+'">'+I(icon,32)+'<span><small>0'+(i+1)+'　'+sub+'</small><b>'+title+'</b></span>'+I('next',17)+'</button>').join('')+
@@ -83,6 +84,7 @@ export function pickSport(ui,code,id){
  fill(ui)
 }
 export function sportsKey(ui,code){
+  if(code==='Digit4'){ui.handle('robot:travel');return}
  if(code==='Escape'||code==='KeyO'){ui.close();return}
  if(code==='Enter'){void launchSport(ui);return}
  const n=sports.findIndex(t=>t[0]===ui.eventPick.kind)

@@ -42,7 +42,7 @@ export function experiences(g){
       add(by('class',1),'campus','随堂练习','南院教学楼','在黑板前写字，讲台正面参加小测。')
       break
     case 'gtbl':{
-      add(by('library'),'soccer','机器人点球','综合楼 · 六层报告厅','在导览按 3 前往报告厅，走近球桌按 E 挑战五轮点球。',best('gtbl:penalty',' / 5'))
+      add(by('library'),'soccer','机器人足球','综合楼 · 六层机器人足球场','在导览按 3 去六层，按 E 选 K1 或 T2，参加三人、五人比赛或五球挑战。',best('gtbl:penalty',' / 5'))
       const tree=p.wishTree
       if(tree)add({x:tree.x,z:tree.z+1.5,yaw:0},'wish','挂一张心愿卡','同心树','按 E 写下心愿，选一种颜色挂到树上。文字只保存在本机浏览器。','',true)
       add(by('library'),'book','借阅与自习','综合楼 · 二至三层','选 1 前往借阅厅，选 2 参观阅览室。进入后按 F 换层。')

@@ -88,6 +88,32 @@ s=s[:a]+r'''
            return true;
         })()");
         if(football!="true")throw new Exception("Free football tests: "+football);
+        await view.ExecuteScriptAsync("dev.game.key('KeyO');dev.ui.handle('robot:travel')");
+        await AwaitJS("dev.game.panel==='robotSetup'&&dev.game.room?.door.area==='hall6'&&document.querySelector('.botTeam img')?.naturalWidth>0",45000);
+        var robot=await view.ExecuteScriptAsync(@"(()=>{
+           const {game:g,ui}=dev;
+           ui.handle('robot:size5');ui.handle('robot:homeT2');ui.handle('robot:awayK1');
+           const key=code=>{for(const type of ['keydown','keyup'])dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,cancelable:true}))};
+           const step=n=>{for(let i=0;i<n;i++)g.update(1/60);g.draw(.02);ui.tick()};
+           key('Enter');step(85);
+           const r=g.room,m=r.match?.sim;
+           if(m?.players.length!==10||m.home!=='T2'||m.away!=='K1'||r.g.seats.length)return 'selection';
+           key('KeyQ');step(1);
+           if(m.control===1)return 'switch';
+           key('Escape');
+           if(g.panel!=='robotPause'||menuPointer.hidden)return 'pause pointer';
+           ui.handle('robot:again');key('KeyE');step(12);
+           if(r.match.sim.stats[0].passes!==1||r.match.sim.control===1)return 'pass';
+           key('Backspace');
+           if(r.match||!r.g.match.cover.visible)return 'exit';
+           key('KeyE');ui.handle('robot:size3');key('Enter');step(86);
+           if(r.match.sim.players.length!==6)return 'three';
+           key('Space');step(17);
+           if(r.match.sim.stats[0].shots!==1)return 'shot';
+           key('Backspace');key('Backspace');
+           return !g.room;
+        })()");
+        if(robot!="true")throw new Exception("Robot football tests: "+robot);
 ''' +s[z:]
 p.write_text(s,'utf-8')
 print(base)
@@ -95,9 +121,9 @@ subprocess.run([shutil.which('pwsh') or 'powershell.exe','-NoProfile','-File','d
 opt=subprocess.STARTUPINFO()
 opt.dwFlags|=subprocess.STARTF_USESHOWWINDOW
 opt.wShowWindow=subprocess.SW_HIDE
-proc=subprocess.run([str(base/'Probe.exe'),'--verify'],cwd=base,timeout=100,startupinfo=opt)
+proc=subprocess.run([str(base/'Probe.exe'),'--verify'],cwd=base,timeout=165,startupinfo=opt)
 for n in ['mouse-webview.log','window-error.txt','window-check.json']:
  x=base/'.qa'/n
  if x.exists():print(x.read_text('utf-8-sig')[:680])
 assert proc.returncode==0
-print('PASS WebView2 mouse, pause/resume, two-wheel kicks, jumping, free football Space / Shift + Space')
+print('PASS WebView2 mouse, pause/resume, two-wheel kicks, jumping, free football Space / Shift + Space, K1/T2 3v3 and 5v5')

@@ -10,7 +10,8 @@ import {pushHandles} from './poses.js'
 import {riderPose,twoWheels} from './riding.js'
 import {cupKey,cupTick} from './cupping.js'
 import {quizKey} from './beiyuan-hall.js'
-import {matchKey,matchTick} from './robot-match.js'
+import {matchKey,matchTick,releaseMatch,cancelStrike} from './robot-match.js'
+import {robotCamera} from './robot-view.js'
 import {performKey,performTick} from './theatre.js'
 import {nearestCourt} from './basketball.js'
 import {ballModel,newMatch,courtPose,courtCamera} from './court.js'
@@ -128,6 +129,7 @@ export class Game{
  note(text,sub='',tone='info'){this.ui?.toast(text,sub,tone)}
  resetKeys(){
     this.keys.clear()
+    cancelStrike(this)
     this.ui?.touch?.reset()
     this.sport?.cancelHold?.()
     if(this.hoops?.phase==='hold')this.hoops.ready()
@@ -238,6 +240,7 @@ export class Game{
    this.note(this.fp?'第一人称':'第三人称',this.fp&&!this.player.ride?(this.ui.touch?'下滑画面看身体':'鼠标下移或按 ↓ 看身体'):'','eye')
  }
  rotate(dx,dy){
+    if(this.room?.match)return
     if(!this.active||this.hoops||this.sport&&this.sport.kind!=='track')return
     const k=.00365*this.settings.sensitivity*(this.inPhoto?.62:1)
     this.cam.yaw=wrap(this.cam.yaw+dx*k)
@@ -245,6 +248,7 @@ export class Game{
     this.cam.lockedUntil=this.t+1.3
  }
  zoom(delta){
+    if(this.room?.match)return
     if(this.hoops||this.sport&&this.sport.kind!=='track')return
     if(this.inPhoto)this.photoFov=clamp(this.photoFov+delta*.039,this.postcard?.buildingTitle?7:24,87)
     else if(this.flying)this.flying.y=clamp(this.flying.y-delta*.065,7,315)
@@ -271,6 +275,7 @@ export class Game{
    const first=bodyView(this)
    this.hero.head.visible=this.hero.chest.neck.visible=!first;this.hero.shadowHead.visible=first
    if(this.sport){this.sport.camera();return}
+   if(this.room?.match){robotCamera(this,dt);return}
    if(this.hoops){courtCamera(this);return}
    const {stage,player:p,cam:c}=this
    const camera=stage.camera
@@ -283,9 +288,6 @@ export class Game{
    }else if(this.room?.visualQuiz){
       pos={x:0,y:2.34,z:6.833}
       c.pitch=.104;c.yaw=0;fov=Math.max(35.33,2*Math.atan(.674/camera.aspect)*180/PI)
-   }else if(this.room?.match){
-      pos={x:0,y:2.89,z:.394}
-      c.pitch=.362;c.yaw=0;fov=51
    }else if(this.room?.show){
       const t=this.t-this.room.show.started
       const w=.57*Math.sin(t*.46)
@@ -858,6 +860,7 @@ export class Game{
  keyUp(code){
    this.keys.delete(code)
    if(!this.active)return
+   if(this.room?.match){releaseMatch(this,code);return}
    if(this.hoops&&code==='Space')this.hoops.release()
    this.sport?.release?.(code)
  }
@@ -967,7 +970,7 @@ export class Game{
  movement(dt){
    if(this.room?.cupping){cupTick(this);return}
    if(this.room?.visualQuiz)return
-   if(this.room?.match){matchTick(this);return}
+   if(this.room?.match){matchTick(this,dt);return}
    if(this.room?.show){performTick(this);return}
    if(this.hoops){this.playHoops(dt);return}
    const p=this.player,c=this.cam

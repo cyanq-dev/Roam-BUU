@@ -226,7 +226,7 @@ export class CampusLife {
  roomAction(){
     const g=this.g,room=g.room,p=g.player
     const exit=hand('leave',room.parent?'回到走廊':'返回室外')
-    if((!room.floor||room.floor===1)&&dist(room.spawn,p)<.82&&(!room.doorDirectory||p.y<.93))return exit
+    if(!room.g.match&&(!room.floor||room.floor===1)&&dist(room.spawn,p)<.82&&(!room.doorDirectory||p.y<.93))return exit
     let best=null,r=Infinity
     for(const s of room.g.stations){
        const d=dist(p,s)
@@ -319,6 +319,15 @@ export class CampusLife {
     switch(j.kind){
        case 'stampPack':case 'stampDesign':case 'stampColor':case 'stampPress':usePress(g,j);break
        case 'robotKick':startMatch(g);break
+       case 'robotDemo':{
+          const unit=g.room.g.demonstrators[j.index]
+          unit.demoAt=g.t
+          g.cam.yaw=Math.atan2(unit.root.position.x-g.player.x,g.player.z-unit.root.position.z)
+          const range=Math.hypot(g.player.x-unit.root.position.x,g.player.z-unit.root.position.z)
+          g.cam.pitch=g.fp?Math.atan2(1.636-.53*unit.height,range):.162
+          g.note(unit.type+' · 加速进化公开动作',j.index?'T2 步法演示 · t2_dance':'K1 抬腿演示 · k1_fight_001')
+          break
+       }
        case 'slides':{
           const name=nextSlide(g.room)
           const screen=g.room.g.studio.screen

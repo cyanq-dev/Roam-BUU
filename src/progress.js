@@ -69,6 +69,10 @@ function combine(data,incoming){
  if(Number.isInteger(quiz)&&quiz>=0&&quiz<=8)add(data.records,'by:quiz',Math.max(quiz,data.records['by:quiz']??-1))
  const penalty=incoming.records['gtbl:penalty']
  if(Number.isInteger(penalty)&&penalty>=0&&penalty<=5)add(data.records,'gtbl:penalty',Math.max(penalty,data.records['gtbl:penalty']??-1))
+  for(const size of [3,5])for(const home of ['K1','T2'])for(const away of ['K1','T2'])for(const seconds of [90,180,300]){
+     const key=['gtbl','robots',size,home,away,seconds].join(':'),goals=incoming.records[key]
+     if(Number.isSafeInteger(goals)&&goals>=0&&goals<=seconds)add(data.records,key,Math.max(goals,data.records[key]??-1))
+  }
  for(let id=1;id<=12;id++){
     const key='ft:pin:'+id
     if(incoming.records[key]===1)add(data.records,key,1)

@@ -7,7 +7,7 @@ import {playSequence} from './skill-ui.js'
 const node=id=>document.getElementById(id)
 const control=(code,icon,label,cls='')=>'<button class="pad-button '+cls+'" data-pad="'+code+'" aria-label="'+label+'">'+ico(icon,22)+'<span>'+label+'</span></button>'
 const item=(code,icon,label)=>'<button data-do="hand:'+code+'">'+ico(icon,22)+label+'</button>'
-const hasTable=r=>r?.cupping||r?.visualQuiz||r?.match||r?.show
+const hasTable=r=>r?.cupping||r?.visualQuiz||r?.show
 const trigger=q=>({E:'KeyE',F:'KeyF',P:'KeyP',Enter:'Enter'}[q?.key]||'KeyE')
 const held=new Set(['Space','ControlLeft','ShiftLeft','KeyW','KeyS','KeyA','KeyD'])
 
@@ -105,6 +105,7 @@ export class TouchControls{
       if(!cancel&&this.g.active&&!p.b.dataset.skill)this.g.keyUp(p.code)
       if(cancel&&p.code==='Space'&&this.g.hoops?.phase==='hold')this.g.hoops.ready()
       if(cancel&&p.code==='Space')this.g.sport?.cancelHold?.()
+      if(cancel&&p.code==='Space'&&this.g.room?.match?.sim)this.g.room.match.sim.charge=null
    }
  }
  resetStick(){
@@ -119,7 +120,7 @@ export class TouchControls{
  }
  lookStart(e){
    const g=this.g
-   if(hasTable(g.room)||g.hoops)return
+   if(hasTable(g.room)||g.hoops||g.room?.match)return
    if(g.sport?.kind==='badminton')return
    if(e.pointerType!=='mouse')e.preventDefault()
    e.currentTarget.setPointerCapture(e.pointerId)
@@ -144,18 +145,27 @@ export class TouchControls{
  lookEnd(e){this.view.delete(e.pointerId)}
  update(q){
     const g=this.g,v=g.player.ride,r=g.room,s=g.sport
-    const mode=hasTable(r)?'table':s?s.kind:g.hoops?'hoops':g.race?'race':g.push?'trolley':g.flying?'drone':v?v.type:'foot'
+    const mode=r?.match?(r.match.sim?'robot':'robotPen'):hasTable(r)?'table':s?s.kind:g.hoops?'hoops':g.race?'race':g.push?'trolley':g.flying?'drone':v?v.type:'foot'
     const state=[mode,!!v,!!r,g.life.low,!!g.life.seat,!!g.life.tray,!!r?.door.directory,g.skills.canKick,!!s].join('|')
     if(this.state!==state){
       this.state=state
       node('inGame').dataset.mode=mode
       this.layer.hidden=mode==='table'
-      this.pad.hidden=!!g.hoops||mode==='table'
+      this.pad.hidden=!!g.hoops||mode==='table'||mode==='robotPen'
       node('touchView').hidden=!!(g.hoops||s||g.flying||mode==='table')
       node('stickHint').textContent=s?.kind==='track'?'左右换道':this.driving?'方向':s?.kind==='shootout'?'瞄准':s?'移动':'外推奔跑'
       let list=''
       const add=(...args)=>{list+=control(...args)}
-      if(g.hoops){
+      if(mode==='robot'){
+        add('Space','soccer','射门','main')
+        add('KeyE','arrow','传球','side')
+        add('KeyQ','swap','换人','high')
+        add('KeyF','next','直塞','top')
+      }else if(mode==='robotPen'){
+        add('Space','soccer','射门','main')
+        add('KeyA','prev','向左','aimLeft')
+        add('KeyD','next','向右','aimRight')
+      }else if(g.hoops){
         add('Space','ball','蓄力','main')
         add('Escape','close','退出','high')
         add('KeyR','repeat','重试','side')

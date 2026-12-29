@@ -17,11 +17,17 @@ with sync_playwright() as pl:
     dims=p.eval_on_selector_all('.frame img',"""items=>Promise.all(items.map(async im=>{
         im.loading='eager';await im.decode();return [im.naturalWidth,im.naturalHeight]
     }))""")
-    assert len(dims)==74 and all(d[0]>=1280 and abs(d[0]/d[1]-16/9)<.01 for d in dims)
+    assert len(dims)==82 and all(d[0]>=1280 and abs(d[0]/d[1]-16/9)<.01 for d in dims)
     p.screenshot(path=str(WORK/'.qa'/'gallery.jpg'),quality=90)
-    for i,size in enumerate([74,19,10,7,5,23,10]):
+    for i,size in enumerate([82,19,10,7,5,22,10,9]):
         p.locator('#tabs button').nth(i).click()
         assert p.locator('.frame').count()==size
+    p.locator('.frame').last.click()
+    assert '进球回放' in p.locator('#caption').text_content()
+    p.keyboard.press('Escape')
+    p.goto((ROOT/'previews'/'index.html').as_uri()+'#robots')
+    p.reload()
+    assert p.locator('.frame').count()==9
     p.locator('#tabs button').nth(2).click()
     p.locator('.frame').first.click()
     p.keyboard.press('ArrowLeft')

@@ -4,6 +4,7 @@ import {Stage,loadMaps} from './stage.js'
 import {Game} from './game.js'
 import {UI} from './ui.js'
 import {Notebook} from './progress.js'
+import {travelToRobots} from './robot-match.js'
 
 const get=id=>document.getElementById(id)
 const query=new URLSearchParams(location.search)
@@ -22,9 +23,11 @@ async function boot(){
  const game=new Game(stage,notebook)
  const ui=new UI(game)
  attachUI(ui)
- const i=query.has('campus')?Number(query.get('campus')):notebook.data.campus
+ const robots=query.get('robot')==='1'
+ const i=robots?5:query.has('campus')?Number(query.get('campus')):notebook.data.campus
  const index=Number.isInteger(i)&&i>=0&&i<8?i:0
- await game.visit(index,query.has('campus')?'gate':'resume')
+ await game.visit(index,robots||query.has('campus')?'gate':'resume')
+ if(robots)await travelToRobots(game)
  const start=performance.now()
  if(query.has('qa')){
    const aim=(x,y,z,yaw,angle=.07,fov=55)=>{

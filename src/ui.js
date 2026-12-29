@@ -8,7 +8,9 @@ import {openSports,pickSport,sportsKey,launchSport,eventHUD} from './sports-ui.j
 import {fieldSigns} from './events.js'
 import {browse,selectRoom} from './directory.js'
 import {boardAction,boardKey,write} from './blackboard.js'
-import {matchHUD} from './robot-match.js'
+import {robotButton,robotPanelKey} from './robot-match.js'
+import {robotHUD} from './robot-ui.js'
+import {pickRobot} from './robot-view.js'
 import {performHUD} from './theatre.js'
 import {playStudy,playSelect,studyKey} from './reading-ui.js'
 import {cupHUD,cupPick} from './cupping.js'
@@ -71,6 +73,7 @@ export class UI{
         <div id="speed"></div>
         <div id="counter"></div>
         <div id="sportHUD" hidden></div>
+        <div id="robotHud" hidden></div>
         <div id="shooting" hidden>
           <div class="roundTitle"><span id="shotDistance"></span><span id="shotDots"></span></div>
           <div class="powerTrack"><span id="shotZone"></span><i id="shotNeedle"></i></div>
@@ -208,6 +211,7 @@ export class UI{
    c.onpointerdown=e=>{
       if(!g.active)return
       g.audio.start();c.focus({preventScroll:true})
+      if(g.room?.match){pickRobot(g,e,c);return}
       if(g.room?.cupping){cupPick(g,e,c);return}
       if(g.hoops){g.hoops.hold();c.setPointerCapture(e.pointerId);this.captureId=e.pointerId;return}
       if(this.touch){this.touch.lookStart(e);return}
@@ -261,6 +265,7 @@ export class UI{
  handle(action){
    const g=this.G
    const [a,id]=action.split(':')
+   if(a==='robot'){robotButton(g,id);return}
    const i=Number(id)
    if(pages[a]){this.open(a);return}
    switch(a){
@@ -358,6 +363,7 @@ export class UI{
  floors(j){lifeUI.floors(this,j)}
  panelKey(code){
    const g=this.G
+   if(g.panel==='robotSetup'||g.panel==='robotPause'){robotPanelKey(g,code);return}
    if(g.panel==='sports'){sportsKey(this,code);return}
    if(g.panel==='missions'&&this.sites?.length){
       const arrows={ArrowRight:1,ArrowLeft:-1,ArrowDown:3,ArrowUp:-3}
@@ -410,6 +416,7 @@ export class UI{
  tick(){
    const g=this.G,p=g.plan,player=g.player,ride=player.ride
    this.photoUI()
+   if(robotHUD(this))return
    if(g.inPhoto){
       const dest=g.photoSpot()
       const title=g.postcard?.buildingTitle?g.postcard.buildingTitle+' · 建筑取景':dest?dest.name+' · '+(g.catalog.stamps[dest.id]?'已收集':'可收集印章'):g.flying?'校园航拍':g.room?'室内取景':'自由取景'
@@ -503,13 +510,13 @@ export class UI{
  displayHints(ball){
    const g=this.G,q=g.context(),v=g.player.ride
    $('objective').hidden=!!g.room?.cupping
-   const playing=g.room?.cupping||g.room?.show||g.room?.match||g.room?.visualQuiz
+   const playing=g.room?.cupping||g.room?.show||g.room?.visualQuiz
    $('callSheet').hidden=!playing
    this.touch?.update(q)
    if(g.sport)return
    $('keys').hidden=!!playing
    if(playing){
-      html($('callSheet'),g.room.cupping?cupHUD(g,K,btn):g.room.visualQuiz?quizHUD(g,K,btn):g.room.match?matchHUD(g,K,btn):performHUD(g,K,btn));$('interact').hidden=true;return
+      html($('callSheet'),g.room.cupping?cupHUD(g,K,btn):g.room.visualQuiz?quizHUD(g,K,btn):performHUD(g,K,btn));$('interact').hidden=true;return
    }
    if(this.touch)return
    $('interact').classList.toggle('occupied',g.life.third)

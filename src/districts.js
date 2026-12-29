@@ -508,7 +508,7 @@ export function gongti({p,at,spawn,raw,building,path,zone,area,sport,yard,prop,t
  // frontage, including the extra pair of shuttered bays to the north.
  const office=building([[24.538,-44.054],[41.039,-44.054],e[3],m[4],m[3]],'综合楼',6,'robot','w',{
     baseKey:'b41',shift:[dx,dz],height:24.916,heightSource:'photo',indoors:'library',photo:'robotCourt',
-    measure:'CBMF 仅覆部分，依据西门正面照校正北端、浅坡屋顶、楼梯和四组卷帘门。图书馆楼层据馆方指引，六层报告厅据 2026 年 12 月学院报道。背面未核实。'})
+    measure:'CBMF 仅覆部分，依据西门正面照校正北端、浅坡屋顶、楼梯和四组卷帘门。图书馆楼层据馆方指引，六层按室内照片和 14 × 9 米机器人足球场布置。背面未核实。'})
  const labCorner=raw(347403590)[2],lx=labCorner[0]-41.893,lz=labCorner[1]+56.74
  building(raw('b50').map(([x,z])=>[x+lx,z+lz]),'实验楼西翼',4,'warm','s',{baseKey:'b50',shift:[lx,lz],trim:['x',wall[0][0],-32.968],measure:'西侧红顶附楼只保留有公开轮廓的部分。航片屋顶还向南延伸，未将延伸段当成已核实墙面。'})
  const dorm=building(351854069,'宿舍楼',4,'dorm','n',{height:15.271,heightSource:'photo',photo:'robotDorm',

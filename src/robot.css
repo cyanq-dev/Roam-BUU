@@ -1,0 +1,125 @@
+.robotTravel{margin-left:auto;color:var(--cyan);border:1px solid #55989488;background:#123a43;font-size:14px;min-height:37px;padding:0 13px;border-radius:10px;font-weight:700}
+.robotTravel:hover{background:#175765}
+#panels:is(.robotSetup,.robotPause){background:linear-gradient(130deg,#0616209c,#09151dcf);backdrop-filter:blur(6px)}
+.botDesk{width:min(852px,92vw);padding:clamp(16px,3.1vh,32px);border:1px solid #9aacb83b;border-radius:22px;box-shadow:0 20px 100px #0308055e;background:linear-gradient(119deg,#162f3e,#0d1d2a 80%);max-height:94vh;overflow:auto;scrollbar-width:thin}
+.botDesk header,.botDesk footer,.botTiming,.botFormat,.botSwitch,.botDuel,.botStat,.botHistory,.botBig{display:flex;align-items:center}
+.botDesk header{gap:20px;justify-content:space-between}
+.botDesk header small{font:600 13px/1.4 var(--mono);color:#8ed4cd;letter-spacing:.09em}
+.botDesk h1{font-size:clamp(24px,4vh,36px);font-weight:850;letter-spacing:.065em;margin-top:6px}
+.botDesk button{font-size:15px;font-weight:700;border-radius:10px}
+.botDesk button:hover,.botButtons button:hover{box-shadow:inset 0 0 0 1px #b1eee4ab}
+.botClose{background:#ffffff10;border:1px solid #ffffff26;width:39px;height:39px}
+.botFormat{margin-left:auto;gap:14px}
+.botTiming{gap:16px;margin-top:17px}
+.botTiming span,.botFormat span{font-size:14px;color:#b4c7d2}
+.botTiming b{font-size:15px}
+.botTiming span{margin-left:auto}
+.botSwitch{border:1px solid #ffffff24;border-radius:12px;background:#08162299;padding:4px;gap:3px}
+.botSwitch button{min-width:68px;font:700 16px/1 var(--mono);height:38px;color:#c2d6df;padding:0 15px;border-radius:8px}
+.botTiming .botSwitch button{font-size:14px;font-family:inherit}
+.botSwitch button[aria-pressed=true]{color:#102732;background:#8ce8dc}
+.botDuel{gap:14px;position:relative;margin-top:21px}
+.botDuel i{position:absolute;top:50%;left:50%;border:1px solid #ffffff26;background:#0e2030;color:#e5f3fb;display:grid;place-items:center;width:54px;height:54px;transform:translate(-50%,-50%) rotate(-7deg);border-radius:50%;font:bold italic 23px/1 Arial}
+.botTeam{flex:1;position:relative;overflow:hidden;isolation:isolate;border-radius:16px;min-width:0;border:1px solid #b6dcff38;background:linear-gradient(120deg,#14559a 1%,#13385f 76%);padding:clamp(15px,2.9vh,28px)}
+.botTeam.team2{background:linear-gradient(230deg,#9f3625,#562934 87%);text-align:right}
+.botTeam:before{content:'';position:absolute;width:58%;aspect-ratio:1;right:-5%;top:15%;box-shadow:0 0 0 24px #e3f8ff0d,0 0 0 44px #e3f8ff06;border-radius:50%;background:#e3f8ff0d;z-index:-2}
+.botTeam.team2:before{left:-5%;right:auto}
+.botTeam img{position:absolute;right:-3%;bottom:0;z-index:-1;height:98%;width:60%;object-fit:contain;object-position:center bottom;filter:drop-shadow(-8px 7px 11px #080d1754)}
+.botDuel i{z-index:1}
+.botTeam.team2 img{right:auto;left:-3%}
+.botTeam b{font-size:15px;color:#d1eaff}
+.botTeam.team2 b{color:#ffd6cb}
+.botTeam h3{font:italic 900 clamp(40px,7.9vh,67px)/1 Arial;margin:10px 0 6px}
+.botTeam small{display:block;opacity:.86;font-size:13px}
+.botTeam .botSwitch{display:inline-flex;margin-top:19px}
+.botTeam .botSwitch button[aria-pressed=true]{background:white;color:#123659}
+.team2 .botSwitch button[aria-pressed=true]{color:#8d2e21}
+.botHelp{color:#e3edf2;font-size:15px;margin:21px 0 7px}
+.botCredit{font-size:13px;color:#9cb6c7;line-height:1.55}
+.botDesk footer{gap:12px;margin-top:20px;border-top:1px solid #ffffff1f;padding-top:17px}
+.botDesk footer button{height:50px;padding:0 21px}
+.botDesk footer .alt{background:#ffffff0b;border:1px solid #ffffff36;color:#d1e5ef}
+.botDesk footer .go{background:linear-gradient(125deg,#ffe090,#ffbf3c);color:#112435;margin-left:auto;min-width:180px;font-size:17px}
+.botDesk footer .go kbd{border-color:#6556307d;color:#5e4c24;margin:0 6px}
+.botBreak{width:min(656px,93vw)}
+.botReview{color:#90f0dc;padding:8px 11px;background:#8ee6cd12;border:1px solid #97eddc55;margin-left:auto}
+.robotReview #touchControls{display:none!important}
+.botBig,.botStat,.botHistory{justify-content:space-between;gap:10px}
+.botBig{margin:14px 0}
+.botBig strong{color:#89c8ff;font-size:19px}
+.botBig strong:last-of-type{color:#ff9d8b}
+.botBig b{font:bold 44px/1.4 var(--mono)}
+.botBig i{font-style:normal;color:#a0b8c4}
+.botStats{margin:14px 0}
+.botStat{border-top:1px solid #fff1;padding:7px 14px;font-size:16px}
+.botStat span{font-size:14px;color:#bcd9ea}
+.botStat b{min-width:90px;font-family:var(--mono)}
+.botStat b:last-child{text-align:right}
+.botHistory span{flex:1;text-align:center;padding:11px 0;border-radius:9px;background:#ffffff0c}
+.botHistory .in{color:#96e9ca;background:#19aab338}
+.botHistory .miss{color:#ff8f80;background:#ae373635}
+#inGame.robotPlaying>:not(#robotHud):not(#touchControls){display:none!important}
+#robotHud{position:absolute;inset:0;pointer-events:none;--edge:clamp(14px,3.2vh,32px);--panel:#0c1e2eed;--sz:clamp(14px,2.3vh,22px)}
+.botScore,.botButtons,#botNotice,#botPilot,#botPower,.botKeyHint{position:absolute;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.botScore,.botButtons{top:var(--edge);font-weight:800}
+.botScore{top:var(--edge);left:50%;transform:translateX(-50%);background:var(--panel);height:2.32em;border-radius:10px;overflow:hidden;font-size:var(--sz);box-shadow:0 4px 16px #04152029;font-family:var(--mono)}
+.botScore b,.botScore strong,.botScore em{display:grid;place-items:center;height:100%;font-style:normal;padding:0 1em}
+.botScore strong{font-size:1.26em;padding:0 .83em}
+.botScore em{background:#f2f3e9;color:#122733}
+.blueScore{background:#0e61ae}
+.redScore{background:#bf3926}
+.botButtons{right:var(--edge);gap:8px;pointer-events:auto}
+.botButtons button{background:var(--panel);border:1px solid #ffffff52;min-height:40px;padding:6px 13px;border-radius:10px;font-size:14px}
+#botNotice,#botPower,.botKeyHint{left:50%;transform:translateX(-50%);background:var(--panel)}
+#botNotice{top:19%;color:#ffdb78;font-size:calc(var(--sz)*1.26);font-weight:800;letter-spacing:.09em;padding:.46em 1.2em;border-radius:10px}
+#botPilot{top:var(--edge);left:var(--edge);border-radius:10px;font-size:calc(var(--sz)*.88);background:var(--panel);padding:.43em .85em .72em;gap:1em}
+#botPilot b{color:#95f3e1;font-family:var(--mono)}
+#botPilot>div,#botPower>div{background:#8195a252;overflow:hidden;border-radius:6px}
+#botPilot>div{position:absolute;bottom:.28em;left:.85em;right:.85em;height:.205em}
+#botPilot i,#botPower i{display:block;height:100%;background:#70edc1;transform-origin:left}
+#botPower{bottom:16%;padding:9px 16px;gap:10px;font-size:14px;border-radius:9px}
+#botPower>div{width:17vw;height:9px}
+#botPower i{background:linear-gradient(90deg,#73efc5,#ffca5b)}
+.botKeyHint{bottom:var(--edge);padding:.78em 1.55em;font-size:clamp(12px,1.75vh,17px);border-radius:10px;color:#edf3f1;letter-spacing:.025em}
+:is(.touch-play,.short-screen) .botDesk{max-height:96vh;width:min(820px,94vw);padding:clamp(10px,2.7vh,20px) clamp(14px,3vw,24px);border-radius:15px}
+:is(.touch-play,.short-screen) .botDesk header{gap:12px}
+:is(.touch-play,.short-screen) .botDesk header small{font-size:clamp(10px,2.63vh,14px);letter-spacing:.018em}
+:is(.touch-play,.short-screen) .botDesk h1{font-size:clamp(18px,4.8vh,28px);margin-top:1px}
+:is(.touch-play,.short-screen) .botDesk button{font-size:clamp(12px,3.3vh,16px)}
+:is(.touch-play,.short-screen) .botSwitch{padding:2px;border-radius:8px}
+:is(.touch-play,.short-screen) .botSwitch button{height:clamp(28px,7.65vh,40px);min-width:clamp(43px,6.2vw,60px);padding:0 10px;border-radius:6px}
+:is(.touch-play,.short-screen) .botTeam{padding:clamp(7px,2.1vh,19px) 2.2vw;border-radius:10px}
+:is(.touch-play,.short-screen) .botTeam b{font-size:clamp(11px,3.1vh,15px)}
+:is(.touch-play,.short-screen) .botTeam h3{margin:2px 0;font-size:clamp(23px,7.25vh,53px)}
+:is(.touch-play,.short-screen) .botTeam small{display:none}
+:is(.touch-play,.short-screen) .botTeam .botSwitch{margin-top:1.4vh}
+:is(.touch-play,.short-screen) .botDuel{margin-top:2vh;gap:10px}
+:is(.touch-play,.short-screen) .botDuel i{width:35px;height:35px;font-size:16px}
+:is(.touch-play,.short-screen) .botTiming{margin-top:1.7vh;gap:1.7vw}
+:is(.touch-play,.short-screen) :is(.botFormat span,.botTiming span,.botTiming b,.botHelp,.botCredit){font-size:clamp(10px,2.9vh,14px)}
+:is(.touch-play,.short-screen) .botHelp{margin:1.8vh 0 .65vh}
+:is(.touch-play,.short-screen) .botDesk footer{margin-top:1.7vh;padding-top:1.7vh;gap:1.4vw}
+:is(.touch-play,.short-screen) .botDesk footer button{height:clamp(33px,9.2vh,46px);padding:0 15px}
+:is(.touch-play,.short-screen) .botDesk footer .go{min-width:126px}
+.touch-play .robotTravel{font-size:12px;min-height:32px;padding:0 9px;gap:5px}
+.touch-play .botBreak{width:min(660px,88vw)}
+.touch-play .botBig{margin:1vh 0}
+.touch-play .botBig strong{font-size:16px}
+.touch-play .botBig b{font-size:clamp(21px,6vh,30px)}
+.touch-play .botStat{font-size:14px;padding:.98vh 10px}
+.touch-play .botStat span{font-size:12px}
+.touch-play .botStats{margin:1vh 0}
+.touch-play #robotHud{--edge:var(--top);--sz:clamp(12px,3.2vh,17px)}
+.touch-play #botPilot{left:var(--left);top:var(--top)}
+.touch-play .botButtons{right:var(--right);gap:6px}
+.touch-play .botButtons button{min-height:31px;font-size:12px;gap:5px;padding:4px 9px}
+.touch-play #botPower{font-size:11px;padding:6px 8px;bottom:7vh}
+.touch-play #botPower>div{height:6px}
+.touch-play .botScore :is(b,strong,em){padding:0 .75em}
+.touch-play [data-mode=robotPen] #touchActions{left:var(--left);right:var(--right);width:auto;bottom:var(--bottom)}
+.touch-play .pad-button.aimLeft{left:4%;bottom:10%}
+.touch-play .pad-button.aimRight{left:calc(5% + var(--btn));bottom:10%}
+.narrow-screen .botFormat span,.narrow-screen .botTiming span,.narrow-screen .botButtons button>span,.narrow-screen .robotTravel .icon:last-child{display:none}
+.short-screen .botDesk footer{border:0;padding-top:0}
+.short-screen .botDesk .botHelp{font-size:10px}
+.compact-height .botTeam h3{display:none}

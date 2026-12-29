@@ -1,8 +1,32 @@
-# 联大漫游　校园运动版 · 手机横屏与电脑双端
+# 联大漫游　机器人足球版 · 手机横屏与电脑双端
 
 北京联合大学八校区单人 3D 探索游戏。首次从北四环校本部的青春广场出发。可以步行、骑电动车或自行车、开车、航拍和参加校内活动。七个分校区各自加载，进度共用。
 
-[33 秒校园运动触控演示](previews/校园运动实机.mp4)　·　[快速开始](快速开始.txt)　·　[验证记录](docs/验证记录.md)
+[开始校园漫游](https://cyanq-dev.github.io/Roam-BUU/)　·　[直达机器人足球](https://cyanq-dev.github.io/Roam-BUU/?robot=1)　·　[30 秒实机演示](previews/机器人足球实机.mp4)　·　[快速开始](快速开始.txt)　·　[验证记录](docs/验证记录.md)
+
+## 工体北路 · 六层机器人足球
+
+![工体北路校区综合楼六层，14 × 9 米中型场](previews/75-工体六层球场.jpg)
+
+从任何校区打开「运动 → 机器人足球」，电脑可依次按 **O、4**。想自己走过去，可以到工体北路校区综合楼，选六层，在调试台旁或中圈按 **E**。两位同学在场边调试，靠近标牌旁的 K1、T2 可分别观看关节演示。
+
+**开赛**　蓝方由你控制，向右进攻，红方由电脑控制。两队可分别选 K1 或 T2，也能同机型对战。3 对 3、5 对 5 都各含一名自动防守的门将。选 90 秒、3 分钟或 5 分钟，按回车或点「开始比赛」。还可选「五球挑战」单练点球。
+
+| 动作 | 电脑 | 手机 |
+| --- | --- | --- |
+| 跑位与冲刺 | WASD 或方向键移动，按住 Shift 加速 | 推摇杆，推到外圈冲刺 |
+| 切换场上队员 | Q 选人，配合方向选队友，也可直接点击蓝方队员 | 点「换人」或点蓝方队员 |
+| 配合 | E 短传或要球，F 直塞 | 点「传球」「要球」或「直塞」 |
+| 射门 | 按住空格蓄力，W 或 S 选门柱方向，松开射门 | 按住「射门」，用摇杆瞄准，松开出脚 |
+| 防守 | 接近对手时按 E 抢断 | 靠近持球者再点「抢断」 |
+| 视角和回放 | V 切换全场与跟随，Esc 暂停，有进球时按 P 回放 | 点镜头按钮，暂停或结算时可点「进球回放」 |
+| 五球挑战 | A、D 瞄准，空格射门 | 点左右箭头瞄准，再点射门 |
+
+青色标记指向你控制的队员，金圈提示传球目标。传球出脚后自动切换到接球队员。界外球、角球和球门球会自动摆位。暂停或终场时可查看控球率、射门、传球、抢断和扑救。最近一粒进球可以 0.55 倍速回看，回放仅在本局内保留。选择「回到场边」继续漫游。
+
+机体和场边演示来自加速进化的 [Booster Assets](https://github.com/BoosterRobotics/booster_assets/tree/12a97516f57469078707afb587a5f84c1cb110d1)。移动步态由 [Booster Deploy](https://github.com/BoosterRobotics/booster_deploy/tree/7bb1462e2ac742eba5c01659b815e2e99fbe617f/tasks/locomotion) 的公开策略在仿真中生成。传球、射门、抢断和扑救由游戏制作，选队界面也有标注。场地尺寸和建模范围见[复原依据](docs/复原依据.md#工体北路)。
+
+[选队画面](previews/79-机器人选队.jpg)　·　[五人制实机](previews/80-五人制机器人足球.jpg)　·　[场边调试](previews/76-场边调试.jpg)　·　[九张实机图](https://cyanq-dev.github.io/Roam-BUU/previews/#robots)
 
 ## 手机试玩
 
@@ -20,7 +44,9 @@
 
 ## 校园运动场
 
-点顶部的旗帜「运动」或按 **O**，选择项目和场地即可参赛。也可以在地图「运动」分类找起点，或直接走到场边。电脑在运动菜单里可按 **1、2、3** 选项目，回车开始。比赛时按 **R** 重试，按 **Esc** 退出。手机可点屏幕上的「退出」，「…」里也有重试。
+[33 秒校园运动触控演示](previews/校园运动实机.mp4)
+
+点顶部的旗帜「运动」或按 **O**，选择项目和场地即可参赛。也可以在地图「运动」分类找起点，或直接走到场边。下面三个项目在运动菜单里分别按 **1、2、3** 选择，回车开始。比赛时按 **R** 重试，按 **Esc** 退出。手机可点屏幕上的「退出」，「…」里也有重试。
 
 | 项目 | 场地与目标 | 操作 |
 | --- | --- | --- |
@@ -47,7 +73,7 @@
 
 ![青春广场实机画面](previews/01-青春广场.jpg)
 
-[打开 74 张实机图册](previews/index.html)　·　[逐栋资料](docs/建筑索引.md)　·　[校图与实景出处](docs/复原依据.md)　·　[本地测试](docs/验证记录.md)
+[打开 82 张实机图册](previews/index.html)　·　[逐栋资料](docs/建筑索引.md)　·　[校图与实景出处](docs/复原依据.md)　·　[本地测试](docs/验证记录.md)
 
 ## 骑行侧踹
 
@@ -111,7 +137,7 @@
 | 外馆斜街 | 智慧教室试讲、第十五食堂点餐、电子阅览室 | 9 | 7 | 5 | 4 | 3 |
 | 红领巾桥 | 305 影像课堂调灯、图书馆水池、二层阅览 | 6 | 5 | 6 | 4 | 3 |
 | 垡头 | 工艺楼选图、配色、压制背包徽章，南北两院上课和借书 | 14 | 7 | 7 | 5 | 3 |
-| 工体北路 | 机器人点球、同心树挂心愿卡、借阅自习 | 7 | 5 | 5 | 3 | 3 |
+| 工体北路 | 六层机器人足球及点球、同心树挂心愿卡、借阅自习 | 7 | 5 | 5 | 3 | 3 |
 | 蒲黄榆 | 304 阅览室六点练习、一层排练、210 阶梯教室小测 | 8 | 6 | 5 | 3 | 3 |
 | 北苑 | 迎新送行李、调茶饮、健身、第五食堂配菜、报告厅看图猜校区 | 15 | 12 | 7 | 7 | 6 |
 | 合计 | 8 个独立场景 | 104 | 72 | 57 | 39 | 30 |
@@ -207,12 +233,17 @@ python tests/mobile-skills.py --compact
 python tests/sports.py
 python tests/sports.py --mobile
 python tests/sports-input.py
+python tests/robot-football.py
+python tests/robot-football.py --mobile
+python tests/robot-football.py --webkit
 python tests/phone.py
 ```
 
 使用 `python -m playwright install webkit` 安装 Playwright WebKit 后，可执行 `python tests/sports-input.py --webkit` 和 `python tests/mobile-skills.py --webkit` 模拟 iPhone。安装 Python 的 `Pillow` 与 `zxing-cpp` 后可用 `python tests/phone.py --decode` 额外验证窗口中的二维码。扫码程序测试只使用本机回环地址。
 
-源码包含无声的徒步九招、骑行侧踹和校园运动演示。若要单独重制，安装 Python 的 `imageio-ffmpeg` 后运行 `python tools/demo.py`、`python tools/riding-demo.py` 或 `python tools/sports-demo.py`。演示从本地游戏逐帧渲染。校园运动演示使用电脑浏览器模拟手机触控布局。游戏运行时不加载这些视频。
+游戏构建直接使用 `assets/booster.json` 和四张选队图，可离线运行。仅在要从原始数据重制时，需要另装 Python 的 `numpy`、`scipy`、`trimesh`、`fast-simplification` 与 `mujoco`，运行 `python tools/bake-booster.py --fetch` 获取固定版本的机体、演示动作和策略，再运行 `python tools/booster-preview.py` 重绘选队图，最后重新构建网页。出处和许可见[第三方许可](docs/第三方许可.txt)。
+
+源码包含无声的徒步九招、骑行侧踹、校园运动和机器人足球演示。安装 Python 的 `imageio-ffmpeg` 后可运行 `python tools/demo.py`、`python tools/riding-demo.py`、`python tools/sports-demo.py` 或 `python tools/robot-demo.py --gallery`。演示从本地游戏逐帧渲染。校园运动演示使用电脑浏览器模拟手机触控布局。机器人足球演示开头另设机位，比赛段用游戏按键完成传球和进球。游戏运行时不加载这些视频。
 
 重新制作校区卡片、图册和源码包时，先构建一次游戏，再依次执行下面的命令。场景几何复核及外围数据的提取脚本仅供复查资料，构建和玩游戏都可以直接用包内文件。
 
@@ -222,6 +253,7 @@ npm.cmd run build
 node tools/register.mjs
 python tests/field.py --size 1440x810
 python tools/showcase.py
+python tools/robot-demo.py --check --gallery
 python tests/gallery.py
 python tools/package.py --player
 python tools/package.py --web

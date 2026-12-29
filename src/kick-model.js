@@ -1,6 +1,7 @@
 import {clamp,smooth} from './math.js'
 
-// Table dimensions in metres. Evaluate the same contact time analytically
+// Local coordinates of the five-shot challenge, projected onto the M-field.
+// Evaluate the same contact time analytically
 // regardless of frame rate. One cycle includes wind-up, flight and rebound.
 const mark=[0,-.466,.553,-.274,.167],goal=-1.219,save=-.933,ballZ=.843
 const duration=.492,wind=.436,gravity=9.81
