@@ -16,6 +16,27 @@ function way(g,a,b){
    const line=clear(g,a,b,.36)?[horizontal(a),horizontal(b)]:g.world.routes.route(a,b,9)
    return line.length>=2?line:[horizontal(a),horizontal(b)]
 }
+function advanceRoll(game,dt){
+ const g=game.game,p=g.player
+ const a=game.roll
+ const prev=a.phase
+ a.t+=dt;a.phase=clamp(a.t/a.m.time,0,1)
+ const stride=6.18*(a.phase-prev)
+ p.yaw=a.yaw;p.vx=p.vz=0;p.speed=0
+ g.space.move(p,Math.sin(p.yaw)*stride,-Math.cos(p.yaw)*stride,.329,0,p.y,1.69)
+ p.y=g.space.floor(p.x,p.z,p.y)
+ game.blockMove=true
+ if(a.phase>=1)game.roll=null
+}
+function lineUp(g,goal){
+ const h=aim(g.player,goal),side=g.duo.host?-1:1
+ for(const d of [.73,.59,.43]){
+    const q=walk(g.player,h+Math.PI/2*side,d)
+    if(!g.space.free(q,.4)||!clear(g,g.player,q,.31))continue
+    Object.assign(g.player,q,{y:g.space.floor(q.x,q.z)})
+    return
+ }
+}
 class Pursuit extends Challenge{
  constructor(g,kind){
     super(g,kind)
@@ -91,6 +112,7 @@ export class LightHunt extends Pursuit{
     this.magnet=hoop(this.root,1,.051,0xffe788,.83)
     this.mark=tag(this.root,'追光','#ffdd65',.98,.087)
     this.count=this.combo=this.best=this.score=this.perfect=0;this.last=-10
+    if(g.duo?.match)lineUp(g,this.items[0].q)
     this.follow(this.items[0].q,0,{},true)
     this.update(0,{})
  }
@@ -103,6 +125,7 @@ export class LightHunt extends Pursuit{
  }
  update(dt,move){
     const g=this.game,p=g.player,now=this.common(dt)
+    if(this.count>=this.items.length){this.done=true;return}
     const pt=this.items[this.count].q
     if(this.clock-this.last>2.6)this.combo=0
     if(now&&dist(p,pt)<(this.pulse?4.7:1.51)&&Math.abs(p.y-pt.y)<1.9&&clear(g,p,pt)){
@@ -178,6 +201,122 @@ function pennant(parent){
     attr.needsUpdate=true
  }
 }
+
+// The same flag is visible in both worlds. Only the host decides possession
+// and time, using the last received position and the campus collision index.
+export class PairFlagRush extends Pursuit{
+ constructor(g){
+    super(g,'flag')
+    this.duel=g.duo.match
+    this.slot=this.duel.slot
+    this.flag=pennant(this.root)
+    this.band=hoop(this.root,.72,.092,0xffc035)
+    this.home=routeAt(this.path,7.4)
+    this.home.y=g.space.floor(this.home.x,this.home.z)
+    this.owner=-1;this.scores=[0,0];this.grace=this.swipe=0
+    this.evade=[0,0];this.roll=null;this.ready=[0,0]
+    this.serial=0;this.seen=-1;this.nextSend=0
+    lineUp(g,this.home)
+    this.follow(this.home,0,{},true)
+    this.update(0,{})
+ }
+ get mine(){return this.owner===this.slot}
+ get holder(){return this.owner<0?this.home:this.mine?this.game.player:this.duel.duo.peer||this.home}
+ pairStart(){
+    return {network:true,tick:()=>this.snapshot(),message:p=>this.receive(p),status:()=>this.scores[1-this.slot].toFixed(1)+' s',
+        complete:()=>{if(this.duel.host)this.duel.finish(this.scores)}}
+ }
+ snapshot(reliable=false){
+    if(!this.duel.host||!this.duel.active||!reliable&&this.nextSend>performance.now())return
+    this.nextSend=performance.now()+58
+    const v=[this.clock,this.owner,...this.scores,this.grace,this.home.x,this.home.z].map(n=>Math.round(n*1000)/1000)
+    this.duel.send('flag',{n:++this.serial,v},!reliable)
+ }
+ receive(p){
+    if(this.duel.paused)return false
+    if(this.duel.host&&p.k==='grip'){
+       if(p.roll){if(this.clock>=this.ready[1]){this.ready[1]=this.clock+2.8;this.evade[1]=this.clock+.69}}
+       else this.take(1)
+       return true
+    }
+    const a=p.v
+    if(!this.duel.host&&p.k==='flag'&&Number.isSafeInteger(p.n)&&p.n>this.seen&&Array.isArray(a)&&a.length===7&&
+          a.every(n=>Number.isFinite(n)&&Math.abs(n)<2000)&&[-1,0,1].includes(a[1])){
+       this.seen=p.n
+       this.clock=clamp(a[0],-2.5,50);this.left=50-Math.max(0,this.clock)
+       this.scores=[clamp(a[2],0,15),clamp(a[3],0,15)]
+       this.grace=clamp(a[4],0,3)
+       if(Math.hypot(this.home.x-a[5],this.home.z-a[6])<20){
+          this.home.x=a[5];this.home.z=a[6];this.home.y=this.game.space.floor(a[5],a[6])
+       }
+       if(this.owner!==a[1])this.change(a[1])
+       return true
+    }
+    return false
+ }
+ change(slot){
+    this.owner=slot
+    const h=this.holder
+    this.fx.emit(h.x,h.y+1.42,h.z,this.mine?0x37fada:0xfbb659)
+    this.signal(this.mine?'夺旗成功，快跑！':'好友拿到了旗！',.82,this.mine?684:247)
+    this.replan=-1
+ }
+ take(slot){
+    if(this.owner===slot||this.clock<0||this.grace||this.evade[slot]>this.clock||this.evade[this.owner]>this.clock)return
+    const g=this.game,p=slot?this.duel.duo.peer:g.player,h=this.holder
+    if(!p||dist(p,h)>2.17||Math.abs(p.y-h.y)>1.77||!clear(g,p,h))return
+    this.grace=2.2
+    this.change(slot)
+    this.snapshot(true)
+ }
+ key(code){
+    if(this.clock<0||this.done)return
+    const p=this.game.player
+    if(code==='KeyE'&&!this.swipe&&!this.mine&&!this.roll){
+       this.swipe=.38
+       if(this.grace>0){this.signal('持旗保护中',.4);return}
+       if(dist(p,this.holder)>2.23){this.signal('再靠近一点',.42);return}
+       if(this.duel.host)this.take(0)
+       else this.duel.send('grip',{roll:false})
+    }
+    if(code==='Space'&&!this.next){
+       this.next=2.8;this.evade[this.slot]=this.clock+.69
+       this.roll={m:moves[8],phase:0,t:0,side:1,yaw:p.speed>1?p.yaw:this.game.cam.yaw,lift:0}
+       if(!this.duel.host)this.duel.send('grip',{roll:true})
+       this.signal('翻滚',.4,295)
+    }
+ }
+ update(dt,move){
+    const g=this.game,p=g.player,active=this.common(dt)
+    if(active){
+       this.grace=Math.max(0,this.grace-dt);this.swipe=Math.max(0,this.swipe-dt)
+       if(this.roll)advanceRoll(this,dt)
+       if(this.owner!==-1&&this.duel.host)this.scores[this.owner]=Math.min(15,this.scores[this.owner]+dt)
+    }
+    const h=this.holder
+    this.flag(h,g.cam.yaw,this.age)
+    this.band.position.set(h.x,h.y+.038,h.z)
+    this.band.material.color.setHex(this.grace>0?0x7bcaff:0xffc035)
+    this.follow(this.mine?null:h,dt,move)
+    this.done=this.duel.host&&(this.left<=0||Math.max(...this.scores)>=15)
+ }
+ pose(){
+    const g=this.game
+    if(this.roll)skillPose(g,this.roll)
+    else if(this.mine)g.hero.limbs[1].arm.rotation.x=1.05
+    else if(this.swipe>0)g.hero.limbs[0].arm.rotation.x=1.5
+ }
+ hud(){
+    const g=this.game,d=dist(g.player,this.holder),key=g.ui.touch?'点「夺旗」':'按 E 夺旗'
+    const can=d<2.17&&!this.grace&&!this.mine,near=this.duel.duo.peer&&dist(g.player,this.duel.duo.peer)<3.2
+    const tip=this.feedback||(this.grace?'持旗保护 '+this.grace.toFixed(1)+' 秒':this.mine?
+      (near?'好友靠近！翻滚躲开':'守住旗子 · '+(this.next?'翻滚 '+this.next.toFixed(1)+' 秒':'翻滚就绪')):
+      can?key:this.guide()+' '+(this.owner===-1?'去拿旗':'追赶好友')+'　'+Math.ceil(d)+' m')
+    const a=this.scores[this.slot],b=this.scores[1-this.slot]
+    return {a:'我 '+a.toFixed(1)+' s',b:'好友 '+b.toFixed(1)+' s',bar:a/15,bar2:b/15,tip,alarm:this.mine&&near&&!this.grace,ready:can}
+ }
+}
+
 const names=['我方','橙队','蓝队']
 export class FlagRush extends Pursuit{
  constructor(g){
@@ -287,17 +426,7 @@ export class FlagRush extends Pursuit{
     if(active){
        this.grace=Math.max(0,this.grace-dt);this.swipe=Math.max(0,this.swipe-dt)
        this.cpuWait=Math.max(0,this.cpuWait-dt)
-       if(this.roll){
-          const a=this.roll
-          const prev=a.phase
-          a.t+=dt;a.phase=clamp(a.t/a.m.time,0,1)
-          const stride=6.18*(a.phase-prev)
-          p.yaw=a.yaw;p.vx=p.vz=0;p.speed=0
-          g.space.move(p,Math.sin(p.yaw)*stride,-Math.cos(p.yaw)*stride,.329,0,p.y,1.69)
-          p.y=g.space.floor(p.x,p.z,p.y)
-          this.blockMove=true
-          if(a.phase>=1)this.roll=null
-       }
+       if(this.roll)advanceRoll(this,dt)
        this.scores[this.owner]=Math.min(15,this.scores[this.owner]+dt)
     }
     for(const [j,r] of this.runners.entries())this.chase(r,j+1,active?dt:0)

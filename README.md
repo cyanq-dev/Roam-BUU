@@ -1,12 +1,66 @@
-# 联大漫游　开放挑战版 · 手机横屏与电脑双端
+# 联大漫游　好友联机版
 
-北京联合大学八校区单人 3D 探索游戏。首次从北四环校本部的青春广场出发。可以步行、骑电动车或自行车、开车、航拍和参加校内活动。七个分校区各自加载，进度共用。
+在北京联合大学八个校区里独自探索，或约一位朋友并肩骑车、打球、切磋。首次从北四环校本部的青春广场出发，随时可以换校区。支持 Windows、电脑浏览器和手机横屏。本项目为非官方校园探索游戏。
 
-[开始校园漫游](https://cyanq-dev.github.io/Roam-BUU/)　·　[进入开放挑战](https://cyanq-dev.github.io/Roam-BUU/?challenge=flag)　·　[骑行对抗](https://cyanq-dev.github.io/Roam-BUU/?challenge=bike)　·　[机器人足球](https://cyanq-dev.github.io/Roam-BUU/?robot=1)　·　[快速开始](快速开始.txt)　·　[验证记录](docs/验证记录.md)
+**[打开双人房间](https://cyanq-dev.github.io/Roam-BUU/?friends=1)**　·　[单人漫游](https://cyanq-dev.github.io/Roam-BUU/)　·　[联机实机图册](previews/index.html#friends)　·　[快速开始](快速开始.txt)　·　[验证记录](docs/验证记录.md)
 
-[![在北四环田径场追赶持旗人](assets/action-flag.jpg)](previews/开放挑战实机.mp4)
+[![两个人在北四环的青春广场集合](previews/83-好友同游.jpg)](https://cyanq-dev.github.io/Roam-BUU/?friends=1)
 
-## 开放挑战
+## 两个人怎么一起玩
+
+进游戏按 **F2** 或点顶部 **联机**。单人模式照常使用，下载的游戏可离线运行。两人请使用同一版游戏。
+
+### 同一 Wi-Fi 或个人热点
+
+1. Windows 电脑完整解压游戏目录，双击 [联大漫游.exe](联大漫游.exe)。按 **F2 → 电脑开房**，选择和好友同网段的地址，再点 **开启双人房间**。
+2. 好友用手机相机扫码，选择系统浏览器打开。另一台电脑也可输入二维码下方的完整链接。游戏页面约 20 MiB，首次加载需要一点时间。
+3. 如果想让两部手机一起玩，改用电脑上的 [手机试玩.exe](手机试玩.exe) 开启双人房间。两部手机分别扫码，先加入的人是房主。也可以让一人在电脑上点 **电脑浏览器加入**。
+4. 开房窗口负责转发对局消息，请保持电脑唤醒。两人在线时可以持续玩，等候超过 15 分钟会停止分享。退出或断线后可回单机。原房间已关闭时请重新开房扫码。
+
+仅在可信网络使用同网模式。页面和游戏消息通过未加密的局域网 HTTP 与 WebSocket 传输。请勿公开二维码或链接。若扫码后打不开，先检查 Wi-Fi、所选网卡和设备能否互访。部分校园网、访客 Wi-Fi 会隔离设备，此时可使用个人热点。
+
+### 两地直连
+
+1. 房主点 **创建邀请 → 生成邀请**，把完整邀请链接私发给一位好友，保留房主页面。邀请有效期 5 分钟。
+2. 好友打开链接，点 **接受并生成回执**，把回执复制发回。也可以在游戏中点 **我有邀请**，粘贴链接或邀请码。
+3. 房主粘贴回执，点 **确认连接**。两边保持游戏在前台。成功后第二位玩家自动进入房主校区。
+
+异地使用 [WebRTC 数据通道](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Protocols) 直连。默认向 Cloudflare 和 Google 的 STUN 服务查询网络地址，可在生成邀请或回执前取消勾选。邀请和回执含连接信息，双方会获知对方的网络地址，只和可信好友交换。游戏没有配对后台或 TURN 中继，双方无需购买服务器。遇到严格 NAT、防火墙或 UDP 不通时可能连不上，可换热点后重新生成邀请。
+
+### 同校漫游和比赛
+
+两人都能在联机面板发起邀请、选择校区和发送快捷招呼。点 **到好友身边** 可以一起进楼、换楼层或回到室外。点 **导航到好友** 则沿地图路线过去。好友在楼内时，导航终点是建筑入口。联机同步另一名玩家的动作、装扮、坐骑以及球场的足球。路人、校园任务、收集与个人存档各自独立。
+
+| 玩法 | 双人规则 |
+| --- | --- |
+| 跑步、自行车、电动车、汽车 | 同场竞速。双轮对抗时 Q 左踹、E 右踹，手机点左右踹。双方同时出腿可格挡。想换难度或场地可从「运动」发起。 |
+| 擂台切磋、校园夺旗 | 面对面出招和格挡，或抢同一面旗。切磋先得 12 分，夺旗累计持有 15 秒获胜。 |
+| 球场 1 对 1、羽毛球单打 | 一颗球、双方共享比分。足球先得 3 球或 90 秒结束时领先获胜。羽毛球先得 5 分。 |
+| 工体六楼机器人足球 | 各指挥一队，分别选 K1 或 T2，3v3 或 5v5。两边都以蓝方为自己，向右进攻。Q 换人，E 短传，空格蓄力射门。 |
+| 五球点射、五点投篮、穿环飞行、追光连击、校园环游赛 | 同场地或同路线分别完成挑战，按命中、积分或用时比较。各自拥有独立的挑战目标。 |
+
+场地因校区而异，联机菜单按当前可用项目显示。比赛邀请要对方同意才能开始。比赛中按 **Esc** 或点暂停，双方都继续后恢复。任意一方结束本局，两人一起回到漫游。结算后可再来一局、换项目或继续闲逛。房间胜场仅在本次连接中累计，双人成绩不写入单人排行榜。
+
+![双人骑行对抗](previews/84-双人骑行.jpg)
+
+## 捏脸、换装和车库
+
+按 **F3** 或点顶部 **造型**，拖动模型可转动预览，最后点 **保存并穿戴**。点关闭可取消未应用的修改。
+
+- **捏脸与穿搭**　调节脸宽、下颌、脸长、眼睛大小、眼距、眉形、鼻梁、嘴宽和嘴角。可选发型、发色、眼镜、帽子、耳机、上装、下装、鞋和背包。
+- **照片**　选择不超过 16 MB 的 JPG、PNG 或 WebP 正脸照。拖动照片，调整缩放、偏移和旋转，眼睛对准横线。游戏把裁切后的面部贴到模型上，保留立体头型。点「停用照片」再保存可清除贴图。原图和贴图不会发给好友，好友看到的是参数化面部。使用相机截图分享前，请检查画面是否含本人的头像。
+- **车库**　自行车、电动车、汽车各有 4 套造型，主漆和点缀色各有 12 色，另有 4 种图案。换装后上车或参赛即可看到效果。
+- **我的造型**　穿搭或车库底部可收藏 3 套方案。每套含捏脸、穿搭和三类车的造型，不含照片。点方案试穿，再保存应用。使用「更新」时需再次确认才会覆盖该方案。
+
+造型、收藏、房间昵称和裁切后的面部贴图保存在当前设备的应用或浏览器中，不随漫游护照导出。桌面版、网页和不同局域网地址或端口各有自己的存储空间。
+
+| [人物编辑](previews/86-自由捏脸.jpg) | [车库](previews/88-载具涂装.jpg) |
+| --- | --- |
+| ![捏脸参数和立体预览](previews/86-自由捏脸.jpg) | ![电动车外送款和配色](previews/88-载具涂装.jpg) |
+
+## 单人开放挑战
+
+[校园夺旗](https://cyanq-dev.github.io/Roam-BUU/?challenge=flag)　·　[骑行对抗](https://cyanq-dev.github.io/Roam-BUU/?challenge=bike)　·　[机器人足球](https://cyanq-dev.github.io/Roam-BUU/?robot=1)　·　[看开放挑战实机演示](previews/开放挑战实机.mp4)
 
 从校门出发，找小地图上的彩色圆点。走近光圈按 **E**，骑车时按 **Enter**，手机点场边提示。也可以按 **0** 或点顶部「挑战」直接开局。先选「导航」可沿校园道路自己过去。四种挑战在八个校区都能玩，共有 32 组独立成绩。
 
@@ -82,9 +136,9 @@
 
 用手机系统浏览器打开新版游戏网址，横握手机即可。游戏会请求横屏，首次触摸时会再尝试全屏与横屏。受[浏览器锁定方向的限制](https://developer.mozilla.org/en-US/docs/Web/API/ScreenOrientation/lock)，某些机型只能在网页内横向显示。让摇杆位于左下方即可操作。用左手推摇杆，推到边缘奔跑。右手在空白处滑动转向，双指缩放。靠近可互动的物体时会出现操作键。点「…」可以叫车、拍照或打开其他功能。
 
-**从 Windows 电脑扫码**　完整解压 Windows 试玩包或源码包，将电脑和手机连到同一个可信家庭网络。双击 [手机试玩.exe](手机试玩.exe)，选择与手机同网段的地址，点击「开启手机试玩」。用手机扫码并选择系统浏览器。该程序由本项目本地编译，未进行商业代码签名，生成二维码时无需联网。
+**从 Windows 电脑扫码**　完整解压 Windows 试玩包或源码包，将电脑和手机连到同一个可信家庭网络。双击 [手机试玩.exe](手机试玩.exe)，选择与手机同网段的地址，点击「单人试玩」。用手机扫码并选择系统浏览器。该程序由本项目本地编译，未进行商业代码签名，生成二维码时无需联网。
 
-点击开启后，程序才会在选定的地址上提供一个临时 HTTP 链接。仅向同网段持有随机链接的设备提供这一份游戏网页。只在可信网络中使用，避免公开分享二维码。15 分钟后或关闭窗口即停止分享，手机已载入的页面仍可继续游玩。刷新时需使用仍有效的链接。访客网络和校园网络有时不允许设备互访，此时可以换用家庭网络或已更新的 HTTPS 站点。手机与桌面进度独立，换地址或端口前建议先导出进度。
+点击「单人试玩」后，程序才会在选定的地址上提供一个临时 HTTP 链接。仅向同网段持有随机链接的设备提供这一份游戏网页。只在可信网络中使用，避免公开分享二维码。15 分钟后或关闭窗口即停止分享，手机已载入的页面仍可继续游玩。刷新时需使用仍有效的链接。访客网络和校园网络有时不允许设备互访，此时可以换用家庭网络或已更新的 HTTPS 站点。手机与桌面进度独立，换地址或端口前建议先导出进度。
 
 **已使用 GitHub Pages 时**　若发布目录是 main 分支根目录，只需将新版 `index.html` 上传到该目录并替换旧版。所有游戏资源已包含在文件内。网页无需运行电脑端程序。浏览器误判输入方式时，可在无参数地址末尾加 `?touch=1` 开启触控，或用 `?touch=0` 切回键鼠。
 
@@ -119,7 +173,7 @@
 
 ![青春广场实机画面](previews/01-青春广场.jpg)
 
-[打开 82 张实机图册](previews/index.html)　·　[逐栋资料](docs/建筑索引.md)　·　[校图与实景出处](docs/复原依据.md)　·　[本地测试](docs/验证记录.md)
+[打开 88 张实机图册](previews/index.html)　·　[逐栋资料](docs/建筑索引.md)　·　[校图与实景出处](docs/复原依据.md)　·　[本地测试](docs/验证记录.md)
 
 ## 骑行侧踹
 
@@ -226,7 +280,7 @@
 
 ## 进度和照片
 
-当前独立窗口或浏览器会记录到访校区、印章、完成的委托、成绩、设置和最近可用的室外位置。照片另存于 IndexedDB。独立窗口使用本机 `%LOCALAPPDATA%\BUU-OpenCampus\Player` 内的专用用户数据目录，不读取个人浏览器的历史、登录状态或旧存档。重新打开会尝试恢复位置，未完成的活动与载具状态会重置。
+当前独立窗口或浏览器会记录到访校区、印章、完成的委托、成绩、设置和最近可用的室外位置。游戏内拍摄的校园照片另存于 IndexedDB。造型工坊的面部贴图保存在本机 localStorage。独立窗口使用本机 `%LOCALAPPDATA%\BUU-OpenCampus\Player` 内的专用用户数据目录，不读取个人浏览器的历史、登录状态或旧存档。重新打开会尝试恢复位置，未完成的活动与载具状态会重置。
 
 更换浏览器、电脑、文件位置或清理浏览器数据前，打开 **B → 漫游护照 → 导出进度** 保存 JSON。在新环境选「合并进度」。备份包含有效的到访、印章、委托和活动成绩，计时保留较短记录，投篮和进球保留较高记录。位置、个人设置、心愿文字和照片不随进度导出。照片请在相册中点开后选「保存到电脑」。
 
@@ -253,7 +307,7 @@ python tests/challenge-input.py --webkit
 
 用 `python tools/challenge-cards.py --out assets` 从本地游戏重拍四张菜单配图，再构建一次网页。运行 `python tools/challenge-demo.py` 可从游戏按键操作录制无声实机演示，需要安装 Playwright、Chrome 和 imageio-ffmpeg。
 
-触控与屏幕方向由 `src/touch.js` 和 `src/viewport.js` 处理。运动场地和赛道取自 `src/sports-plan.js`，比赛由 `src/events.js` 调度。电脑扫码程序的源码为 `desktop/Phone.cs` 与 `desktop/PlayWindow.cs`。PowerShell 执行 `& .\desktop\build-phone.ps1 -Output 扫码复核版.exe` 即可重建，使用随包的 [QRCoder 1.6.0](https://www.nuget.org/packages/QRCoder/1.6.0)。
+触控与屏幕方向由 `src/touch.js` 和 `src/viewport.js` 处理。运动场地和赛道取自 `src/sports-plan.js`，比赛由 `src/events.js` 调度。联机传输由 `src/peer-wire.js` 处理，`src/duo.js` 负责房间和邀请，`src/paired.js` 负责双人比赛。造型与车库在 `src/studio.js`、`src/portrait.js` 和 `src/garage.js`。Windows 同网房间、扫码窗口和消息转发在 `desktop/Phone.cs`、`desktop/PlayWindow.cs` 和 `desktop/RoomBridge.cs`。PowerShell 执行 `& .\desktop\build-phone.ps1 -Output 扫码复核版.exe` 即可重建，使用随包的 [QRCoder 1.6.0](https://www.nuget.org/packages/QRCoder/1.6.0)。
 
 桌面窗口源代码位于 `desktop/Campus.cs`。使用随包的 WebView2 SDK 组件和 Windows 的 .NET Framework 4.x 编译器，可在 PowerShell 中运行 `& .\desktop\build.ps1 -Output 复核版.exe` 重建启动器。图标由 `tools/icon.py` 从本项目的网页图标生成。SDK 版本为 [1.0.3537.50](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3537.50)。源包同时包含原始微软许可和通知。
 
@@ -294,6 +348,16 @@ python tests/robot-football.py
 python tests/robot-football.py --mobile
 python tests/robot-football.py --webkit
 python tests/phone.py
+python tests/studio.py
+python tests/studio.py --mobile
+python tests/desktop-duo.py --decode
+python tests/duo.py
+python tests/duo.py --rtc
+python tests/duo-network.py
+python tests/duo-games.py
+python tests/duo-games.py --rtc
+python tests/duo-latency.py
+python tests/duo-touch.py --webkit
 ```
 
 使用 `python -m playwright install webkit` 安装 Playwright WebKit 后，可执行 `python tests/sports-input.py --webkit` 和 `python tests/mobile-skills.py --webkit` 模拟 iPhone。安装 Python 的 `Pillow` 与 `zxing-cpp` 后可用 `python tests/phone.py --decode` 额外验证窗口中的二维码。扫码程序测试只使用本机回环地址。

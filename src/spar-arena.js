@@ -7,6 +7,7 @@ import {clamp,damp,TAU} from './math.js'
 import {movePlayer,basic,hoop,lightPaint} from './sports-base.js'
 import {tag} from './play-art.js'
 import {Challenge} from './action-scene.js'
+import {PairSpar} from './pair-spar.js'
 import {Sparring} from './sparring.js'
 
 const mint=0x4cf1ce,orange=0xff865a
@@ -57,10 +58,10 @@ export class SparArena extends Challenge{
     super(g,'spar')
     this.frame=court
     this.match=new Sparring(g.plan.index)
-    this.cpu={model:student({hero:true,look:g.settings.look===1?0:1,seed:51}),shadow:shadowShape(1.16,.82,.68)}
+    this.cpu={model:student({hero:true,look:g.settings.look===1?0:1,seed:51,style:g.duo?.match?g.duo.peerStyle:undefined}),shadow:shadowShape(1.16,.82,.68)}
     this.root.add(this.cpu.model.root,this.cpu.shadow)
     arena(this.root,court)
-    this.labels=[tag(this.root,'我方','#57e4c8',.83),tag(this.root,'对手','#ff955c',.83)]
+    this.labels=[tag(this.root,'我方','#57e4c8',.83),tag(this.root,g.duo?.match?g.duo.peerName:'对手','#ff955c',g.duo?.match?1.19:.83)]
     this.shields=[mint,orange].map(c=>{
        const shield=new T.Mesh(new T.RingGeometry(.38,.458,36),basic(c,.91))
        this.root.add(shield)
@@ -69,10 +70,17 @@ export class SparArena extends Challenge{
     this.follow=0;this.range=5.6;this.shake=0;this.id=0
     this.update(0,{})
  }
- key(code){this.match.input(code==='Space'?9:code==='KeyQ'?10:shortcuts[code]||0)}
+ pairStart(m){return this.duel=new PairSpar(m)}
+ key(code){
+    const key=code==='Space'?9:code==='KeyQ'?10:shortcuts[code]||0
+    if(this.duel){if(key)this.duel.button(String(key));return}
+    this.match.input(key)
+ }
  update(dt,move){
     const m=this.match,g=this.game,q=this.frame
-    this.tick(dt);m.advance(dt,move)
+    this.tick(dt)
+    if(this.duel)this.duel.advance(dt,move)
+    else m.advance(dt,move)
     this.clock=m.elapsed;this.left=m.left
     const [a,c]=m.players
     movePlayer(g,{x:q.x+a.x,z:q.z},Math.PI/2,Math.abs(a.speed))

@@ -12,13 +12,15 @@ using System.Threading;
 using System.Windows.Forms;
 using QRCoder;
 
+#if !CAMPUS_WINDOW
 [assembly:AssemblyTitle("联大漫游 · 手机试玩")]
 [assembly:AssemblyProduct("联大漫游")]
-[assembly:AssemblyVersion("1.0.0.0")]
+[assembly:AssemblyVersion("2.0.0.0")]
+#endif
 
 internal static class PhoneLauncher {
     internal static readonly string Home = AppDomain.CurrentDomain.BaseDirectory;
-    [STAThread] static int Main(string[] args) {
+    internal static void QrResolver() {
         AppDomain.CurrentDomain.AssemblyResolve += (sender,request) => {
             if(new AssemblyName(request.Name).Name!="QRCoder") return null;
             using (var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("QRCoder.dll"))
@@ -27,11 +29,25 @@ internal static class PhoneLauncher {
                 return Assembly.Load(memory.ToArray());
             }
         };
+    }
+#if !CAMPUS_WINDOW
+    [STAThread] static int Main(string[] args) {
+        QrResolver();
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        bool verify=Array.IndexOf(args,"--verify")>=0;
+        bool verify=Array.IndexOf(args,"--verify")>=0||Array.IndexOf(args,"--verify-room")>=0;
         try {
-            if(verify) {
+            if(Array.IndexOf(args,"--verify-room")>=0){
+                var qa=Path.Combine(Home,".qa");
+                Directory.CreateDirectory(qa);
+                using(var server=new GamePage(IPAddress.Loopback,IPAddress.Parse("255.0.0.0"),true)){
+                    var run=System.Diagnostics.Process.GetCurrentProcess().Id.ToString();
+                    var prefix=Path.Combine(qa,"duo-"+run);
+                    File.WriteAllText(prefix+".txt",server.Address);
+                    using(var qr=Qr(server.Address))qr.Save(prefix+".png",System.Drawing.Imaging.ImageFormat.Png);
+                    for(int i=0;i<3600&&!File.Exists(prefix+".stop");i++)Thread.Sleep(100);
+                }
+            }else if(verify) {
                 // Never bind a LAN adapter or open a window in QA mode.
                 using(var server=new GamePage(IPAddress.Loopback,IPAddress.Parse("255.0.0.0"))) {
                     string qa=Path.Combine(Home,".qa");
@@ -82,6 +98,7 @@ internal static class PhoneLauncher {
             return 1;
         }
     }
+#endif
     internal static Bitmap Qr(string url) {
         using(var encoder=new QRCodeGenerator())
         using(var data=encoder.CreateQrCode(url,QRCodeGenerator.ECCLevel.M))
@@ -130,7 +147,9 @@ internal sealed class GamePage : IDisposable {
     volatile bool running;
     internal readonly string Address;
     internal int Sent;
-    internal GamePage(IPAddress ip,IPAddress subnet){
+    internal readonly RoomBridge Room;
+    internal GamePage(IPAddress ip,IPAddress subnet,bool room=false,Action<string> native=null){
+        if(room)Room=new RoomBridge(native);
         bind=ip;mask=subnet;
         if(!IPAddress.IsLoopback(ip)&&!InterfaceChoice.Private(ip))throw new InvalidOperationException("请选择本地局域网。");
         string file=Path.Combine(PhoneLauncher.Home,"index.html");
@@ -138,7 +157,7 @@ internal sealed class GamePage : IDisposable {
         html=File.ReadAllBytes(file);
         var ticket=new byte[15];
         using(var rng=RandomNumberGenerator.Create())rng.GetBytes(ticket);
-        path="/"+Convert.ToBase64String(ticket).Replace("+","-").Replace("/","_")+"?touch=1";
+        path="/"+Convert.ToBase64String(ticket).Replace("+","-").Replace("/","_")+(room?"?duo=1":"?touch=1");
         server=new TcpListener(ip,IPAddress.IsLoopback(ip)?0:8867);
         server.ExclusiveAddressUse=true;
         try{server.Start(6);}
@@ -195,6 +214,8 @@ internal sealed class GamePage : IDisposable {
                 }
                 bool valid=running&&host&&header.Contains("\r\n\r\n")&&first.Length==3&&first[1]==path&&
                     (first[0]=="GET"||first[0]=="HEAD")&&first[2].StartsWith("HTTP/1.");
+                if(running&&host&&Room!=null&&first.Length==3&&first[0]=="GET"&&first[2]=="HTTP/1.1"&&
+                   first[1]==path.Split('?')[0]+"/pair"&&Room.Upgrade(client,stream,lines,"http://"+authority))return;
                 string status=valid?"200 OK":"404 Not Found";
                 var message=Encoding.ASCII.GetBytes("HTTP/1.1 "+status+"\r\nContent-Type: text/html; charset=utf-8\r\n"+
                     "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n"+
@@ -210,6 +231,7 @@ internal sealed class GamePage : IDisposable {
     }
     public void Dispose(){
         running=false;
+        if(Room!=null)Room.Dispose();
         server.Stop();
         lock(clients)foreach(var c in clients)c.Close();
     }

@@ -108,6 +108,10 @@ export async function launchSport(ui,visit=false){
  const g=ui.G,d=ui.eventPick
  if(g.panel!=='sports'||g.busy)return
  const kind=d.kind,venue=d[kind]
+ if(g.duo?.connected&&!visit){
+    g.duo.propose({kind,venue,campus:kind==='shootout'?d.campus:g.plan.index,mode:d.mode,difficulty:d.difficulty})
+    return
+ }
  if(kind==='shootout'&&d.campus!==g.plan.index){
     await g.visit(d.campus)
     if(d.campus!==g.plan.index)return
@@ -151,7 +155,7 @@ export function eventHUD(ui){
     el.innerHTML='<div class="sportScore"><span id="scoreLeft"></span><b id="scoreMain"></b><span id="scoreRight"></span>'+meter+'</div>'+
       (duel?'<div id="rideSignal" hidden><span></span><i></i></div>':'')+
       '<div class="sportFeed">'+power+'<div id="sportsHint"></div></div>'+
-      (touch?'':'<div class="eventKeys">'+guide+'　'+K('R')+' 重试　'+K('Esc')+' 退出</div>')
+      (touch?'':'<div class="eventKeys">'+guide+'　'+(g.duo?.match?K('Esc')+' 双人暂停':K('R')+' 重试　'+K('Esc')+' 退出')+'</div>')
  }
  const hint=document.getElementById('sportsHint')
  if(track){

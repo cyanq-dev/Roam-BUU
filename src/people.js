@@ -1,3 +1,5 @@
+import {faceRows,details,hairdo,headwear} from './portrait.js'
+import {styleOf,paints,darks,shoes,hairs,faces,shade} from './style-book.js'
 import * as T from 'three'
 import {PI,HALF,TAU,clamp,lerp,damp,pick,random,wrap,dist,aim} from './math.js'
 import {v3,radialTexture,decalMat,labelTexture} from './geometry.js'
@@ -18,51 +20,46 @@ function badge(parent,text,x,y,z,w,h,color,font='latin'){
  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,alphaTest:.16,transparent:true}))
  m.position.set(x,y,z);parent.add(m)
 }
-function face(head,mat,skin,hair,female,hero,r){
+function face(head,mat,skin,hair,female,hero,r,style,photo){
  const b=new Sculpt(hero?2:0)
  // Coordinates use the centre of the jaw joint, with -Z looking forward.
- b.loft([[-.012,.024,.032,-.059],[.003,.055,.067,-.046],[.028,.076,.087,-.032],[.059,.088,.102,-.021],[.086,.093,.104,-.017],[.112,.094,.099,-.015],[.14,.093,.104,-.008],[.184,.087,.095],[.222,.057,.07],[.237,.026,.036]],skin,{n:hero?34:12})
- b.orb(0,.089,-.12,.011,.025,.013,skin)
- b.orb(0,.078,-.131,.013,.009,.01,skin)
- const eyes=hero?new Sculpt(2):b
+ b.loft(faceRows(style),skin,{n:hero?34:12})
  const lids=hero?group(head,0,.105,-.109,'eyelids'):null
- for(const s of [-1,1]){
-   b.orb(s*.092,.087,.002,.014,.03,.023,skin)
-   if(hero){
-     b.orb(s*.103,.088,-.006,.005,.018,.011,0xc98968)
-     const rot=[.002,-s*.38,s*.075]
-     b.orb(s*.037,.127,-.105,.025,.0047,.0044,hair,rot)
-     eyes.orb(s*.036,0,.002,.018,.0097,.0054,0xf0ded1,rot)
-     eyes.orb(s*.036,.0001,-.002,.0093,.0096,.0043,0x62402b,rot)
-     eyes.orb(s*.036,.0001,-.004,.0066,.0076,.0035,0x282327,rot)
-     eyes.orb(s*.036-.002,.003,-.0079,.0023,.0023,.0013,0xf7f7f4)
-     eyes.orb(s*.037,.007,.0007,.019,.0028,.004,0x382422,rot)
-     b.orb(s*.012,.041,-.121,.014,.0024,.0029,0x884436,[0,-s*.199,s*.178])
-     b.orb(s*.006,.035,-.12,.013,.0028,.0027,0xcf755e)
-   }else b.orb(s*.036,.106,-.109,.011,.007,.005,0x302222)
- }
- if(hero)eyes.finish(lids,mat,false)
- else b.orb(0,.041,-.12,.019,.0029,.0031,0x8c483d)
- // Leave the eyes and eyebrows visible, including at high portrait angles.
- b.loft([[.022,.066,.045,.062],[.042,.087,.071,.052],[.087,.098,.075,.048],[.128,.102,.083,.025],[.161,.106,.122,.004],[.186,.107,.131,.003],[.226,.093,.106,.007],[.25,.066,.076,.01],[.262,.019,.026,.016]],hair,{fold:.019})
  if(hero){
+    const eyes=new Sculpt(2)
+    details(head,b,eyes,style,skin,hair,photo)
+    if(!photo)eyes.finish(lids,mat,false)
+    hairdo(b,style,hair)
+    headwear(head,style,mat,paints[style.shirt])
+ }else{
+    b.orb(0,.089,-.12,.011,.025,.013,skin)
+    b.orb(0,.078,-.131,.013,.009,.01,skin)
+    for(const s of [-1,1]){
+       b.orb(s*.092,.087,.002,.014,.03,.023,skin)
+       b.orb(s*.036,.106,-.109,.011,.007,.005,0x302222)
+    }
+    b.orb(0,.041,-.12,.019,.0029,.0031,0x8c483d)
+ }
+ // Leave the eyes and eyebrows visible, including at high portrait angles.
+ if(style?.cut!==2)b.loft([[.022,.066,.045,.062],[.042,.087,.071,.052],[.087,.098,.075,.048],[.128,.102,.083,.025],[.161,.106,.122,.004],[.186,.107,.131,.003],[.226,.093,.106,.007],[.25,.066,.076,.01],[.262,.019,.026,.016]],hair,{fold:.019})
+ if(hero&&style.cut!==2){
    for(let k=0;k<56;k++){
      const a=k*TAU/56,dip=Math.cos(a),h=r(.032,.067)
      const margin=dip<-.52?.15+.019*Math.sin(2*a+.58):.058-dip*.042
      const y=margin+h*.86+r(.0,.013)
      const px=Math.sin(a)*.091,pz=dip*.104+.014
-     b.orb(px,y,pz,.015,h,.022,k%5?hair:0x2c2524,[dip<0?.28:-.14,a,Math.sin(a*3)*.11+.16],1)
+     b.orb(px,Math.min(y,.194),pz,.015,Math.min(h,.245-Math.min(y,.194)),.022,k%5?hair:shade(hair,.79),[dip<0?.28:-.14,a,Math.sin(a*3)*.11+.16],1)
    }
    for(let i=0;i<19;i++){
-     const dx=(i-9)/9,drop=.019*Math.abs(dx)
-     b.orb(dx*.084,.202-drop*.38,-.106+dx*dx*.038,.017,.055,.02,i%3?hair:0x282222,[.387,-dx*.53,.223+.39*Math.sin(dx*1.96-.84)],1)
+     const dx=(i-9)/9,drop=.023*Math.abs(dx)
+     b.orb(dx*.084,.205-drop*.44+.006*Math.sin(i*1.4),-.09+dx*dx*.042,.021,.046+.007*Math.cos(i*.76),.024,i%3?hair:shade(hair,.86),[-.387,-dx*.53,.464+.21*Math.sin(dx*1.96-.84)],1)
    }
    for(let i=0;i<11;i++){
      const dx=r(-.055,.056)
      b.orb(dx,.222,r(-.049,.028),.036,r(.026,.04),.071,hair,[.22,-.46,.171],1)
    }
  }
- if(female){
+ if(hero?style.cut===1:female){
     b.orb(0,.153,.116,.062,.068,.059,hair)
     b.orb(0,.062,.144,.052,.14,.049,hair,[-.34,0,0])
     b.orb(0,.128,.143,.047,.017,.044,0xb27535)
@@ -70,7 +67,7 @@ function face(head,mat,skin,hair,female,hero,r){
  b.finish(head,mat)
  return lids
 }
-function body(chest,hero,mat,c,sleeve,skin,bag,r){
+function body(chest,hero,mat,c,sleeve,skin,bag,r,f){
  const a=new Sculpt(hero?2:0)
  a.loft([[-.029,.154,.112,.006,0,.65],[.049,.163,.123,.007,0,.91],[.084,.187,.128,.006,0,.88],[.115,.178,.12,0,0,.79,.014],[.153,.184,.133,.006],[.212,.172,.129,.004],[.33,.196,.139,-.004],[.411,.214,.132,.001],[.465,.231,.105,.004],[.5,.161,.091],[.541,.077,.077]],c,{fold:hero?.039:0})
  if(!hero)a.rod(0,.474,0,0,.618,-.021,.064,skin,.059)
@@ -79,7 +76,28 @@ function body(chest,hero,mat,c,sleeve,skin,bag,r){
  a.loft([[.529,.109,.101],[.542,.108,.098]],cord)
  a.loft([[.003,.166,.121],[.018,.169,.121]],sleeve)
  a.loft([[.032,.169,.123],[.043,.169,.123]],sleeve)
- if(hero){
+ if(f?.top===1){
+   a.orb(0,.473,.108,.178,.119,.106,shade(c,.85),[-.21,0,0])
+   a.orb(0,.508,.112,.128,.079,.064,shade(c,.58))
+   for(const s of [-1,1]){
+      a.rod(s*.072,.497,-.109,s*.05,.293,-.154,.005,cord)
+      a.rod(s*.05,.293,-.154,s*.05,.268,-.154,.007,zip)
+      a.rod(s*.10,.201,-.116,s*.153,.12,-.087,.013,sleeve)
+   }
+   a.box(0,.153,-.125,.211,.104,.029,shade(c,.9),.014)
+ }else if(f?.top===2){
+   for(const s of [-1,1])a.rod(s*.051,.468,-.126,s*.175,.435,-.064,.011,sleeve)
+   a.box(0,.314,-.146,.16,.041,.011,sleeve,.005)
+   a.box(.021,.28,-.144,.11,.011,.013,sleeve,.005)
+ }else if(f?.top===3){
+   for(const s of [-1,1]){
+     a.rod(s*.164,.422,-.093,0,.337,-.149,.022,sleeve)
+     a.rod(s*.162,.367,-.107,0,.285,-.151,.008,cord)
+     a.rod(s*.156,.378,.093,0,.291,.148,.025,sleeve)
+     a.rod(s*.167,.323,.081,0,.243,.151,.009,cord)
+   }
+   a.rod(0,.057,-.13,0,.46,-.149,.006,0x1c293a)
+ }else if(hero){
    a.rod(0,.066,-.122,0,.366,-.145,.01,0x1c293a)
    a.rod(0,.366,-.145,0,.485,-.11,.009,0x1c293a)
    for(let i=0;i<5;i++)a.orb(.002,.116+i*.084,-.139-Math.sin(i*.74)*.012,.006,.006,.005,silver)
@@ -92,6 +110,18 @@ function body(chest,hero,mat,c,sleeve,skin,bag,r){
  if(bag){
    backpack=hero?group(chest,0,0,0):null
    const acc=hero?new Sculpt(2):a
+   if(f?.bag===2){
+      const strap=[[.145,.469,-.08],[.107,.414,-.132],[.048,.337,-.166],[-.022,.237,-.161],[-.073,.162,-.157],[-.112,.093,-.122],[-.154,.094,-.076],[-.193,.113,.014],[-.176,.143,.14]]
+      for(let i=1;i<strap.length;i++)acc.rod(...strap[i-1],...strap[i],.019,pack)
+      acc.box(.07,.365,-.171,.039,.019,.009,silver,.003,[0,0,-.606])
+      acc.rod(.145,.469,.086,.063,.39,.158,.021,pack)
+      acc.rod(.063,.39,.158,-.157,.149,.13,.021,pack)
+      acc.box(-.126,.155,.164,.25,.152,.109,pack,.027,[.06,.17,.16])
+      acc.box(-.138,.18,.22,.167,.063,.019,shade(c,.8),.009,[0,.17,.16])
+      acc.rod(.146,.47,-.085,.146,.47,.091,.021,pack)
+      acc.finish(backpack,mat)
+      a.finish(chest,mat);return backpack
+   }
    for(const s of [-1,1]){
      acc.rod(.097*s,.106,.132,.172*s,.403,.069,.029,pack,.024)
      acc.rod(.141*s,.469,.097,.136*s,.489,-.071,.034,pack)
@@ -130,11 +160,13 @@ function body(chest,hero,mat,c,sleeve,skin,bag,r){
  return backpack
 }
 const silver=0xbabdc2
-function limb(core,s,hero,mat,shirt,sleeve,denim,skin){
+function limb(core,s,hero,mat,shirt,sleeve,denim,skin,f){
+ const tee=f?.top===2,short=f?.pants===2,shoe=f?shoes[f.shoe]:sneakers
  const q=hero?2:0
  const arm=group(core.chest,s*.214,.423,0),fore=group(arm,0,-.295,0)
  let a=new Sculpt(q)
- a.loft([[-.332,.058,.059,0,0,.78],[-.288,.068,.073],[-.254,.066,.068,.006],[-.222,.07,.075],[-.125,.074,.083],[-.046,.079,.087],[.004,.078,.083],[.043,.061,.071],[.067,.033,.041]],sleeve,{fold:.06})
+ a.loft([[-.332,.058,.059,0,0,.78],[-.288,.068,.073],[-.254,.066,.068,.006],[-.222,.07,.075],[-.125,.074,.083],[-.046,.079,.087],[.004,.078,.083],[.043,.061,.071],[.067,.033,.041]],tee?skin:sleeve,{fold:.06})
+ if(tee)a.loft([[-.17,.081,.09],[-.15,.082,.09],[-.03,.088,.093],[.022,.08,.088],[.067,.048,.051]],shirt,{fold:.025})
  if(hero){
    for(let j=0;j<2;j++)a.loft([[-.16+j*.031,.077,.084],[-.144+j*.031,.078,.084]],shirt)
    a.orb(s*.073,-.057,-.002,.012,.045,.044,shirt)
@@ -142,11 +174,11 @@ function limb(core,s,hero,mat,shirt,sleeve,denim,skin){
  }
  a.finish(arm,mat)
  a=new Sculpt(q)
- a.loft([[-.276,.041,.048],[-.246,.058,.061,0,0,.8],[-.21,.066,.062],[-.172,.058,.063,.002,0,.88,-.012],[-.161,.065,.065],[-.074,.072,.07],[-.017,.067,.071],[.034,.059,.059]],sleeve,{fold:.055})
- a.loft([[-.284,.043,.045],[-.236,.056,.059]],shirt)
+ a.loft([[-.276,.041,.048],[-.246,.058,.061,0,0,.8],[-.21,.066,.062],[-.172,.058,.063,.002,0,.88,-.012],[-.161,.065,.065],[-.074,.072,.07],[-.017,.067,.071],[.034,.059,.059]],tee?skin:sleeve,{fold:.055})
+ if(!tee)a.loft([[-.284,.043,.045],[-.236,.056,.059]],shirt)
  const wrist=hero?hand(fore,s,skin,mat):null
  if(hero){
-    a.loft([[-.26,.051,.057],[-.251,.053,.058]],cord)
+    if(!tee)a.loft([[-.26,.051,.057],[-.251,.053,.058]],cord)
     if(s<0)watch(a)
  }else{
     a.orb(0,-.338,-.008,.039,.074,.048,skin,[-.18,0,s*.04])
@@ -156,20 +188,24 @@ function limb(core,s,hero,mat,shirt,sleeve,denim,skin){
  const thigh=group(core.hips,.106*s,0,0),shin=group(thigh,0,-.427,-.01),foot=group(shin,0,-.424,.005)
  a=new Sculpt(q)
  a.loft([[-.455,.071,.075,-.004],[-.398,.082,.09,-.012],[-.34,.077,.088,-.004,0,.86,.011],[-.32,.086,.093,.003],[-.193,.095,.105],[-.082,.102,.121,.011],[.043,.101,.113,.007],[.092,.081,.085,.007]],denim,{fold:.061})
- if(hero){
-   a.box(s*.085,-.236,.005,.024,.128,.126,0x273346,.01)
-   a.box(s*.1,-.191,.005,.011,.039,.13,0x314058,.005)
-   a.rod(s*.08,-.36,.03,s*.095,-.028,.024,.006,0x41516a)
+ if(short)a.loft([[-.447,.086,.092,-.009],[-.436,.087,.095,-.01],[-.406,.09,.099,-.011],[-.381,.087,.098,-.009]],shade(denim,1.15))
+ if(f?.pants===1)a.rod(s*.088,-.42,.014,s*.106,.049,.014,.009,sleeve)
+ else if(hero&&!short){
+   a.box(s*.085,-.236,.005,.024,.128,.126,shade(denim,.86),.01)
+   a.box(s*.1,-.191,.005,.011,.039,.13,shade(denim,.73),.005)
+   a.rod(s*.08,-.36,.03,s*.095,-.028,.024,.006,shade(denim,.88))
  }
  a.finish(thigh,mat)
  a=new Sculpt(q)
- a.loft([[-.415,.064,.068],[-.374,.075,.082],[-.345,.067,.07,-.003,0,.79,.015],[-.328,.073,.08,.003],[-.263,.071,.074,.005],[-.14,.083,.085,.012],[-.074,.073,.071,.006,0,.89,.015],[-.053,.077,.084],[.017,.076,.081],[.057,.065,.066]],denim,{fold:.063})
+ a.loft([[-.415,.064,.068],[-.374,.075,.082],[-.345,.067,.07,-.003,0,.79,.015],[-.328,.073,.08,.003],[-.263,.071,.074,.005],[-.14,.083,.085,.012],[-.074,.073,.071,.006,0,.89,.015],[-.053,.077,.084],[.017,.076,.081],[.057,.065,.066]],short?skin:denim,{fold:.063})
+ if(short)a.loft([[-.374,.079,.082],[-.267,.081,.078],[-.239,.081,.079]],cord)
+ if(f?.pants===1)a.rod(s*.065,-.357,.015,s*.082,.005,.015,.009,sleeve)
  a.rod(0,-.465,0,0,-.354,0,.054,cord)
  a.finish(shin,mat)
  a=new Sculpt(q)
- a.box(0,-.072,-.063,.145,.062,.287,sneakers,hero?.029:.022)
- a.orb(0,-.034,-.07,.07,.063,.139,sneakers,[-.104,0,0])
- a.loft([[-.073,.076,.093,-.016],[-.032,.073,.091,-.017],[.014,.066,.071,0]],sneakers)
+ a.box(0,-.072,-.063,.145,.062,.287,shoe,hero?.029:.022)
+ a.orb(0,-.034,-.07,.07,.063,.139,shoe,[-.104,0,0])
+ a.loft([[-.073,.076,.093,-.016],[-.032,.073,.091,-.017],[.014,.066,.071,0]],shoe)
  if(hero){
    a.box(0,-.105,-.064,.143,.014,.281,sole,.006)
    a.box(0,-.028,.071,.093,.032,.013,shirt,.005)
@@ -179,18 +215,21 @@ function limb(core,s,hero,mat,shirt,sleeve,denim,skin){
  a.finish(foot,mat)
  return {s,arm,fore,thigh,shin,foot,wrist}
 }
-export function student({hero=false,seed=17,look=0,runner=false,staff=false,seated=false}={}){
+export function student({hero=false,seed=17,look=0,runner=false,staff=false,seated=false,style=null,photo=''}={}){
  const r=random(seed)
  const root=new T.Group(),hips=group(root,0,.967,0),chest=group(hips,0,.005,0),head=group(chest,0,.567,-.024)
- const female=hero?look%2===1:r()<.46,mat=hero?bodyMaterial():undefined
- const skin=hero?skins[0]:pick(skins,r),shirt=staff?0xf0f0ea:hero?jackets[look]:runner?pick([0xee613e,0x16527f,0x07a48e,0xecaf24,0xbd2941],r):pick(shirts,r)
- const sleeve=staff?0xeee9df:hero?0xe3e3db:(r()<.67?shirt:0xdbd8c6),denim=hero?jeans[0]:pick(jeans,r)
+ const f=hero?styleOf(style,look):null
+ const female=hero?f.frame===1:r()<.46,mat=hero?bodyMaterial():undefined
+ const skin=hero?faces[f.skin]:pick(skins,r),shirt=staff?0xf0f0ea:hero?paints[f.shirt]:runner?pick([0xee613e,0x16527f,0x07a48e,0xecaf24,0xbd2941],r):pick(shirts,r)
+ const sleeve=staff?0xeee9df:hero?paints[f.sleeve]:(r()<.67?shirt:0xdbd8c6),denim=hero?darks[f.denim]:pick(jeans,r)
  const bag=hero||!runner&&!staff&&!seated&&r()<.56
  const parts={root,hips,chest,head,female,hero,bag}
- parts.lids=face(head,mat,skin,hero?hairColors[0]:pick(hairColors,r),female,hero,r)
- parts.backpack=body(chest,hero,mat,shirt,sleeve,skin,bag,r)
+ parts.lids=face(head,mat,skin,hero?hairs[f.hair]:pick(hairColors,r),female,hero,r,f,hero?photo:'')
+ parts.backpack=body(chest,hero,mat,shirt,sleeve,skin,bag,r,f)
+ if(f?.bag===2)parts.sling=true
+ if(f?.bag===1){parts.noPack=true;parts.backpack.visible=false}
  new Sculpt(hero?2:0).orb(0,.001,0,.181,.112,.122,denim).finish(hips,mat)
- parts.limbs=[-1,1].map(s=>limb(parts,s,hero,mat,shirt,sleeve,denim,skin))
+ parts.limbs=[-1,1].map(s=>limb(parts,s,hero,mat,shirt,sleeve,denim,skin,f))
  root.scale.setScalar(hero?1:r(.87,1.05))
  if(staff){
     new Sculpt(1).orb(0,.218,.007,.129,.084,.149,0xfbf8ed)
@@ -356,4 +395,3 @@ export function pedestrians(plan,space,nav,world){
    }
  }}
 }
-

@@ -1,6 +1,7 @@
 import {installDisplay,attachUI} from './display.js'
 import {installViewport,screenBox} from './viewport.js'
 import {Stage,loadMaps} from './stage.js'
+import {Duo} from './duo.js'
 import {Game} from './game.js'
 import {UI} from './ui.js'
 import {Notebook} from './progress.js'
@@ -33,6 +34,9 @@ async function boot(){
    if(kind==='bike')ui.handle('challengeBike')
    else ui.challenges(kind)
  }
+ const duo=new Duo(game)
+ duo.start()
+ if(query.has('friends')&&!game.panel&&!duo.net.kind)duo.open()
  const start=performance.now()
  if(query.has('qa')){
    const aim=(x,y,z,yaw,angle=.07,fov=55)=>{

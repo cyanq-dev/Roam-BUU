@@ -11,18 +11,19 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly:AssemblyTitle("联大漫游")]
 [assembly:AssemblyProduct("联大漫游 · 八校区")]
-[assembly:AssemblyDescription("本地离线校园探索游戏")]
-[assembly:AssemblyVersion("1.4.0.0")]
+[assembly:AssemblyDescription("八校区漫游 · 好友联机与造型工坊")]
+[assembly:AssemblyVersion("1.5.0.0")]
 
 internal static class Launcher {
     internal static readonly string Home = AppDomain.CurrentDomain.BaseDirectory;
     internal static readonly string Runtime = Path.Combine(Home, "desktop", "runtime");
     internal static readonly string QA = Path.Combine(Home, ".qa");
-    internal static bool Test, Preview;
+    internal static bool Test, Preview, PairTest;
     internal static int Code;
     [STAThread]
     static int Main(string[] args) {
-        Test = Array.IndexOf(args, "--verify") >= 0;
+        PairTest = Array.IndexOf(args, "--verify-room") >= 0;
+        Test = PairTest || Array.IndexOf(args, "--verify") >= 0;
         Preview = Test && Array.IndexOf(args, "--preview") >= 0;
         if (Test) Directory.CreateDirectory(QA);
         AppDomain.CurrentDomain.AssemblyResolve += (o, e) => {
@@ -31,6 +32,7 @@ internal static class Launcher {
             var path = Path.Combine(Runtime, name + ".dll");
             return File.Exists(path) ? Assembly.LoadFrom(path) : null;
         };
+        PhoneLauncher.QrResolver();
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
@@ -55,6 +57,7 @@ internal sealed class CampusWindow : Form {
     readonly WebView2 view = new WebView2();
     bool full, closing;
     string game;
+    PlayWindow pair;
     readonly Stopwatch boot = Stopwatch.StartNew();
     protected override bool ShowWithoutActivation {get {return Launcher.Test;}}
     public CampusWindow(bool startFull) {
@@ -71,7 +74,29 @@ internal sealed class CampusWindow : Form {
         view.Dock=DockStyle.Fill;
         Controls.Add(view);
         Shown+=Ready;
-        FormClosing+=(o,e)=>{closing=true;};
+        FormClosing+=(o,e)=>{closing=true;if(pair!=null)pair.Close();};
+    }
+    void OpenRoom(){
+        if(pair==null||pair.IsDisposed){
+            PlayWindow owner=null;
+            owner=new PlayWindow(Launcher.PairTest,msg=>{
+                if(closing||IsDisposed||!IsHandleCreated)return;
+                try{BeginInvoke(new Action(()=>{
+                    if(closing||pair!=owner)return;
+                    if(msg=="#GO"){pair.Hide();Activate();view.Focus();}
+                    view.CoreWebView2.PostWebMessageAsString("room:"+msg);
+                }));}catch(InvalidOperationException){}
+            });
+            pair=owner;
+            owner.FormClosed+=(s,e)=>{
+                if(pair!=owner)return;
+                pair=null;
+                if(!closing){view.CoreWebView2.PostWebMessageAsString("room:#END");view.Focus();}
+            };
+        }
+        if(Launcher.PairTest){pair.ShowInTaskbar=false;pair.Opacity=0;if(!pair.Visible)pair.Show(this);return;}
+        if(!pair.Visible)pair.Show(this);
+        pair.Activate();
     }
     void SetScreen(bool value) {
         full=value;
@@ -97,7 +122,7 @@ internal sealed class CampusWindow : Form {
         try {
             game=Launcher.Preview?Path.Combine(Launcher.QA,"work.html"):Path.Combine(Launcher.Home,"index.html");
             if(!File.Exists(game))throw new FileNotFoundException("没有找到 index.html。");
-            string data=Launcher.Test?Path.Combine(Launcher.QA,"webview-test"):
+            string data=Launcher.Test?Path.Combine(Launcher.QA,Launcher.PairTest?"webview-pair-test":"webview-test"):
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BUU-OpenCampus","Player");
             CoreWebView2Environment.SetLoaderDllFolderPath(Launcher.Runtime);
             var options=new CoreWebView2EnvironmentOptions("--use-angle=d3d11 --force-high-performance-gpu");
@@ -123,12 +148,16 @@ internal sealed class CampusWindow : Form {
                 if(!Local(args.Source)||closing)return;
                 var key=args.TryGetWebMessageAsString();
                 if(key=="screen")Toggle();
+                if(key=="room-open"&&(!Launcher.Test||Launcher.PairTest))OpenRoom();
+                if(pair!=null&&key=="room-quit"){pair.Close();return;}
+                if(pair!=null&&key!=null&&key.StartsWith("room-send:",StringComparison.Ordinal)&&key.Length<=12300)pair.SendRoom(key.Substring(10));
                 if(key=="quit"&&!Launcher.Test)BeginInvoke(new Action(Close));
             };
             await core.AddScriptToExecuteOnDocumentCreatedAsync("window.buuDesktop={full:"+(full?"true":"false")+"};");
             if(closing)return;
             core.Navigate(new Uri(game).AbsoluteUri+(Launcher.Test?"?qa&campus=0":""));
-            if(Launcher.Test)await Verify();
+            if(Launcher.PairTest)await VerifyRoom();
+            else if(Launcher.Test)await Verify();
             else view.Focus();
         } catch(Exception ex) {
             if(!closing){Launcher.Error(ex);Close();}
@@ -147,6 +176,28 @@ internal sealed class CampusWindow : Form {
         }
         var state=await view.ExecuteScriptAsync("[location.href,document.getElementById('loadStatus')?.textContent,document.hidden,window.framesDrawn]");
         throw new Exception(expression+" timed out\n"+state);
+    }
+    async Task VerifyRoom(){
+        await AwaitJS("window.framesDrawn>4 && window.dev?.game.active",65000);
+        var prefix=Path.Combine(Launcher.QA,"native-"+Process.GetCurrentProcess().Id);
+        await view.ExecuteScriptAsync("dev.game.key('F2');document.querySelector('[data-room=native]').click()");
+        for(int i=0;i<80&&pair==null;i++)await Task.Delay(90);
+        if(pair==null)throw new Exception("Missing native room picker");
+        string url=pair.CheckRoom(prefix+".png");
+        if(!url.StartsWith("http://127.0.0.1:",StringComparison.Ordinal))throw new Exception("Expected loopback");
+        File.WriteAllText(prefix+".txt",url);
+        await AwaitJS("dev.game.duo.host && dev.game.duo.connected && dev.game.duo.actor?.root.visible",100000);
+        await view.ExecuteScriptAsync("dev.game.keys.add('KeyW')");
+        await AwaitJS("dev.game.player.speed>1",18000);
+        await Task.Delay(530);
+        await view.ExecuteScriptAsync("dev.game.resetKeys(); dev.game.duo.propose({kind:'spar'})");
+        await AwaitJS("dev.game.duo.playing&&dev.game.sport?.match.elapsed>.1",27000);
+        await AwaitJS("dev.game.sport?.match.players[1].points>0",33000);
+        await view.ExecuteScriptAsync("dev.game.duo.fail()");
+        await AwaitJS("dev.game.active&&!dev.game.sport&&dev.game.duo.connected",12000);
+        await AwaitJS("!dev.game.duo.connected&&!dev.game.duo.actor",42000);
+        File.WriteAllText(prefix+".ok","paired");
+        Close();
     }
     async Task Verify() {
         var core=view.CoreWebView2;

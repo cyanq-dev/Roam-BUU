@@ -9,11 +9,11 @@ const clock=n=>pad(Math.floor(Math.ceil(n)/60))+':'+pad(Math.ceil(n)%60)
 const pick=(id,value,name,current)=>'<button data-do="robot:'+id+value+'" aria-pressed="'+(value===current)+'">'+name+'</button>'
 const action=(id,word,cls='')=>'<button class="'+cls+'" data-do="robot:'+id+'">'+word+'</button>'
 const close=(id='exit')=>'<button class="botClose" aria-label="关闭" data-do="robot:'+id+'">'+I('close',23)+'</button>'
-function lineup(d,team){
+function lineup(d,team,paired){
  const side=team===1?'home':'away',type=d[side]
  const src=portraits['lineup-'+type+'-'+team+'.webp']
  return '<article class="botTeam team'+team+'"><img draggable="false" alt="" src="'+src+'"><div>'+
-    '<b>'+(team===1?'蓝方 · 你':'红方 · 电脑')+'</b><h3>'+type+'</h3>'+
+    '<b>'+(team===1?'蓝方 · 你':paired?'红方 · 好友':'红方 · 电脑')+'</b><h3>'+type+'</h3>'+
     '<small>'+ (type==='K1'?'22 关节 · 灵活':'31 关节 · 长步幅')+'</small>'+
     '<div class="botSwitch">'+pick(side,'K1','K1',type)+pick(side,'T2','T2',type)+'</div></div></article>'
 }
@@ -22,11 +22,11 @@ export function setup(g){
  if(g.panel!=='robotSetup')ui.pause('robotSetup')
  ui.panel.innerHTML='<section class="botDesk"><header><div><small>工体北路　/　综合楼 6F　 ·　14 × 9 m</small><h1>机器人足球</h1></div>'+
     '<div class="botFormat"><span>每队含门将</span><div class="botSwitch">'+pick('size',3,'3 v 3',d.size)+pick('size',5,'5 v 5',d.size)+'</div></div>'+close()+'</header>'+
-    '<div class="botDuel">'+lineup(d,1)+'<i>VS</i>'+lineup(d,2)+'</div>'+
+    '<div class="botDuel">'+lineup(d,1,g.duo?.connected)+'<i>VS</i>'+lineup(d,2,g.duo?.connected)+'</div>'+
     '<div class="botTiming"><b>比赛时长</b><div class="botSwitch">'+pick('duration',90,'90 秒',d.duration)+pick('duration',180,'3 分钟',d.duration)+pick('duration',300,'5 分钟',d.duration)+'</div><span>开球先传队友 · 接球自动换人</span></div>'+
     '<div class="botHelp">'+(ui.touch?'推满摇杆冲刺，点蓝方队员换人。按住射门蓄力，松开出脚，防守时点抢断。':'WASD 移动　Shift 冲刺　Q 或点队友换人　E 传球 / 抢断　F 直塞　空格蓄力射门')+'</div>'+
     '<p class="botCredit">加速进化公开机体、步态策略与展示动作。传射、抢断和扑救为游戏动画。</p>'+
-    '<footer>'+action('practice',I('soccer',19)+'五球挑战','alt')+action('start','开始比赛'+(ui.touch?'':K('Enter'))+I('arrow',21),'go')+'</footer></section>'
+    '<footer>'+action('practice',I('soccer',19)+'五球挑战','alt')+action('start',(g.duo?.connected?'邀请好友':'开始比赛')+(ui.touch?'':K('Enter'))+I('arrow',21),'go')+'</footer></section>'
 }
 function stat(title,a,b){
  return '<div class="botStat"><b>'+a+'</b><span>'+title+'</span><b>'+b+'</b></div>'
@@ -138,6 +138,7 @@ export function robotHUD(ui){
        if(el&&el.textContent!==name)el.textContent=name
     }
     if(!k&&m.messageTime>0)text=m.text
+    if(s.duel?.m.remotePause)text='好友已暂停 · 等待继续'
  }else{
     change('botGoals',s.scored+' / 5')
     change('botClock','第 '+(s.i+1)+' 球')

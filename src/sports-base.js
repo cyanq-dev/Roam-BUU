@@ -17,8 +17,8 @@ export class EventScene{
     this.age=0
  }
  point(x,z){return local(this.frame,x,z)}
- athlete(seed){
-    const model=student({seed,runner:true})
+ athlete(seed,style){
+    const model=student(style?{hero:true,style}:{seed,runner:true})
     model.root.scale.setScalar(1)
     const shadow=shadowShape(1.15,.82,.64)
     this.root.add(model.root,shadow)

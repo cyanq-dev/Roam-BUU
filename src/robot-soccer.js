@@ -30,7 +30,11 @@ function emit(s,event,who){
  s.events.push({event,who})
  if(s.events.length>24)s.events.shift()
 }
+// A second seat owns a separate selector, movement vector and strike queue.
+// The ball, restarts, referee and all ten bodies still use one simulation.
+const seat=(s,team)=>team?s.rival:s
 function phase(s,name,wait,label){
+ if(s.rival){s.rival.charge=null;s.rival.command=null}
  s.phase=name;s.wait=wait;s.charge=null;s.command=null
  message(s,label,wait+.08)
 }
@@ -38,10 +42,11 @@ function resetBall(s,x,z){
  Object.assign(s.ball,{x,z,y:R,vx:0,vz:0,vy:0,lock:0,shot:false,target:null,kicker:null,kind:'',curl:0,curveTime:0})
 }
 function select(s,p,auto=false){
- if(!p||p.team!==0||p.keeper&&p.id!==s.setPlay?.taker)return
- if(p.id!==s.control){
-    s.charge=null;s.command=null;s.control=p.id;s.selectedAt=s.time
-    if(!auto)s.manualUntil=s.time+1.25
+ if(!p||p.keeper&&p.id!==s.setPlay?.taker)return
+ const c=seat(s,p.team)
+ if(c&&p.id!==c.control){
+    c.charge=null;c.command=null;c.control=p.id;c.selectedAt=s.time
+    if(!auto)c.manualUntil=s.time+1.25
  }
 }
 function give(s,p,protect=.18){
@@ -54,8 +59,9 @@ function give(s,p,protect=.18){
  if(b.target===p.id&&b.kicker!==null&&s.players[b.kicker].team===p.team)s.stats[p.team].completed++
  s.owner=p.id;s.last=p.team;p.held=0;s.guard=protect
  b.target=null;b.kicker=null;b.shot=false;b.kind='';b.curl=b.curveTime=0;b.y=R;b.vy=b.vx=b.vz=0
- if(!p.team)select(s,p,true)
+ select(s,p,true)
  if(p.id!==s.control){s.charge=null;s.command=null}
+ if(s.rival&&p.id!==s.rival.control){s.rival.charge=null;s.rival.command=null}
 }
 function holdAtFoot(s,p){
  const b=s.ball,k=p.foot+.035*Math.min(1,Math.hypot(p.vx,p.vz))*Math.sin(p.held*14)
@@ -82,6 +88,7 @@ export function createSoccer(options={}){
     setPlay:null,restriction:null,added:0,
     phase:'',wait:0,score:[0,0],stats:[teamStats(),teamStats()],time:0,accumulator:0,
     text:'',messageTime:0,events:[],lastGoal:null,input:{x:0,z:0,fast:false}}
+ if(options.paired)s.rival={control:size+1,selectedAt:0,manualUntil:0,charge:null,command:null,input:{x:0,z:0,fast:false}}
  center(s,0)
  return s
 }
@@ -113,58 +120,61 @@ export function aimGoal(s,p,dir=s.input){
  const bias=clamp(.865+.095*Math.cos(s.time*2.2)-Math.abs(p.vz)*.033,.697,.96)
  return {x:X*p.dir,z:Math.abs(dir.z)>.18?Math.sign(dir.z)*(G-.214):open*bias}
 }
-export function choosePlayer(s,id){
- const q=s.players[id]
- if(!q||q.keeper||q.team||s.control===id||s.phase==='goal'||s.phase==='done')return false
+export function choosePlayer(s,id,team=0){
+ const q=s.players[id],c=seat(s,team)
+ if(!c||!q||q.keeper||q.team!==team||c.control===id||s.phase==='goal'||s.phase==='done')return false
  select(s,q)
  emit(s,'switch',id)
  return true
 }
-function switchPlayer(s,input){
- const from=s.players[s.control],dir=unit(input.x,input.z)
+function switchPlayer(s,input,team){
+ const c=seat(s,team)
+ const from=s.players[c.control],dir=unit(input.x,input.z)
  const manual=input.x**2+input.z**2>.06
- const list=s.teams[0].filter(q=>!q.keeper&&q!==from)
+ const list=s.teams[team].filter(q=>!q.keeper&&q!==from)
  const p=nearest(list,q=>{
     if(manual)return -dot(towards(from,q),dir)*4+dist(from,q)*.2
-    if(s.time-s.selectedAt<.46&&s.manualUntil>s.time)return (q.slot-from.slot+s.size-1)%(s.size-1)
+    if(s.time-c.selectedAt<.46&&c.manualUntil>s.time)return (q.slot-from.slot+s.size-1)%(s.size-1)
     return dist(q,s.ball)+q.stun*2
  })
- choosePlayer(s,p?.id)
+ choosePlayer(s,p?.id,team)
 }
 // Digital press/release events are intentionally separate from fixed steps.
 // A quick tap between two frames queues the strike rather than losing it.
-export function soccerInput(s,code,down=true,input=s.input){
- if(code==='KeyQ'&&down){switchPlayer(s,input);return}
+export function soccerInput(s,code,down=true,input=s.input,team=0){
+ const c=seat(s,team)
+ if(!c)return
+ if(code==='KeyQ'&&down){switchPlayer(s,input,team);return}
  if(s.setPlay){
     const k=s.setPlay
-    if(k.team||k.kicked||k.dribble||s.players[k.taker].skill)return
+    if(k.team!==team||k.kicked||k.dribble||s.players[k.taker].skill)return
     if(code==='Space'){
-       if(down)s.charge??=0
-       else if(s.charge!==null){
-          s.command={kind:'shot',dir:{...input},power:clamp(.13+s.charge/.87,0,1)}
-          s.charge=null
+       if(down)c.charge??=0
+       else if(c.charge!==null){
+          c.command={kind:'shot',dir:{...input},power:clamp(.13+c.charge/.87,0,1)}
+          c.charge=null
        }
     }else if(down&&(code==='KeyE'||code==='KeyF')){
-       s.charge=null
-       s.command={kind:code==='KeyE'?'pass':'through',dir:{...input}}
+       c.charge=null
+       c.command={kind:code==='KeyE'?'pass':'through',dir:{...input}}
     }
     return
  }
  if(s.phase!=='live')return
- const p=s.players[s.control]
- if(!down&&code==='Space'&&s.charge!==null){
-    s.command={id:p.id,kind:'shot',power:clamp(.13+s.charge/.87,0,1),dir:{...input},expire:s.time+.23}
-    s.charge=null;return
+ const p=s.players[c.control]
+ if(!down&&code==='Space'&&c.charge!==null){
+    c.command={id:p.id,kind:'shot',power:clamp(.13+c.charge/.87,0,1),dir:{...input},expire:s.time+.23}
+    c.charge=null;return
  }
  if(!down||p.stun>0)return
  if(code==='Space'){
-    if(s.owner===p.id||s.owner===null&&dist(s.ball,p)<1.36)s.charge??=0
-    else if(s.owner!==null&&s.players[s.owner].team===1)tackle(s,p,input)
+    if(s.owner===p.id||s.owner===null&&dist(s.ball,p)<1.36)c.charge??=0
+    else if(s.owner!==null&&s.players[s.owner].team!==team)tackle(s,p,input)
  }else if(code==='KeyE'||code==='KeyF'){
-    s.charge=null
+    c.charge=null
     if(s.owner===p.id||s.owner===null&&dist(p,s.ball)<1.24){
-       s.command={id:p.id,kind:code==='KeyF'?'through':'pass',dir:{...input},expire:s.time+.33}
-    }else if(s.owner!==null&&s.players[s.owner].team===0){
+       c.command={id:p.id,kind:code==='KeyF'?'through':'pass',dir:{...input},expire:s.time+.33}
+    }else if(s.owner!==null&&s.players[s.owner].team===team){
        const o=s.players[s.owner]
        if(o.held>.13)wind(s,o,'pass',p)
     }else tackle(s,p,input)
@@ -218,11 +228,11 @@ function kick(s,p,a){
  s.owner=null;s.last=p.team;s.guard=0
  if(shot){
     s.stats[p.team].shots++
-    if(!p.team&&p.keeper)select(s,passTarget(s,p),true)
+    if(p.keeper)select(s,passTarget(s,p,seat(s,p.team)?.input||s.input),true)
  }
  else{
     s.stats[p.team].passes++
-    if(!p.team)select(s,q,true)
+    select(s,q,true)
  }
  emit(s,shot?'shot':'pass',p.id)
 }
@@ -335,11 +345,11 @@ function aiOffBall(s,p,dt,role){
  if(Math.hypot(p.vx,p.vz)<.24&&!p.skill)p.yaw=Math.atan2(b.z-p.z,b.x-p.x)
 }
 function user(s,p,dt){
- const {x,z,fast}=s.input,has=s.owner===p.id
+ const c=seat(s,p.team),{x,z,fast}=c.input,has=s.owner===p.id
  const force=Math.min(1,Math.hypot(x,z)),burst=fast&&force>.3&&p.stamina>.065
  p.stamina=clamp(p.stamina+(burst?-.262:.154)*dt,0,1)
  let pace=force*((p.type==='K1'?2.35:2.21)+(burst?1.15:0))*(has?.91:1)
- if(s.charge!==null)pace*=.66
+ if(c.charge!==null)pace*=.66
  if(!force&&!has&&s.owner===null&&s.ball.target===p.id){
     const t=clamp(dist(p,s.ball)*.092,0,.39)
     navigate(p,s.ball.x+s.ball.vx*t,s.ball.z+s.ball.vz*t,2.57,dt,5.4)
@@ -386,13 +396,17 @@ function setPiece(s,at){
  const p=kind==='kickoff'?players[1]:kind==='goalKick'?players[0]:
     nearest(players,q=>q.keeper?Infinity:dist(q,at))
  const k=s.setPlay={...at,taker:p.id,limit:def.seconds,kicked:false,dribble:false,
-    neutral:Math.hypot(s.input.x,s.input.z)<=.18}
+    neutral:Math.hypot((seat(s,team)||s).input.x,(seat(s,team)||s).input.z)<=.18}
  phase(s,kind==='kickoff'?'kickoff':'restart',k.limit,teamName(team)+def.name)
  s.restriction=null;s.owner=null;s.last=null;s.guard=0;s.messageTime=0
  resetBall(s,x,z)
  positionPlayers(s,k)
  const blue=kind==='kickoff'?s.teams[0][1]:nearest(s.teams[0],q=>q.keeper?Infinity:dist(q,k))
  select(s,team?blue:p,true)
+ if(s.rival){
+    select(s,team?p:kind==='kickoff'?s.teams[1][1]:nearest(s.teams[1],q=>q.keeper?Infinity:dist(q,k)),true)
+    s.rival.manualUntil=0
+ }
  s.manualUntil=0
  emit(s,'restart',p.id)
 }
@@ -407,12 +421,13 @@ function boundary(s,px,pz,py){
 function freeBall(s,expired){
  const k=s.setPlay,p=s.players[k.taker]
  s.phase='live';s.wait=0;s.setPlay=null;s.command=null;s.charge=null
+ if(s.rival){s.rival.command=null;s.rival.charge=null}
  // Touch history outlives the short contact debounce on the ball.
  s.restriction={kind:k.kind,team:k.team,id:expired?null:p.id,expired}
  if(expired){
     p.skill=null
     s.owner=null;s.last=null
-    if(!p.team&&p.keeper)select(s,passTarget(s,p),true)
+    if(p.keeper)select(s,passTarget(s,p,seat(s,p.team)?.input||s.input),true)
     message(s,'发球时间到 · 双方可争球',1.45)
  }else if(k.dribble){
     give(s,p,.15)
@@ -425,17 +440,17 @@ function freeBall(s,expired){
 function advanceSetPiece(s,dt){
  const k=s.setPlay,p=s.players[k.taker],b=s.ball
  s.wait=Math.max(0,s.wait-dt)
- const elapsed=k.limit-s.wait
- if(Math.hypot(s.input.x,s.input.z)<=.18)k.neutral=true
- if(s.charge!==null)s.charge=Math.min(.87,s.charge+dt)
+ const elapsed=k.limit-s.wait,ctrl=seat(s,k.team),local=ctrl||s
+ if(Math.hypot(local.input.x,local.input.z)<=.18)k.neutral=true
+ if(local.charge!==null)local.charge=Math.min(.87,local.charge+dt)
  if(!p.skill&&!k.dribble&&!k.kicked){
-    if(!k.team&&s.command){
-       const c=s.command,shot=c.kind==='shot'
-       const target=shot?aimGoal(s,p,c.dir):s.control!==p.id?s.players[s.control]:
+    if(ctrl&&local.command){
+       const c=local.command,shot=c.kind==='shot'
+       const target=shot?aimGoal(s,p,c.dir):local.control!==p.id?s.players[local.control]:
           passTarget(s,p,c.dir,c.kind==='through')
        wind(s,p,c.kind,target,c.power)
-       s.command=null
-    }else if(k.team&&elapsed>=(k.kind==='kickoff'?1.35:1.22)){
+       local.command=null
+    }else if(!ctrl&&elapsed>=(k.kind==='kickoff'?1.35:1.22)){
        let mate=passTarget(s,p,{x:0,z:0})
        if(k.kind==='kickoff'&&s.size===5){
           const slot=[4,3,2,4,2,3][Math.max(0,s.score[0]-1)%6]
@@ -443,12 +458,12 @@ function advanceSetPiece(s,dt){
           if(gap(s,p,option)>.49)mate=option
        }
        wind(s,p,'pass',mate)
-    }else if(!k.team&&k.kind==='kickoff'&&k.neutral&&s.control===p.id&&s.charge===null&&
-       Math.hypot(s.input.x,s.input.z)>.18){
+    }else if(ctrl&&k.kind==='kickoff'&&k.neutral&&local.control===p.id&&local.charge===null&&
+       Math.hypot(local.input.x,local.input.z)>.18){
        // Deliberate movement at the centre mark is a short first touch.
        // On other restarts the stick aims the pass, keeping the ball still.
        k.dribble=true;k.kicked=true
-       const n=unit(s.input.x,s.input.z)
+       const n=unit(local.input.x,local.input.z)
        b.vx=n.x*.9;b.vz=n.z*.9
        b.kicker=p.id;s.last=p.team
     }
@@ -559,13 +574,15 @@ function step(s,dt){
  }
  const px=s.ball.x,pz=s.ball.z,py=s.ball.y
  s.guard=Math.max(0,s.guard-dt);s.ball.lock=Math.max(0,s.ball.lock-dt)
- if(s.charge!==null)s.charge=Math.min(.87,s.charge+dt)
- if(s.command){
-    const c=s.command,p=s.players[c.id]
-    if(s.time>c.expire||p.id!==s.control)s.command=null
-    else if(s.owner===p.id){
-       const target=c.kind==='shot'?aimGoal(s,p,c.dir):passTarget(s,p,c.dir,c.kind==='through')
-       if(wind(s,p,c.kind,target,c.power))s.command=null
+ for(const ctrl of s.rival?[s,s.rival]:[s]){
+    if(ctrl.charge!==null)ctrl.charge=Math.min(.87,ctrl.charge+dt)
+    if(ctrl.command){
+       const c=ctrl.command,p=s.players[c.id]
+       if(s.time>c.expire||p.id!==ctrl.control)ctrl.command=null
+       else if(s.owner===p.id){
+          const target=c.kind==='shot'?aimGoal(s,p,c.dir):passTarget(s,p,c.dir,c.kind==='through')
+          if(wind(s,p,c.kind,target,c.power))ctrl.command=null
+       }
     }
  }
  for(const p of s.players){
@@ -577,11 +594,12 @@ function step(s,dt){
  if(owner)s.stats[owner.team].poss+=dt
  for(const team of [0,1]){
     // Don't send all ten to the ball. One presses, the others hold lanes.
-    const skip=team===0&&(dist(s.players[s.control],s.ball)<1.35||s.ball.target===s.control)
-    const role=skip||owner?.keeper||owner?.team===team||s.guard>.64?null:nearest(s.teams[team],q=>q.keeper||q.id===s.control?Infinity:dist(q,s.ball)+q.stun*3)
+    const id=seat(s,team)?.control
+    const skip=id!=null&&(dist(s.players[id],s.ball)<1.35||s.ball.target===id)
+    const role=skip||owner?.keeper||owner?.team===team||s.guard>.64?null:nearest(s.teams[team],q=>q.keeper||q.id===id?Infinity:dist(q,s.ball)+q.stun*3)
     for(const p of s.teams[team]){
        if(p.keeper)goalie(s,p,dt)
-       else if(p.id===s.control)user(s,p,dt)
+       else if(p.id===id)user(s,p,dt)
        else if(p===owner)aiWithBall(s,p,dt)
        else aiOffBall(s,p,dt,role?.id)
     }

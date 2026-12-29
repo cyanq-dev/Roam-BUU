@@ -76,8 +76,13 @@ export function outfit(hero,id){
  const mat=new T.MeshBasicMaterial({map:tex,alphaTest:.29,transparent:true})
  const badge=new T.Mesh(new T.PlaneGeometry(.108,.108),mat)
  badge.name=pinName(id-1)
- badge.position.set(.045,.201,.331)
- badge.rotation.z=-.143
+ if(hero.sling){
+    badge.position.set(-.129,.163,.237);badge.scale.setScalar(.74)
+    badge.rotation.set(.04,.17,.16)
+ }else{
+    badge.position.set(.045,.201,.331)
+    badge.rotation.z=-.143
+ }
  hero.backpack.add(badge)
  hero.custom=badge
 }

@@ -33,16 +33,16 @@ export class Sparring{
     this.id++;this.event=kind;this.message=message;this.target=index
     this.prompt=this.elapsed+duration
  }
- input(key){
-    const a=this.players[0]
+ input(key,slot=0){
+    const a=this.players[slot],guard=slot?'lastGuard2':'lastGuard'
     if(this.ended||this.elapsed<0||key<1||key>10)return
     if(key===10){
-       if(this.elapsed-this.lastGuard<.73||a.energy<12||a.action||a.stun)return
-       a.guard=.48;a.energy-=12;this.lastGuard=this.elapsed
+       if(this.elapsed-this[guard]<.73||a.energy<12||a.action||a.stun)return
+       a.guard=.48;a.energy-=12;this[guard]=this.elapsed
        return
     }
     if(a.action&&a.action.phase<.48||a.stun>.26)return
-    a.queue=key;this.press=this.elapsed+.52
+    a.queue=key;this[slot?'press2':'press']=this.elapsed+.52
  }
  attack(p,key){
     if(p.stun||p.cool||p.action||p.energy<cost[key-1])return false
@@ -126,12 +126,18 @@ export class Sparring{
     const [p,c]=this.players
     if(this.elapsed>this.press)p.queue=0
     if(p.queue)this.attack(p,p.queue)
-    this.cpu(dt)
+    if(this.paired){
+       if(this.elapsed>this.press2)c.queue=0
+       if(c.queue)this.attack(c,c.queue)
+    }else this.cpu(dt)
     for(const a of this.players){
        for(const k of ['cool','stun','guard','grace','perfect'])a[k]=Math.max(0,a[k]-dt)
        if(!a.action)a.energy=clamp(a.energy+dt*(a.guard?6:24),0,100)
        if(a.stun||a.guard||a.action)a.speed=0
-       else if(a===p)a.speed=approach(a.speed,clamp((input.x||0)+(input.forward||0),-1,1)*3.74,dt*23)
+       else if(a===p||this.paired){
+          const move=a===p?input:input.rival||{}
+          a.speed=approach(a.speed,a.dir*clamp((move.x||0)+(move.forward||0),-1,1)*3.74,dt*23)
+       }
        a.x+=(a.speed+a.recoil)*dt
        a.steps+=Math.abs(a.speed)*dt*2.25;a.recoil*=Math.exp(-6*dt)
        const k=a.action
@@ -154,7 +160,10 @@ export class Sparring{
        const center=clamp(lerp(p.x,c.x,.5),-3.435,3.435)
        p.x=center-.385;c.x=center+.385
     }
-    this.touch(0);this.touch(1)
+    // Resolve a simultaneous contact by the move that crossed its hit phase first.
+    const arrival=a=>a.action?a.action.t-a.action.m.time*strikePhase[a.action.m.key-1]:-1
+    if(this.paired&&arrival(c)>arrival(p)){this.touch(1);this.touch(0)}
+    else{this.touch(0);this.touch(1)}
     this.ended=this.left<=0||p.points>=12||c.points>=12
  }
  advance(dt,input={}){

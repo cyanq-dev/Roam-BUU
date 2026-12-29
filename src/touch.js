@@ -146,7 +146,7 @@ export class TouchControls{
  update(q){
     const g=this.g,v=g.player.ride,r=g.room,s=g.sport
     const mode=r?.match?(r.match.sim?'robot':'robotPen'):hasTable(r)?'table':s?s.kind:g.hoops?'hoops':g.race?'race':g.push?'trolley':g.flying?'drone':v?v.type:'foot'
-    const state=[mode,!!v,!!r,g.life.low,!!g.life.seat,!!g.life.tray,!!r?.door.directory,g.skills.canKick,!!s,!!s?.sim?.battle].join('|')
+    const state=[mode,!!v,!!r,g.life.low,!!g.life.seat,!!g.life.tray,!!r?.door.directory,g.skills.canKick,!!s,!!s?.sim?.battle,!!g.duo?.match].join('|')
     if(this.state!==state){
       this.state=state
       node('inGame').dataset.mode=mode
@@ -155,7 +155,11 @@ export class TouchControls{
       node('touchView').hidden=!!(g.hoops||s||g.flying||mode==='table')
       node('stickHint').textContent=s?.kind==='track'?'左右换道':this.driving?'方向':s?.kind==='shootout'?'瞄准':s?'移动':'外推奔跑'
       let list=''
-      const add=(...args)=>{list+=control(...args)}
+      const add=(code,icon,label,css)=>{
+         if(g.duo?.match&&code==='KeyR')return
+         if(g.duo?.match&&code==='Escape'){icon='pause';label='暂停'}
+         list+=control(code,icon,label,css)
+      }
       if(mode==='robot'){
         add('Space','soccer','射门','main')
         add('KeyE','arrow','传球','side')
@@ -169,6 +173,11 @@ export class TouchControls{
         add('Space','ball','蓄力','main')
         add('Escape','close','退出','high')
         add('KeyR','repeat','重试','side')
+      }else if(s?.kind==='football'){
+        add('Space','soccer','射门','main')
+        add('KeyE','bolt','强射','side')
+        add('KeyQ','locate','看球门','high')
+        add('ShiftLeft','runner','跑','top')
       }else if(s?.kind==='shootout'){
         add('Space','soccer','蓄力','main')
         add('Escape','close','退出','high')

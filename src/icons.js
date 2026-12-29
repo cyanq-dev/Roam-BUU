@@ -59,6 +59,9 @@ const art={
  trophy:'<path d="M7 3h10v5q0 7-5 7T7 8V3ZM7 6H3c0 5 1 6 5 6m9-6h4c0 5-1 6-5 6m-4 3v5m-5 1h10"/>',
  book:'<path d="M12 6q-5-3-10-1v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>',
  pause:'<rect x="6" y="4" width="3.5" height="16" rx=".8" fill="currentColor"/><rect x="14.5" y="4" width="3.5" height="16" rx=".8" fill="currentColor"/>',
+ outfit:'<path d="M9 3H6L1 7l3 5 2-1v10h12V11l2 1 3-5-5-4h-3a3 3 0 0 1-6 0Z"/><path d="M10 16h4"/>',
+ globe:'<circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M3 9h18M3 15h18"/>',
+ friends:'<circle cx="9" cy="7.5" r="3.7"/><path d="M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 4a3.6 3.6 0 0 1 0 7m2 2c2 0 4 2 4 5v2"/>',
  play:'<path d="m6 3 14 9-14 9Z" fill="currentColor"/>'
 }
 export const ico=(name,size=20)=>'<svg class="icon" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+(art[name]||art.info)+'</svg>'

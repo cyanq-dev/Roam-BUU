@@ -35,8 +35,10 @@ const $=id=>document.getElementById(id)
 const pages={map:['M','校园地图'],campus:['Tab','切换校区'],missions:['J','校园活动'],album:['B','我的相册'],settings:['H','游戏设置']}
 const panelCodes={Tab:'campus',KeyM:'map',KeyJ:'missions',KeyB:'album',KeyH:'settings'}
 import {dotsKey,handleDots} from './braille.js'
+import {roomKeys} from './friend-ui.js'
+import {openStudio} from './studio.js'
 const gameCodes=new Set('Tab Enter Escape Space Backspace KeyI KeyQ KeyX KeyY KeyZ Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Numpad1 Numpad2 Numpad3 Numpad4 Numpad5 Numpad6 Numpad7 Numpad8 Numpad9 KeyK ArrowUp ArrowDown ArrowRight ArrowLeft KeyW KeyA KeyS KeyD KeyP KeyF KeyE KeyG KeyT KeyU KeyL KeyV KeyC KeyR KeyH KeyJ KeyM KeyB KeyN ShiftLeft ShiftRight ControlLeft ControlRight'.split(' '))
-gameCodes.add('KeyO')
+gameCodes.add('KeyO');gameCodes.add('F2');gameCodes.add('F3')
 gameCodes.add('Digit0')
 gameCodes.add('Numpad0')
 const clean=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -60,6 +62,8 @@ export class UI{
         <button id="objective" data-do="missions" title="打开校园活动 (J)"></button>
         <div id="toolbar">
            <button id="day" data-do="light" title="切换时段 (T)"></button>
+           <button id="openFriends" data-do="friends" title="好友联机 (F2)">${I('friends',18)}<span>联机</span>${K('F2')}</button>
+           <button id="openFit" data-do="studio" title="造型工坊 (F3)">${I('outfit',18)}<span>造型</span>${K('F3')}</button>
            <button id="challengeOpen" data-do="challenges" title="开放挑战 (0)">${I('bolt',18)}<span>挑战</span>${K('0')}</button>
            <button id="sportsOpen" data-do="sports" title="校园运动场 (O)">${I('flag',18)}<span>运动</span>${K('O')}</button>
            <button id="swap" data-do="campus" title="切换校区 (Tab)">${I('swap',17)}<span>切换校区</span>${K('Tab')}</button>
@@ -170,6 +174,7 @@ export class UI{
        }
        return
      }
+     if(g.panel==='friends'&&e.target?.matches?.('input,textarea')&&e.code!=='Escape')return
      if(g.panel==='wish'){
         if(e.isComposing||e.keyCode===229)return
         if(e.code==='Escape'){e.preventDefault();this.close()}
@@ -275,10 +280,13 @@ export class UI{
  handle(action){
    const g=this.G
    const [a,id]=action.split(':')
+   if(a==='friends'){g.duo?.open();return}
+   if(g.duo?.match&&['sports','settings','challenges','cancelAct','more','map','campus','studio','missions','album','reset'].includes(a)){g.duo.open('match');return}
    if(a==='robot'){robotButton(g,id);return}
    const i=Number(id)
    if(pages[a]){this.open(a);return}
    switch(a){
+    case 'studio':openStudio(this);break
     case 'more':this.touch?.more();break
     case 'sports':this.sports();break
     case 'challenges':this.challenges(id);break
@@ -377,7 +385,12 @@ export class UI{
  floors(j){lifeUI.floors(this,j)}
  panelKey(code){
    const g=this.G
+   if(g.panel==='friends'){roomKeys(g.duo,code);return}
    if(g.panel==='robotSetup'||g.panel==='robotPause'){robotPanelKey(g,code);return}
+   if(g.panel==='studio'){
+      if(code==='Escape'||code==='F3')this.close()
+      return
+   }
    if(g.panel==='sports'){sportsKey(this,code);return}
    if(g.panel==='challenges'){challengeKey(this,code);return}
    if(g.panel==='missions'&&this.sites?.length){
@@ -621,6 +634,7 @@ export class UI{
  }
  url(item){const url=URL.createObjectURL(item.blob);this.urls.push(url);return url}
  pause(which){
+   this.endStudio?.()
    const g=this.G
    this.notes.replaceChildren()
    this.releaseURLs()
@@ -633,6 +647,7 @@ export class UI{
    g.audio.volume(false)
  }
  close(){
+   this.endStudio?.()
    if(this.endBoard){this.endBoard();this.endBoard=null}
    this.releaseURLs()
    const g=this.G
@@ -865,7 +880,7 @@ export class UI{
     const items=[
      ['W A S D','行走或驾驶'],['Shift','按住奔跑'],['空格','跳跃或刹车'],['移动鼠标','自由转向'],['按住 Alt','临时显示光标'],['滚轮','远近或变焦'],['↑ ↓ ← →','转动或低头'],['V','切换人称'],['E','交谈、入座或互动'],['Q','动作轮盘 / 1–8'],['K','近身招式 / 1–9'],['Z','蹲下或站起'],['X','自拍或合影'],['Y','品尝已取的餐饮'],['退格','离开室内'],['F','上下车'],['G / N','叫电动车 / 自行车'],['Q / E','骑行左踹 / 右踹'],['左 / 右键','锁定后出招或侧踹'],['C','航拍或返回'],['I','认楼 / 阅读灯'],['P','取景与拍照'],['T','切换时段'],['R','返回起点或重试'],['U','隐藏或恢复界面'],['L','开关音效'],['Esc','释放鼠标或暂停'],['F11',desktop?'窗口或全屏':'浏览器全屏']
     ]
-   items.push(['O','校园运动场'])
+   items.push(['O','校园运动场'],['0','开放挑战'],['F3','造型工坊'])
    items.push(['空格 / Shift + 空格','靠近足球射门 / 强射'])
    const options=(a,list,value)=>'<div class="segments">'+list.map((k,i)=>btn(a+':'+i,k,k,i===value?'active':'')).join('')+'</div>'
    const hints=(this.touch?[
@@ -879,7 +894,7 @@ export class UI{
       '<div class="prefs"><section><h2>画面与声音</h2>'+
       '<label>时段</label>'+options('time',skies.map(e=>e.label),s.light)+
       '<label>画质</label>'+options('quality',['节能','均衡','高清','自动'],s.autoQuality?3:s.quality)+
-      '<label>角色造型</label><div class="swatches">'+style+'</div>'+
+      '<label>角色造型</label><div class="swatches">'+style+'</div>'+button('studio','捏脸、穿搭与车库','outfit')+
       '<label>'+(this.touch?'转向':'鼠标')+'灵敏度</label><input type="range" min=".4" max="2.2" step=".1" value="'+s.sensitivity+'" id="sensitivity" aria-label="转向灵敏度">'+
       '<div class="actions controls">'+button('sound',s.sound?'音效已开':'音效已关',s.sound?'sound':'mute')+button('mini',s.minimap?'小地图开':'小地图关','map')+button('full',displayLabel(),'fullscreen')+'</div></section>'+
       '<section><h2>操作指南</h2><div class="helpGrid">'+hints+'</div><div class="actions">'+(g.room?button('roomExit','返回室外','door'):button('reset','回到起点','locate'))+button('project','项目说明','info')+(desktop?button('quit','退出游戏','close'):'')+'</div></section></div>'

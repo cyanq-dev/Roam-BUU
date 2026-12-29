@@ -73,6 +73,19 @@ export class AirTrial extends Challenge{
     this.id=0;this.fov=62;this.camX=0;this.camH=0
     this.update(0,{})
  }
+ pairStart(match){
+    const drone=this.second=aircraft(this.root)
+    drone.node.visible=false
+    this.otherLabel=tag(this.root,match.duo.peerName,'#ffcd60',1.32,.1)
+    this.otherLabel.visible=false
+    for(const m of drone.node.children)if(m.material){
+       m.material=m.material.clone()
+       m.material.color?.setHex(0xffbf50)
+    }
+ }
+ otherFlight(m,x,h){
+    this.target=this.air.at(m,x,h)
+ }
  key(){}
  update(dt,input){
     const a=this.air,dr=this.drone
@@ -80,6 +93,16 @@ export class AirTrial extends Challenge{
     const pt=a.at()
     const speed=a.speed/a.spacing
     dr.node.position.set(pt.x,pt.y,pt.z)
+    if(this.second&&this.target){
+       const far=this.target,o=this.second.node
+       const d=Math.hypot(far.x-pt.x,far.y-pt.y,far.z-pt.z)
+       if(o.visible)o.position.lerp(far,1-Math.exp(-16*dt))
+       else o.position.set(far.x,far.y,far.z)
+       o.visible=this.otherLabel.visible=d>1.1&&d<85
+       o.rotation.y=-far.yaw
+       this.second.rotors.forEach((r,i)=>r.rotation.y=this.age*(i%2?78:-78))
+       if(o.visible)this.otherLabel.face(this.game.stage.camera,o.position.x,o.position.y+.65,o.position.z)
+    }
     dr.node.rotation.set(-speed*.4+a.vy*.029,-pt.yaw,-a.vx*.058,'YXZ')
     dr.rotors.forEach((r,i)=>r.rotation.y=(i%3===0?1:-1)*this.age*(52+speed*55))
     for(let i=0;i<2;i++){

@@ -4,7 +4,7 @@ import {dist} from './math.js'
 import {tag,ribbon,burst} from './play-art.js'
 import {hoop,lightPaint} from './sports-base.js'
 import {definition,landmarks,trails,shardCount,cityShards} from './challenge-plan.js'
-import {FlagRush,LightHunt} from './street-games.js'
+import {FlagRush,LightHunt,PairFlagRush} from './street-games.js'
 import {AirTrial} from './air-trial.js'
 import {SparArena} from './spar-arena.js'
 
@@ -145,7 +145,7 @@ export function createChallenge(g,kind){
  g.teleport(spot)
  if(kind==='air')return new AirTrial(g)
  if(kind==='lights')return new LightHunt(g)
- return new FlagRush(g)
+ return g.duo?.match?new PairFlagRush(g):new FlagRush(g)
 }
 export function openVenues(w){
  return w.street.spots.map(q=>({...q,sport:q.kind,venue:0,text:definition(q.kind).text}))

@@ -39,7 +39,7 @@ export function pickRobot(g,e,canvas){
        if(d<margin&&d<nearest){nearest=d;found=p}
     }
  }
- if(found)choosePlayer(m,found.id)
+ if(found){if(g.room.match.duel)g.room.match.duel.select(found.id);else choosePlayer(m,found.id)}
 }
 function marker(g,r,color,width=.042){
  const geom=g.own(new T.RingGeometry(r-width,r,48))

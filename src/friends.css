@@ -1,0 +1,67 @@
+#friends{width:min(835px,92vw);height:min(616px,88vh)}
+#friends>header span{font-weight:650;color:#9db5ce;padding-left:17px;border-left:1px solid #fff3}
+#friends .roomPage{padding:24px;scrollbar-gutter:stable;background:radial-gradient(ellipse at top left,#163349 0%,#102435 78%)}
+#friends p{margin:10px 0;color:#b7cbdc;line-height:1.7;white-space:normal}
+#friends .roomRow{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:12px}
+#friends .pairBot button[aria-pressed=true]{color:#0a2433;background:#7beddb;font-weight:800}
+#friends .pairBot .roomRow>b{min-width:5.4em}
+#friends .pairBot .roomRow{padding:10px 2px;border-bottom:1px solid var(--line)}
+.touch-play #friends .pairBot .roomRow{padding:1px 0 4px}
+#friends .roomNick{display:flex;align-items:center;font-weight:700;gap:15px;margin-bottom:18px}
+#friends input:not([type=checkbox]),#friends textarea{min-width:0;cursor:text;resize:none;color:#fff;background:#0a1c2a;border:1px solid #6395ad66;border-radius:9px;outline:none;padding:10px 14px;font-size:16px;user-select:text;-webkit-user-select:text;touch-action:auto}
+#friends textarea:focus,#friends input:focus{border-color:#73dfce}
+#friends .roomText{display:grid;gap:8px;margin-bottom:12px;font-weight:600}
+#friends textarea{height:78px;word-break:break-all;line-height:1.4;font:13px var(--mono);white-space:pre-wrap}
+#friends .stun{display:flex;align-items:center;gap:6px;cursor:pointer;margin:18px 0 0;color:#ffe1a3}
+#friends input[type=checkbox]{width:18px;height:18px;accent-color:var(--aqua)}
+.roomGrid,.roomGames{display:grid;gap:14px;grid-template-columns:1fr 1fr}
+#friends .roomEntry{padding:20px;border-radius:15px;background:linear-gradient(125deg,#25425a,#1a3544);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.roomEntry+.roomEntry{margin-top:14px}
+.roomGrid .roomEntry{margin-top:0}
+#friends .roomEntry h2{font-size:1.2em;margin:0;display:flex;align-items:center;gap:9px;color:#81f3df}
+#friends .roomEntry .roomRow{margin:auto 0 0}
+.roomRoster{display:flex;align-items:center;gap:18px;margin-bottom:20px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.roomRoster>div{display:flex;gap:10px;align-items:center;font-size:1.18em;font-weight:700;min-width:0}
+.roomRoster>div>b{border-radius:50%;background:#5ee7d5;width:2.45em;height:2.45em;display:grid;place-items:center;color:#102435;font-size:1.05em}
+.roomRoster>div+div>b{background:var(--gold)}
+.roomRoster>div>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.roomRoster small{display:block;color:#a7bfd2;font-size:.78em}
+.roomRoster em{font-style:normal;font-family:var(--mono);font-size:.92em;margin-left:auto;color:var(--aqua)}
+.roomWait,.roomCard{min-height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;text-align:center}
+.roomWait i{width:41px;height:41px;border-radius:50%;border:3px solid #688894;border-top-color:var(--aqua);animation:roomBusy 1s linear infinite}
+@keyframes roomBusy{to{transform:rotate(360deg)}}
+.roomWait strong,.roomCard strong{color:#a5ffe8;font-size:1.35em;font-weight:700}
+#friends .roomCard h2{font-size:2.1em;margin:0;color:var(--gold)}
+.roomCard small{font-size:1em;color:#b4d1e6}
+#friends .roomGames button{min-width:0;padding:13px;justify-content:flex-start;white-space:normal;gap:12px;text-align:left}
+.roomGames i{width:2.55em;aspect-ratio:1;display:grid;place-items:center;background:#1d535c;color:var(--aqua);border-radius:9px;flex-shrink:0}
+.roomGames small{font-size:.89em;display:block;color:#a5bdd2;margin-top:5px;font-weight:500}
+.roomGames button>svg{margin-left:auto;opacity:.7;flex-shrink:0}
+#partnerHUD{position:absolute;top:calc(var(--gap) + 51px);right:var(--safe);color:#80fbe0;max-width:32%;background:#102536de;border:1px solid #7fe8d855;padding:8px 12px;border-radius:12px;font-weight:700;font-size:14px;pointer-events:auto}
+#partnerHUD.duoGame{top:var(--gap);left:var(--safe);right:auto;max-width:30%;color:#ffdb86}
+.duoRound #toolbar #sportsOpen,.duoRound #toolbar #touchMore,.duoRound #objective,.duoRound #toolbar #menu,.duoRound #toolbar #day,.duoRound #toolbar #sfx,.duoRound #toolbar #swap,.duoRound #toolbar #touchView,.duoRound .actionTools [data-do="key:KeyR"]{display:none}
+.duoRound #toolbar #openFit,.duoRound #toolbar #openFriends,.duoRound #toolbar #challengeOpen{display:none}
+.duoRound #runnerB{display:none}
+#inGame.duoRound #partnerHUD.partnerWaiting{display:block!important;position:absolute;z-index:5;top:40%;left:50%;right:auto;max-width:87%;transform:translate(-50%,-50%);background:#122332f2;border-color:#fdca77aa;font-size:clamp(14px,2.5vh,19px);padding:12px 18px;box-shadow:0 5px 20px #0209123a}
+
+.duoRound:has(#skyAim) #partnerHUD.duoGame{top:calc(var(--gap) + 86px)}
+.touch-play .duoRound:has(#skyAim) #partnerHUD.duoGame{top:calc(var(--top) + 74px)}
+.touch-play #friends .roomPage{padding:13px 15px}
+.touch-play #friends .roomEntry{padding:11px;gap:3px}
+.touch-play #friends p{line-height:1.5;margin:6px 0}
+.touch-play #friends .roomNick{margin-bottom:9px}
+.touch-play #friends .roomRow{gap:5px;margin-bottom:7px}
+.touch-play #friends .roomGrid,.touch-play #friends .roomGames{gap:7px}
+.touch-play #friends .roomGames button{padding:7px;gap:6px}
+.touch-play #friends .roomGames i{font-size:12px}
+.touch-play #friends input:not([type=checkbox]){padding:5px 9px}
+.touch-play #friends textarea{height:58px}
+.touch-play #friends .roomRoster{gap:8px;margin-bottom:9px;padding-bottom:8px;font-size:12px}
+.touch-play #partnerHUD{right:var(--right);top:calc(var(--top) + 46px);padding:6px 8px;max-width:35%;font-size:12px}
+.touch-play #partnerHUD.duoGame{left:var(--left);right:auto;top:var(--top);max-width:25%;white-space:normal;line-height:1.38}
+.touch-play .duoRound #mapbtn,.touch-play .duoRound #speed{display:none}
+.touch-play.narrow-screen #partnerHUD{font-size:11px}
+.touch-play.narrow-screen #friends .roomEntry{font-size:12px}
+.touch-play.narrow-screen #friends .roomRow button{min-height:29px;font-size:11px}
+.touch-play.narrow-screen #friends footer small{font-size:11px}
+.touch-play.narrow-screen #friends .roomCard h2{font-size:1.48em}

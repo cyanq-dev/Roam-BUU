@@ -1,0 +1,90 @@
+/* Shared window sizing uses landscape game coordinates on a turned phone. */
+#panels.studio,#panels.friends{padding:0;display:grid;place-items:center;overflow:hidden;background:#06101bd4}
+#studio,#friends{--gold:#ffcd60;--aqua:#77f3dc;--line:#a0c5e330;display:grid;grid-template-rows:auto 1fr auto;min-height:0;min-width:0;box-sizing:border-box;width:min(1130px,94vw);height:min(765px,90vh);background:#102435;border:1px solid #a0c5e34f;border-radius:22px;color:#eef6ff;box-shadow:0 27px 124px #040d16cc;overflow:hidden;font:15px/1.45 system-ui,"Microsoft Yahei",sans-serif}
+#studio header,#studio footer,#friends>header,#friends>footer{display:flex;align-items:center;gap:12px;padding:13px 18px;background:#102232;border-bottom:1px solid var(--line);min-width:0}
+#studio h1,#friends h1{color:#fbfcff;font-size:20px;font-weight:750;display:flex;align-items:center;gap:8px;white-space:nowrap;margin:0}
+#studio h1 svg,#friends h1 svg{color:var(--aqua)}
+#studio nav{display:flex;margin:auto;justify-content:center;gap:6px;flex:1;overflow:visible}
+#studio button,#friends button,#studio .fitPhoto label[for]{font-size:inherit;min-height:37px;border-radius:10px;white-space:nowrap;line-height:1.15;font-weight:650;padding:8px 14px;border:1px solid #92c1da34;background:#1b3346;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#studio button:hover,#friends button:hover{background:#29485a;border-color:#9dccdf99}
+#studio button[aria-pressed=true],#friends button[aria-pressed=true],#studio .fitPhoto label[for]{border-color:#74ebd5;color:var(--aqua);background:#204648}
+#studio .fitSave,#friends button.roomMain{background:linear-gradient(104deg,#ffd973,#ffbc49);color:#132634;border-color:transparent;font-weight:800}
+#studio .studioExit,#friends .studioExit{margin-left:auto;padding:5px;aspect-ratio:1}
+#studio footer,#friends>footer{border:0;border-top:1px solid var(--line)}
+#studio footer small,#friends>footer small{color:#b3ccde;font-size:.91em;margin-right:auto}
+.fitLayout{display:grid;grid-template-columns:42% 58%;min-height:0}
+.fitSpace{position:relative;overflow:hidden;display:grid;grid-template-rows:1fr auto;background:radial-gradient(ellipse at 52% 43%,#507085,#233f54 55%,#112634)}
+.fitSpace:before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#a6d6ef0d 1px,transparent 1px),linear-gradient(90deg,#a6d6ef0d 1px,transparent 1px);background-size:34px 34px;mask-image:linear-gradient(transparent,#000 65%)}
+.fitSpace:not(:has(.faceClose)):after{content:"";position:absolute;border-radius:100%;width:78%;height:9%;left:11%;bottom:14%;border:2px solid #85f7e36b;box-shadow:0 0 23px #4accec33,inset 0 0 30px #071726ba;pointer-events:none}
+.fitSpace:has(.faceClose):after{display:none}
+.fitBadge{position:absolute;top:16px;left:17px;z-index:2;pointer-events:none;display:grid;gap:2px;text-shadow:0 1px 4px #000}
+.fitBadge b{font-size:1.06em;color:#adffea}.fitBadge small{color:#d0e0ed}
+#fitPoint{z-index:1;min-height:0;position:relative}
+#fitPreview{display:block;width:100%;height:100%;touch-action:none;cursor:grab;position:absolute;inset:0}#fitPreview:active{cursor:grabbing}
+.fitTools{display:flex;gap:8px;align-items:center;justify-content:center;padding:0 0 14px;z-index:1}
+#studio .fitTools button{background:#102233cf}
+#studio .fitCenter{min-width:9em}
+.fitPage,.roomPage{min-width:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#406379 transparent}
+.fitOptions{padding:19px 22px 24px}
+.fitGroup{display:grid;gap:9px;margin:0 0 17px}
+.fitGroup strong{font-size:.94em;color:#bacfe0}
+.fitChips,.fitPalette,.fitSets{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.fitSets{margin-bottom:20px}
+.fitShelf{border-top:1px solid var(--line);padding-top:10px;margin-top:14px}
+.fitShelf summary{cursor:pointer;font-size:.95em;color:#89edda;padding:7px 0;font-weight:700}
+.fitShelf p{line-height:1.55;font-size:.91em;color:#b6ccdc;margin:.35em 0 .8em}
+.fitShelf .fitSets{gap:10px;margin-bottom:4px}
+.fitSlot{display:flex;align-items:center;gap:3px}
+#studio .fitSlot button{white-space:nowrap}
+#studio .fitSlot button+button{color:#ffc978;padding:7px;border-color:transparent;background:#71371a29}
+#studio .fitSets button{font-size:.9em;padding:7px 9px}
+.fitSets i{height:15px;width:15px;background:linear-gradient(124deg,var(--a) 50%,var(--b) 51%);border-radius:50%;box-shadow:0 0 0 1px #fff4}
+#studio .fitPalette{gap:10px}
+#studio .fitPalette button{width:30px;min-height:0;height:30px;padding:0;border-radius:50%;border:1px solid #ffffff57;background:var(--chip);color:#fff}
+#studio .fitPalette [aria-pressed=true]{outline:2px solid var(--aqua);outline-offset:2px}
+#studio .fitPalette svg{filter:drop-shadow(0 1px 1px #000);stroke-width:3}
+.fitRange{display:grid;grid-template-columns:6em 1fr 2.2em;align-items:center;gap:14px;min-height:34px;padding:4px 0;font-size:.97em}
+.fitRange input{margin:0;width:100%;min-width:0;accent-color:var(--aqua);height:27px;touch-action:none;cursor:ew-resize}
+.fitRange output{text-align:right;font:700 1em var(--mono);color:var(--aqua)}
+.fitOptions section{padding-top:10px;border-top:1px solid var(--line)}
+.fitOptions p{font-size:.96em;color:#ccdeec;line-height:1.62;white-space:normal;margin:0 0 13px}
+.cropRow{display:grid;grid-template-columns:36% 1fr;gap:16px;align-items:center;margin:18px 0}
+.cropRow .fitRange{grid-template-columns:2.3em 1fr 2.2em;gap:8px}
+#cropPad{position:relative;border-radius:14px;overflow:hidden;cursor:move;touch-action:none}
+#faceCrop{width:100%;height:auto;display:block}
+#cropPad i{position:absolute;inset:2%;border:1px dashed #ffeead;border-radius:50%;box-shadow:0 0 0 100px #061423a1}
+#cropPad i:before{content:"";position:absolute;top:39%;left:10%;right:10%;border-top:1px dashed #fff}
+#toolbar #openFit,#toolbar #openFriends{padding:0 12px;gap:6px;color:#e9f3ff}
+.withSport #toolbar #openFit,.withSport #toolbar #openFriends,#inGame[data-mode=table] #openFit,#inGame[data-mode=table] #openFriends{display:none}
+#toolbar #openFriends.active{color:#74ffdd;border-color:#5bdac1}
+@media(max-width:1280px){#toolbar #openFit kbd,#toolbar #openFriends kbd{display:none}}
+@media(max-width:1100px){#toolbar :is(#openFit,#openFriends) .icon{display:none}}
+.touch-play #toolbar #openFit,.touch-play #toolbar #openFriends{padding:0 10px}
+.touch-play #toolbar :is(#openFit,#openFriends) .icon{display:none}
+.touch-play #studio,.touch-play #friends{width:calc(100vw - var(--left) - var(--right));height:calc(100vh - var(--top) - var(--bottom));border-radius:15px;font-size:13px}
+.touch-play :is(#studio header,#studio footer,#friends>header,#friends>footer){padding:6px 11px;gap:7px}
+.touch-play :is(#studio,#friends) h1{font-size:16px}
+.touch-play #studio button,.touch-play #friends button,.touch-play #studio .fitPhoto label[for]{font-size:13px;min-height:32px;padding:6px 10px;border-radius:8px}
+.touch-play #studio nav{gap:5px}
+.touch-play #studio .fitPalette button{height:27px;width:27px;min-height:0;padding:0}
+.touch-play #studio .fitPalette{gap:8px}
+.touch-play .fitOptions{padding:12px 14px 19px}
+.touch-play .fitGroup{margin-bottom:12px;gap:6px}
+.touch-play .fitTools{padding-bottom:7px;gap:5px}
+.touch-play .fitBadge{top:8px;left:10px;font-size:11px}
+.touch-play .fitRange{padding:1px 0;min-height:32px}
+.touch-play .fitLayout{grid-template-columns:39% 61%}
+.touch-play .cropRow{gap:9px;margin:10px 0}
+.touch-play .fitChips,.touch-play .fitSets{gap:5px}
+.touch-play .fitSets{margin-bottom:10px}
+.touch-play.narrow-screen #toolbar #openFit,.touch-play.narrow-screen #toolbar #openFriends{padding:0 6px}
+.touch-play.narrow-screen :is(#studio,#friends) h1{font-size:14px}
+.touch-play.narrow-screen :is(#studio,#friends) h1 svg{display:none}
+.touch-play.narrow-screen #studio button,.touch-play.narrow-screen #friends button{font-size:12px;padding:5px 7px}
+.touch-play.narrow-screen #studio .fitCenter{min-width:6em}
+.touch-play.narrow-screen .fitBadge small{display:none}
+.touch-play.narrow-screen #studio nav{gap:3px}
+.touch-play.narrow-screen #studio .studioExit{padding:3px}
+.touch-play.narrow-screen #studio .fitOptions{padding:10px}
+.touch-play.narrow-screen #studio .fitRange{gap:6px}
+@media(max-height:550px){html:not(.touch-play) #studio,html:not(.touch-play) #friends{font-size:13px;height:95vh}}

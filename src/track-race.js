@@ -1,4 +1,5 @@
 import {EventScene,lightPaint,movePlayer,scoreBest} from './sports-base.js'
+import {PairRace} from './pair-race.js'
 import {RaceSim,trackKey} from './sports-plan.js'
 import {group,Sculpt} from './sculpt.js'
 import {pose} from './people.js'
@@ -74,7 +75,7 @@ export class TrackRace extends EventScene{
    this.sim=new RaceSim(course,type,difficulty)
    this.retry={kind:this.kind,venue:course.index,mode:this.sim.mode.id,difficulty:this.sim.difficulty}
    this.keyName=trackKey(g.plan,course.index,type,this.sim.difficulty)
-   this.opponents=[0,1].map(i=>raceOpponent(this,i))
+   this.opponents=g.duo?.match?[]:[0,1].map(i=>raceOpponent(this,i))
    if(this.sim.battle){
       this.sim.trimSide=bikeBounds(course,this.sim.edge,g.space)
       this.modeName=rideModes.find(x=>x.id===this.sim.difficulty).label
@@ -94,7 +95,12 @@ export class TrackRace extends EventScene{
    makeMarkers(this)
    this.update(0,{})
  }
+ pairStart(m){return new PairRace(m)}
  key(code){
+    if(this.duel){
+       if(this.sim.battle&&['KeyQ','KeyE'].includes(code)&&this.duel.button(code))this.game.audio.noise(1400,.22,.154)
+       return
+    }
     if((code==='KeyQ'||code==='KeyE')&&this.sim.kick(code==='KeyQ'?-1:1)){
        this.game.audio.noise(1400,.22,.154)
     }
@@ -102,7 +108,8 @@ export class TrackRace extends EventScene{
  update(dt,input){
    const g=this.game,sim=this.sim,c=this.course
    const old=sim.chime,hits=sim.hits,b=sim.battle,serial=b?.serial
-   if(!sim.finished)sim.advance(dt,input)
+   if(this.duel)this.duel.advance(dt,input)
+   else if(!sim.finished)sim.advance(dt,input)
    if(b&&serial!==b.serial){
       if(b.signal==='warning')g.audio.tone(760,488,.14,.15)
       else if(['hit','land','counter'].includes(b.signal)){
@@ -180,7 +187,7 @@ export class TrackRace extends EventScene{
          if(o.v)riderPose({hero:a,space:g.space},o.v,r.kick)
       }
    }
-   if(this.after>.62)this.done=true
+   if(!this.duel&&this.after>.62)this.done=true
  }
  camera(){
     const {game:g,sim,course:c}=this,v=g.player.ride

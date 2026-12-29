@@ -194,8 +194,8 @@ export class RaceSim{
       }
       if(p.hit!==null)this.split++
    }
-   if(this.battle)battleStep(this,dt)
-   else for(const [i,r] of this.rivals.entries()){
+   if(this.battle&&!this.paired)battleStep(this,dt)
+   else if(!this.paired)for(const [i,r] of this.rivals.entries()){
       if(r.finish)continue
       const u=r.m/length
       const target=speed*(r.pace+.072*Math.sin(u*12+i*4)+.07*(u>.78))

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {PairShuttle} from './pair-shuttle.js'
 import {ShuttleMatch,courtSize,shuttleAt} from './shuttle.js'
 import {EventScene,hoop,basic,movePlayer,scoreBest} from './sports-base.js'
 import {group,Sculpt,discard} from './sculpt.js'
@@ -144,12 +145,13 @@ function armStroke(a,frame,v,side,match){
 }
 export class Badminton extends EventScene{
  constructor(g,court){
+    if(g.duo?.match&&!g.duo.host)court={...court,angle:court.angle+PI}
     super(g,'badminton','羽毛球单打',court)
     this.retry={kind:'badminton',venue:court.index}
     this.match=new ShuttleMatch()
     this.match.frameAngle=court.angle
     kit(this.root,court.native)
-    this.opponent=this.athlete(133)
+    this.opponent=this.athlete(133,g.duo?.match?g.duo.peerStyle:null)
     this.rackets=[racket(g.hero,0xffae24),racket(this.opponent.model,0x2aaff2)]
     this.shuttle=birdie(this.root)
     this.drop=hoop(this.root,.42,.049,0x46ffe6,.96)
@@ -169,17 +171,18 @@ export class Badminton extends EventScene{
     })
     this.update(0,{})
  }
+ pairStart(m){return this.duel=new PairShuttle(m)}
  outfit(){
     discard(this.rackets[0])
     this.rackets[0]=racket(this.game.hero,0xffae24)
  }
  key(code){
     const shot=({KeyQ:'smash',KeyE:'drop',Space:'clear',Enter:'clear'})[code]
-    if(shot)this.match.command(shot)
+    if(shot){if(this.duel)this.duel.button(shot);else this.match.command(shot)}
  }
  update(dt,input){
     const m=this.match,g=this.game
-    const event=m.update(dt,input)
+    const event=this.duel?this.duel.advance(dt,input):m.update(dt,input)
     if(event==='end')this.done=true
     else if(event==='win')g.audio.success()
     else if(event==='loss')g.audio.tone(325,154,.18,.092)

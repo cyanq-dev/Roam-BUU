@@ -31,19 +31,24 @@ export async function travelToRobots(g){
  }
  startMatch(g)
 }
-function play(g,penalties){
+export function openRobotGame(g,penalties){
+ if(g.duo?.connected&&!g.duo.opening&&!penalties){
+    const {size,duration,home,away}=g.robotOptions
+    g.duo.propose({kind:'robot',size,duration,home:g.duo.host?home:away,away:g.duo.host?away:home})
+    return
+ }
  const r=g.room
  if(!r?.g.match||!g.robotOptions)return
  const options={...g.robotOptions}
  const restore=r.match?.restore||{yaw:g.cam.yaw,pitch:g.cam.pitch}
  const game={...options,active:true,done:false,restore,camera:0,
-    ...(penalties?{k:0,i:0,shot:null,history:[],scored:0,status:'等待射门'}:{sim:createSoccer(options)})}
+    ...(penalties?{k:0,i:0,shot:null,history:[],scored:0,status:'等待射门'}:{sim:createSoccer({...options,paired:!!g.duo?.match&&g.duo.host})})}
  r.match=game
  changeRoster(r.g,game)
  g.ui.close()
  g.ui.notes.replaceChildren()
 }
-function exit(g,pick=false){
+export function closeRobotGame(g,pick=false){
  const r=g.room
  if(r?.match){
     Object.assign(g.cam,r.match.restore)
@@ -60,15 +65,16 @@ function finishReview(g){
  g.panelDirty=true
 }
 export function robotButton(g,id){
- if(id==='travel'){void travelToRobots(g);return}
+ if(id==='travel'){if(g.duo?.connected)g.duo.open('robot');else void travelToRobots(g);return}
+ if(g.duo?.match&&['pause','exit','pick','again'].includes(id)){g.duo.open('match');return}
  if(!g.room?.g.match)return
  switch(id){
-    case 'start':play(g,false);break
-    case 'practice':play(g,true);break
-    case 'again':play(g,!g.room.match.sim);break
-    case 'pick':exit(g,true);break
+    case 'start':openRobotGame(g,false);break
+    case 'practice':openRobotGame(g,true);break
+    case 'again':openRobotGame(g,!g.room.match.sim);break
+    case 'pick':closeRobotGame(g,true);break
     case 'resume':g.ui.close();break
-    case 'exit':exit(g);break
+    case 'exit':closeRobotGame(g);break
     case 'pause':pauseMatch(g);break
     case 'review':if(beginReview(g.room.match))g.ui.close();break
     case 'endReview':finishReview(g);break
@@ -84,18 +90,18 @@ export function robotButton(g,id){
 }
 export function robotPanelKey(g,code){
  if(g.panel==='robotSetup'){
-    if(code==='Enter'||code==='Space')play(g,false)
+    if(code==='Enter'||code==='Space')openRobotGame(g,false)
     if(code==='Digit1'||code==='Digit2')robotButton(g,code==='Digit1'?'size3':'size5')
-    if(code==='Digit3')play(g,true)
+    if(code==='Digit3')openRobotGame(g,true)
     if(code==='Escape'||code==='Backspace')g.ui.close()
     return
  }
  const s=g.room?.match
  if(!s)return
  if(code==='KeyP'&&s.goalClip){robotButton(g,'review');return}
- if(code==='KeyR'||s.done&&code==='Enter')play(g,!s.sim)
- else if(code==='Backspace'||code==='Escape'&&s.done)exit(g)
- else if(code==='KeyF')exit(g,true)
+ if(code==='KeyR'||s.done&&code==='Enter')openRobotGame(g,!s.sim)
+ else if(code==='Backspace'||code==='Escape'&&s.done)closeRobotGame(g)
+ else if(code==='KeyF')closeRobotGame(g,true)
  else if(code==='Escape'||code==='Enter')g.ui.close()
 }
 function controls(g){
@@ -111,10 +117,11 @@ export function matchKey(g,code){
     if(['Escape','Backspace','Space','KeyP','Enter'].includes(code))finishReview(g)
     return
  }
- if(code==='Backspace'){exit(g);return}
+ if(code==='Backspace'){if(s.duel)g.duo.open('match');else closeRobotGame(g);return}
  if(code==='Escape'){pauseMatch(g);return}
  if(s.sim){
     if(code==='KeyV')s.camera=1-s.camera
+    else if(s.duel)s.duel.action(code,true,controls(g))
     else soccerInput(s.sim,code,true,controls(g))
     return
  }
@@ -128,7 +135,8 @@ export function matchKey(g,code){
 }
 export function releaseMatch(g,code){
  const sim=g.room?.match?.sim
- if(sim)soccerInput(sim,code,false,controls(g))
+ if(g.room?.match?.duel)g.room.match.duel.action(code,false,controls(g))
+ else if(sim)soccerInput(sim,code,false,controls(g))
 }
 export function cancelStrike(g){
  const sim=g.room?.match?.sim
@@ -152,8 +160,11 @@ export function matchTick(g,dt){
  if(s.done)return
  if(s.sim){
     const m=s.sim
-    advanceSoccer(m,dt,controls(g))
-    recordAction(s)
+    if(s.duel)s.duel.advance(dt,controls(g))
+    else{
+       advanceSoccer(m,dt,controls(g))
+       recordAction(s)
+    }
     for(const e of m.events){
        if(e.event==='goal')g.audio.success()
        if(e.event==='pass'||e.event==='shot')g.audio.noise(e.event==='shot'?283:380,.124,.107)
@@ -161,7 +172,7 @@ export function matchTick(g,dt){
        if(e.event==='switch')g.audio.click()
     }
     m.events.length=0
-    if(m.phase==='done')endGame(g,s)
+    if(m.phase==='done'){if(s.duel)s.duel.complete();else endGame(g,s)}
     return
  }
  if(!s.shot)return

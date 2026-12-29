@@ -136,7 +136,7 @@ function baseMap(p){
  return m
 }
 function drawPath(c,pts,project){
- if(pts.length<2)return
+ if(!pts||pts.length<2)return
  c.lineCap='round';c.lineJoin='round'
  c.beginPath()
  for(const [i,pt] of pts.entries()){
@@ -219,6 +219,10 @@ export class CampusMap{
          const a=point(r,true)
          if(a)dot(c,a.x,a.z,5.34,i?'#78bcff':'#ff9b61',ink,1.54)
       }
+   }
+   if(G.duo?.peer&&!G.room&&G.duo.peer.r===String(G.plan.index)&&!G.duo.match?.ownsActors){
+     const a=point(G.duo.peer,true)
+     if(a){dot(c,a.x,a.z,8.3,'#69ffde',ink,1.8);text(c,'友',a.x,a.z,10)}
    }
    if(G.activeStop){
       const a=point(G.activeStop,true)

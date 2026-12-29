@@ -1,9 +1,10 @@
+import {PitchDuel} from './pair-pitch.js'
 import {TrackRace} from './track-race.js'
 import {Badminton} from './badminton.js'
 import {Shootout} from './shootout.js'
 import {modes,nearBadminton} from './sports-plan.js'
 import {dist,local,rotate} from './math.js'
-import {spawnVehicle,refreshVehicle} from './vehicles.js'
+import {spawnVehicle,refreshVehicle,equipRide} from './vehicles.js'
 import {movePlayer} from './sports-base.js'
 import {definition} from './challenge-plan.js'
 import {createChallenge} from './open-world.js'
@@ -54,6 +55,7 @@ export function positionForRace(g,at,mode){
  }
  Object.assign(v,at,{speed:0,steer:0,braking:false})
  v.root.visible=true
+ equipRide(v,g.stage,g.style?.[mode])
  g.player.ride=v
  space.setVehicles(cars,v)
  refreshVehicle(v,0)
@@ -91,8 +93,9 @@ function clearVenue(g,kind,field,mode){
 }
 export function beginEvent(g,{kind,venue=0,mode=g.player.ride?.type||'foot',difficulty='duel'}){
  if(!g.world||g.busy)return
+ if(g.duo?.connected&&!g.duo.opening){g.duo.propose({kind,venue,mode,difficulty});return}
  const {courses,courts}=g.world.sports
- const field=kind==='track'?courses[venue]:kind==='shootout'?g.world.pitches[venue]:kind==='badminton'?courts[venue]:null
+ const field=kind==='track'?courses[venue]:['football','shootout'].includes(kind)?g.world.pitches[venue]:kind==='badminton'?courts[venue]:null
  const challenge=definition(kind)
  if(!challenge&&(!field||!modes.some(m=>m.id===mode)))return
  g.ui.close()
@@ -110,6 +113,8 @@ export function beginEvent(g,{kind,venue=0,mode=g.player.ride?.type||'foot',diff
  if(kind==='track'){
    positionForRace(g,field.start,mode)
    g.sport=new TrackRace(g,field,mode,difficulty)
+ }else if(kind==='football'&&g.duo?.match){
+   g.sport=new PitchDuel(g,field)
  }else if(kind==='shootout'){
    field.ball.reset(true)
    g.teleport(field.ball.spawn)

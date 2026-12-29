@@ -1,0 +1,306 @@
+import {SharedPitches} from './pair-pitch.js'
+import {PeerWire,codeIn,lanURL} from './peer-wire.js'
+import {Partner,nickname,snapshot,readPose,meet,rendezvous,friendArrow,place} from './partner.js'
+import {styleOf} from './style-book.js'
+import {CAMPUSES} from './places.js'
+import {friendPanel} from './friend-ui.js'
+import {PairMatch,requestFor,roundTitle} from './paired.js'
+
+const sayings=['跟我来','等我一下','去操场吧','来合个影','漂亮！','再来一局','我到啦','一起找星片']
+const now=()=>performance.now()
+const key='roam-buu-nickname'
+const saved=()=>{try{return localStorage.getItem(key)||''}catch{return ''}}
+export class Duo{
+ constructor(g){
+    this.g=g;g.duo=this
+    this.net=new PeerWire((type,data)=>this.transport(type,data))
+    this.connected=false;this.name=saved()?nickname(saved()):'';this.peerName='好友'
+    this.last=0;this.ping=0;this.sent=0;this.seq=0;this.seen=-1
+    this.sayings=sayings;this.preset={};this.wins=[0,0]
+    this.lan=lanURL(location)
+    this.notice='';this.dialog='';this.epoch=0;this.onSite=false
+    const t=document.createElement('button')
+    t.id='partnerHUD';t.hidden=true;t.dataset.do='friends'
+    document.getElementById('inGame').append(t)
+    this.badge=t
+    window.addEventListener('pagehide',()=>this.stop(true))
+    document.addEventListener('visibilitychange',()=>{
+       if(this.match&&document.hidden&&!this.match.localPause)this.open('match')
+    })
+ }
+ get host(){return this.net.host}
+ get slot(){return this.host?0:1}
+ get ui(){return this.g.ui}
+ get peer(){return this.actor?.latest}
+ get playing(){return this.connected&&this.match?.active}
+ start(){
+   const hash=codeIn(location.hash)
+   if(hash&&hash.startsWith('BUU2A')){
+      this.importCode=hash
+      try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+      this.open('accept')
+   }else if(this.lan){this.open('lan');this.net.lan()}
+ }
+ open(page){
+    const g=this.g
+    if(g.room?.match&&!this.match){g.note('请先结束当前机器人比赛');return}
+    if(g.inPhoto)g.stopPhoto()
+    if(this.match&&this.match.active)this.match.pause(true)
+    if(g.panel!=='friends')this.ui.pause('friends')
+    this.dialog=page||(this.pending?'invite':this.match?'match':this.connected?'connected':this.ticket?'ticket':this.net.kind?'wait':'home')
+    friendPanel(this)
+ }
+ refresh(){if(this.g.panel==='friends')friendPanel(this)}
+ rename(input){
+    this.name=nickname(input)
+    try{localStorage.setItem(key,this.name)}catch{}
+    this.introduce()
+ }
+ introduce(){
+    if(this.net.ready)this.send({t:'identity',name:this.name|| (this.host?'领队':'搭档'),style:styleOf(this.g.style)})
+ }
+ send(data,fast=false){return this.net.send(data,fast)}
+ transport(type,data){
+    const g=this.g
+    if(type==='seat'){
+       this.notice=data?'你是房主，等待好友加入':'已找到房间'
+       this.dialog='wait';this.refresh()
+    }else if(type==='open'){
+       this.epoch++;this.notice='正在与好友同步…'
+       this.dialog='wait';this.refresh()
+       this.last=now();this.lastHello=0;this.sent=0;this.seen=-1
+       this.hello()
+    }else if(type==='end'){
+       this.clear()
+       this.notice=data;this.dialog='home'
+       if(g.panel==='friends')this.refresh()
+       else g.note('联机已结束',data,'friends')
+    }else if(type==='packet')this.packet(data)
+ }
+ hello(){
+    this.lastHello=now()
+    this.send({t:'hello',v:2,campus:this.g.plan.index,light:this.g.settings.light,name:this.name||(this.host?'领队':'搭档'),style:styleOf(this.g.style)})
+ }
+ identity(p){
+    const name=nickname(p.name),style=styleOf(p.style)
+    if(this.actor&&name===this.peerName&&JSON.stringify(style)===JSON.stringify(this.peerStyle))return
+    this.peerName=name;this.peerStyle=style
+    const latest=this.peer
+    this.actor?.dispose()
+    this.actor=new Partner(this.g,name,style)
+    if(latest)this.actor.push(latest)
+ }
+ async sync(p){
+    const g=this.g,ticket=this.epoch
+    if(this.connecting||this.connected||g.busy)return
+    this.connecting=true
+    this.identity(p)
+    if(!this.host){
+       g.cancelActivity()
+       if(g.room)g.leaveRoom(false,true)
+       if(g.plan.index!==p.campus)await g.visit(p.campus)
+       if(ticket!==this.epoch)return
+       if(g.plan.index!==p.campus){this.net.stop('校区加载失败');return}
+       if(Number.isInteger(p.light)&&p.light>=0&&p.light<=3)g.setLight(p.light)
+       this.onSite=false
+    }
+    this.fields=new SharedPitches(this)
+    this.connected=true;this.connecting=false;this.ticket='';this.importCode=''
+    this.notice='';this.dialog='connected';this.seq=0;this.wins=[0,0]
+    this.send({t:'ready'})
+    this.sendPose()
+    if(g.panel==='friends')this.ui.close()
+    g.note(this.peerName+' 已加入',(this.ui.touch?'点联机':'F2')+' · 邀请比赛、集合或换校区','friends')
+ }
+ packet(p){
+    const g=this.g
+    this.last=now()
+    if(p.t==='hello'){
+       if(p.v!==2||!Number.isInteger(p.campus)||!CAMPUSES[p.campus]){this.net.stop('版本不一致，请双方刷新到最新版');return}
+       if(!this.connected){
+          if(!this.gotHello)this.hello()
+          this.gotHello=true
+          this.sync(p).catch(()=>this.net.stop('同步校区失败，请重新连接'))
+       }else this.send({t:'ready'})
+       return
+    }
+    if(p.t==='ready'){this.gotReady=true;return}
+    if(p.t==='ping'){if(Number.isFinite(p.at))this.send({t:'pong',at:p.at});return}
+    if(p.t==='pong'){
+       if(p.at===this.pingAt)this.ping=Math.round(Math.max(0,now()-this.pingAt))
+       return
+    }
+    if(!this.connected)return
+    if(p.t==='field'){this.fields?.receive(p);return}
+    if(p.t==='identity'){
+       this.nextIdentity={name:nickname(p.name),style:styleOf(p.style)}
+    }else if(p.t==='move'&&Number.isSafeInteger(p.n)&&p.n>this.seen){
+       const pose=readPose(p)
+       if(!pose)return
+       this.seen=p.n;this.actor.push(pose)
+       if(!this.host&&!this.onSite&&!g.busy&&!this.match&&pose.r===place(g)){
+          this.onSite=meet(g,pose)
+       }else if(!this.host&&this.separate&&!this.match&&!this.opening&&!g.busy){
+          this.separate=false
+          if(!g.player.ride&&pose.r===place(g)&&Math.hypot(g.player.x-pose.x,g.player.z-pose.z)<1.2)meet(g,pose)
+       }
+    }else if(p.t==='say'&&Number.isInteger(p.i)&&sayings[p.i]&&(!this.heard||now()-this.heard>630)){
+       this.heard=now();g.note(this.peerName,sayings[p.i],'friends')
+    }else if(p.t==='invite'){
+       const offer=requestFor(g,p.data)
+       if(!offer||this.pending||this.match||g.busy||g.room?.match||g.inPhoto||g.panel==='studio'||g.panel==='board'||this.opening||
+         typeof p.id!=='string'||!/^[AB]\d{1,10}$/.test(p.id)){
+          this.send({t:'decline',id:typeof p.id==='string'?p.id.slice(0,11):''});return
+       }
+       this.pending={id:p.id,data:offer,mine:false,at:now()}
+       this.result=null;this.notice='';this.open('invite')
+    }else if(p.t==='decline'&&this.pending&&this.pending.id===p.id){
+       this.pending=null;this.notice='邀请已结束，可以重新邀请';this.dialog='connected';this.refresh()
+    }else if(p.t==='accept'&&this.pending?.mine&&this.pending.id===p.id){
+       this.launch(this.pending)
+    }else if(p.t==='loaded'&&p.id===this.session){
+       this.remoteLoaded=true;this.go()
+    }else if(p.t==='go'&&!this.host&&p.id===this.session&&this.localLoaded&&!this.running){
+       if(this.match&&!this.match.layout(p.layout)){this.fail('场地不一致，请重新邀请');return}
+       this.begin()
+    }else if(p.t==='abort'&&p.id===this.session&&this.session){
+       this.end('好友退出了本局')
+    }else if(p.t==='match'&&this.match&&p.id===this.session){
+       this.match.receive(p)
+    }
+ }
+ moveToFriend(guide=false){
+    const g=this.g,p=this.peer
+    if(!p||this.match||g.busy)return
+    this.ui.close()
+    if(!rendezvous(g,p,guide))g.note('此处不方便集合','请结束当前任务，或让好友先走到附近空地')
+ }
+ say(i){
+    if(this.connected&&sayings[i]){this.send({t:'say',i});this.ui.close();this.g.note('我',sayings[i],'friends')}
+ }
+ propose(data){
+    const option=requestFor(this.g,data)
+    if(!this.connected||!option||this.match||this.pending||this.opening)return false
+    const id=(this.host?'A':'B')+(++this.seq)
+    this.pending={id,data:option,mine:true,at:now()}
+    this.result=null;this.notice=''
+    this.open('invite')
+    this.send({t:'invite',data:option,id})
+    return true
+ }
+ reply(yes){
+    const p=this.pending
+    if(!p)return
+    if(!yes){
+       this.send({t:'decline',id:p.id})
+       this.pending=null;this.notice='';this.open('connected')
+    }else if(!p.mine){
+       this.send({t:'accept',id:p.id})
+       this.launch(p)
+    }
+ }
+ async launch(p){
+    const g=this.g,option=p.data
+    this.pending=null;this.session=p.id;this.opening=true;this.running=false
+    this.remoteLoaded=false;this.localLoaded=false;this.started=now()
+    try{
+       if(g.panel)this.ui.close()
+       g.cancelActivity()
+       if(g.inPhoto)g.stopPhoto()
+       if(g.room)g.leaveRoom(false,true)
+       if(g.plan.index!==option.campus||option.kind==='travel')await g.visit(option.campus)
+       if(this.session!==p.id)return
+       if(option.campus!==g.plan.index)throw Error('campus load')
+       if(option.kind!=='travel'){
+          this.match=new PairMatch(this,option)
+          await this.match.prepare()
+          if(this.session!==p.id)return
+       }
+       this.notice='正在等待好友准备…';this.open('loading')
+       this.localLoaded=true;this.send({t:'loaded',id:p.id});this.go()
+    }catch(e){if(window.dev)console.error(e);this.fail('双方未能载入同一场地，请重新选择')}
+ }
+ go(){
+    if(!this.host||!this.localLoaded||!this.remoteLoaded||this.running)return
+    this.send({t:'go',id:this.session,layout:this.match?.layout()})
+    this.begin()
+ }
+ begin(){
+    this.running=true;this.opening=false;this.notice=''
+    this.ui.close()
+    if(this.match)this.match.begin()
+    else{
+       this.session=null;this.onSite=false;this.sendPose()
+       this.g.note('一起出发',this.g.plan.name+'校区','friends')
+    }
+ }
+ fail(message='已结束本局'){
+    if(this.session)this.send({t:'abort',id:this.session})
+    this.end(message)
+ }
+ end(message='',summary=null){
+    const g=this.g,match=this.match
+    this.match=null;this.opening=false;this.session=null;this.running=false
+    this.localLoaded=this.remoteLoaded=false
+    if(match){match.dispose();this.separate=true}
+    if(g.panel==='friends')this.ui.close()
+    if(summary){
+       this.result=summary
+       if(summary.winner===0||summary.winner===1)this.wins[summary.winner]++
+       this.open('result')
+    }else if(message)g.note(message,'已回到校园漫游','friends')
+ }
+ clear(){
+    this.epoch++
+    this.connected=this.connecting=this.gotHello=this.gotReady=false
+    if(this.match||this.opening)this.end()
+    this.nextIdentity=null;this.separate=false
+    this.lastIdentity=0;this.ping=0;this.pingAt=0
+    this.pending=this.result=this.ticket=this.importCode=null
+    this.actor?.dispose();this.actor=null;this.fields=null
+    this.badge.hidden=true
+    document.getElementById('openFriends')?.classList.remove('active')
+    document.getElementById('inGame')?.classList.remove('duoRound')
+ }
+ stop(silent=false){
+    this.net.stop('',true);this.clear()
+    if(!silent){this.ui.close();this.g.note('已返回单人漫游')}
+ }
+ sendPose(){
+    this.sent=now()
+    this.send({t:'move',n:++this.motion,...snapshot(this.g)},true)
+ }
+ motion=0
+ tick(dt){
+    if(!this.net.ready)return
+    const t=now(),g=this.g
+    if(t-this.last>23000||this.net.disconnectedAt&&t-this.net.disconnectedAt>11500){
+       this.net.stop('长时间未收到好友消息，已恢复单人');return
+    }
+    if(!this.gotReady&&t-this.lastHello>1100)this.hello()
+    if(!this.pingAt||t-this.pingAt>2400){
+       this.pingAt=t;this.send({t:'ping',at:t})
+    }
+    if(!this.connected||g.busy)return
+    if(this.pending&&t-this.pending.at>60000)this.reply(false)
+    if(this.opening&&t-this.started>50000){this.fail('等待好友超时');return}
+    const m=this.match
+    if(!m&&this.nextIdentity&&(!this.lastIdentity||t-this.lastIdentity>440)){
+       this.lastIdentity=t;this.identity(this.nextIdentity);this.nextIdentity=null
+       if(this.dialog==='connected')this.refresh()
+    }
+    if(!m)this.fields?.tick(dt)
+    if(m?.active)m.tick(dt)
+    if(t-this.sent>(g.panel?370:56)&&(!m?.ownsActors||t-this.sent>450))this.sendPose()
+    this.actor?.tick(Math.min(.15,dt),!!m?.ownsActors)
+    if(this.lastBadge&&t-this.lastBadge<95)return
+    this.lastBadge=t
+    const btn=document.getElementById('openFriends')
+    btn.classList.add('active')
+    this.badge.hidden=!!(g.inPhoto||g.noHud||g.flying||g.room?.match&&!m)
+    this.badge.classList.toggle('duoGame',!!m)
+    this.badge.classList.toggle('partnerWaiting',!!(m?.remotePause||m?.localFinal!=null))
+    const text=m?m.status():this.peerName+'　'+friendArrow(g,this.peer)+'　‹ 联机'
+    if(this.badge.textContent!==text)this.badge.textContent=text
+ }
+}

@@ -98,7 +98,7 @@ export function challengeHUD(ui,s,el){
       '<div class="actionTools"><button aria-label="暂停挑战" data-do="challenges">'+I('pause',17)+'</button>'+
       '<button aria-label="重新挑战" data-do="key:KeyR">'+I('repeat',18)+'</button>'+
       '<button aria-label="退出挑战" data-do="key:Escape">'+I('close',19)+'</button></div>'+
-      (!ui.touch?'<div class="actionKeys">'+m.keys+'　·　R 重来　Esc 退出</div>':'')
+      (!ui.touch?'<div class="actionKeys">'+m.keys+(ui.G.duo?.match?'　·　Esc 双人暂停':'　·　R 重来　Esc 退出')+'</div>':'')
  }
  const h=s.hud(),count=s.clock<0
  paint('actionLeft',h.a);paint('actionRight',h.b)

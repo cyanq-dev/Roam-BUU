@@ -1,4 +1,7 @@
 import * as T from 'three'
+import {addKit} from './garage.js'
+import {rideStyle,paints} from './style-book.js'
+import {discard} from './sculpt.js'
 import {Sculpt,bodyMaterial,group} from './sculpt.js'
 import {shadowShape} from './people.js'
 import {labelTexture,v3,radialTexture,decalMat} from './geometry.js'
@@ -118,18 +121,33 @@ function scooter(v){
  a.finish(root,mat)
  v.shadow=shadowShape(1.45,2.91,.86)
 }
-export function spawnVehicle(o,parent,stage,traffic=false){
+export function spawnVehicle(o,parent,stage,traffic=false,style=null){
  const v={...o,home:{...o},root:group(parent),wheels:[],mat:bodyMaterial(),speed:0,steer:0}
+ v.stock=o.color??0x277b9d
+ v.paint=JSON.stringify(rideStyle(style))
+ v.color=paints[style?.paint]??v.stock
  v.label=v.type==='car'?'两厢车':v.type==='bicycle'?'自行车':'电动车'
  if(v.type==='car')car(v,stage,traffic)
  else if(v.type==='bicycle'){
     bicycle(v)
     v.shadow=shadowShape(1.17,2.87,.73)
  }else scooter(v)
+ if(style&&!traffic)addKit(v,rideStyle(style))
  v.shadow.position.y=.029
  v.root.add(v.shadow)
  refreshVehicle(v,0)
  return v
+}
+// Preserve the parking slot, collision identity and wheel phase when changing kits.
+export function equipRide(v,stage,options){
+ if(!v||v.paint===JSON.stringify(rideStyle(options)))return
+ const model=spawnVehicle({x:v.x,z:v.z,yaw:v.yaw,type:v.type,color:v.stock},v.root.parent,stage,false,options)
+ for(const [i,w] of model.wheels.entries())w.spin.rotation.x=v.wheels[i].spin.rotation.x
+ model.root.visible=v.root.visible
+ discard(v.root)
+ for(const key of ['root','mat','wheels','shadow','paint','color','label','brakeM','crank','bars','pedals'])
+    if(model[key]!==undefined)v[key]=model[key]
+ refreshVehicle(v,0)
 }
 export function refreshVehicle(v,dt){
  v.root.position.set(v.x,.056,v.z)
