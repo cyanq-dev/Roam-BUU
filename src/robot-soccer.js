@@ -1,12 +1,12 @@
 // A deterministic, metre-based small-sided game. There is no dependency
 // on the scene, input devices or a particular display frame rate.
 import {clamp,dist,lerp,wrap,PI} from './math.js'
-import {FIELD} from './robot-field.js'
+import {FIELD,ROBOT_SPEED} from './robot-field.js'
+import {plays,teamName,positionPlayers,ballFree,crossing,ruling,indirectAt} from './robot-rules.js'
 
 const X=FIELD.length/2,Z=FIELD.width/2,G=FIELD.goal/2,R=FIELD.ball,H=FIELD.height,P=FIELD.post
 export const TICK=1/120
 const unit=(x,z)=>{const d=Math.hypot(x,z)||1;return {x:x/d,z:z/d}}
-const side=t=>t===0?1:-1
 const dot=(a,b)=>a.x*b.x+a.z*b.z
 const towards=(a,b)=>unit(b.x-a.x,b.z-a.z)
 const nearest=(list,objective)=>{
@@ -18,7 +18,7 @@ export const uniform=[1,9,7,10,4]
 const teamStats=()=>({shots:0,saves:0,passes:0,completed:0,tackles:0,poss:0})
 function unitFor(id,size,type){
  const team=Number(id>=size),slot=id%size,small=type==='K1'
- return {id,team,slot,type,number:uniform[slot],keeper:slot===0,dir:side(team),x:0,z:0,vx:0,vz:0,
+ return {id,team,slot,type,number:uniform[slot],keeper:slot===0,dir:team?-1:1,x:0,z:0,vx:0,vz:0,
     yaw:team?PI:0,rad:small?.188:.218,foot:small?.309:.352,stamina:1,skill:null,cool:0,held:0,stun:0}
 }
 const kickoff3=[[-6.37,0],[-.36,0],[-2.64,1.64]]
@@ -35,20 +35,25 @@ function phase(s,name,wait,label){
  message(s,label,wait+.08)
 }
 function resetBall(s,x,z){
- Object.assign(s.ball,{x,z,y:R,vx:0,vz:0,vy:0,lock:0,shot:false,target:null,kicker:null,kind:''})
+ Object.assign(s.ball,{x,z,y:R,vx:0,vz:0,vy:0,lock:0,shot:false,target:null,kicker:null,kind:'',curl:0,curveTime:0})
 }
 function select(s,p,auto=false){
- if(!p||p.team!==0||p.keeper)return
+ if(!p||p.team!==0||p.keeper&&p.id!==s.setPlay?.taker)return
  if(p.id!==s.control){
     s.charge=null;s.command=null;s.control=p.id;s.selectedAt=s.time
     if(!auto)s.manualUntil=s.time+1.25
  }
 }
 function give(s,p,protect=.18){
- const b=s.ball
+ const b=s.ball,rule=s.restriction
+ if(rule){
+    // After timeout the first defending touch cancels the indirect rule.
+    if(rule.id===null&&p.team===rule.team)rule.id=p.id
+    else if(rule.id!==p.id)s.restriction=null
+ }
  if(b.target===p.id&&b.kicker!==null&&s.players[b.kicker].team===p.team)s.stats[p.team].completed++
- s.owner=p.id;s.last=p.team;p.held=0;s.guard=protect;s.opening=null
- b.target=null;b.kicker=null;b.shot=false;b.kind='';b.y=R;b.vy=b.vx=b.vz=0
+ s.owner=p.id;s.last=p.team;p.held=0;s.guard=protect
+ b.target=null;b.kicker=null;b.shot=false;b.kind='';b.curl=b.curveTime=0;b.y=R;b.vy=b.vx=b.vz=0
  if(!p.team)select(s,p,true)
  if(p.id!==s.control){s.charge=null;s.command=null}
 }
@@ -66,26 +71,15 @@ function center(s,team){
     Object.assign(p,{x:p.dir*(x-spacing),z:p.dir*z,vx:0,vz:0,yaw:p.team?PI:0,
        stamina:Math.min(1,p.stamina+.25),stun:0,cool:0,skill:null,held:0})
  }
- resetBall(s,0,0)
- const starter=s.teams[team][1]
- starter.x=-starter.foot*starter.dir
- select(s,s.teams[0][1],true)
- give(s,starter,team?.69:1.39)
- // A quick layoff lets the red team play out of the press. Rotate the
- // option on successive kick-offs, keeping the same match reproducible.
- if(team){
-    const pattern=s.size===5?[4,3,2,4,2,3]:[2,0,2]
-    const slot=pattern[(s.score[0]-1)%pattern.length]
-    if(slot)s.opening=s.teams[team][slot].id
- }
- phase(s,'kickoff',1.36,team?'红方开球':'蓝方开球　→')
+ setPiece(s,{kind:'kickoff',team,x:0,z:0})
 }
 export function createSoccer(options={}){
  const size=Number(options.size)===5?5:3,home=options.home==='T2'?'T2':'K1',away=options.away==='K1'?'K1':'T2'
  const duration=Number(options.duration)||90
  const players=Array.from({length:size*2},(_,i)=>unitFor(i,size,i>=size?away:home))
  const s={home,away,size,duration,remaining:duration,players,teams:[players.slice(0,size),players.slice(size)],
-    control:1,selectedAt:0,manualUntil:0,charge:null,command:null,owner:null,last:0,guard:0,ball:{},
+    control:1,selectedAt:0,manualUntil:0,charge:null,command:null,owner:null,last:null,guard:0,ball:{},
+    setPlay:null,restriction:null,added:0,
     phase:'',wait:0,score:[0,0],stats:[teamStats(),teamStats()],time:0,accumulator:0,
     text:'',messageTime:0,events:[],lastGoal:null,input:{x:0,z:0,fast:false}}
  center(s,0)
@@ -141,8 +135,20 @@ function switchPlayer(s,input){
 // A quick tap between two frames queues the strike rather than losing it.
 export function soccerInput(s,code,down=true,input=s.input){
  if(code==='KeyQ'&&down){switchPlayer(s,input);return}
- if(down&&['Space','KeyE','KeyF'].includes(code)&&['kickoff','restart'].includes(s.phase)&&s.owner===s.control){
-    s.phase='live';s.wait=s.messageTime=0
+ if(s.setPlay){
+    const k=s.setPlay
+    if(k.team||k.kicked||k.dribble||s.players[k.taker].skill)return
+    if(code==='Space'){
+       if(down)s.charge??=0
+       else if(s.charge!==null){
+          s.command={kind:'shot',dir:{...input},power:clamp(.13+s.charge/.87,0,1)}
+          s.charge=null
+       }
+    }else if(down&&(code==='KeyE'||code==='KeyF')){
+       s.charge=null
+       s.command={kind:code==='KeyE'?'pass':'through',dir:{...input}}
+    }
+    return
  }
  if(s.phase!=='live')return
  const p=s.players[s.control]
@@ -171,7 +177,7 @@ function tackle(s,p,input){
  p.yaw=Math.atan2(toward.z,toward.x);p.cool=.94
 }
 function wind(s,p,kind,target,power=.5){
- if(p.skill||p.stun||s.owner!==p.id)return false
+ if(p.skill||p.stun||(s.owner!==p.id&&s.setPlay?.taker!==p.id))return false
  const shot=kind==='shot'
  if(!target)return false
  const release=shot?.172:.112
@@ -180,7 +186,8 @@ function wind(s,p,kind,target,power=.5){
  return true
 }
 function kick(s,p,a){
- if(s.owner!==p.id)return
+ const k=s.setPlay
+ if(s.owner!==p.id&&k?.taker!==p.id)return
  const shot=a.kind==='shot',lead=a.kind==='through',b=s.ball,d=p.dir
  const q=shot?a.target:s.players[a.target]
  const length=dist(p,q)
@@ -189,18 +196,30 @@ function kick(s,p,a){
  const unbounded=q.x+predict*(q.vx||0)+(lead?1.12*d:0)
  const x=shot?q.x:clamp(unbounded,-6.56,6.56)
  const z=shot?q.z:clamp(q.z+predict*q.vz,-4.12,4.12)
- const aim=unit(x-p.x,z-p.z)
+ // Starts from the mark, even when the taker is standing outside a line.
+ const origin=k||p
+ const aim=unit(x-origin.x,z-origin.z)
  p.yaw=Math.atan2(aim.z,aim.x)
- b.x=p.x+aim.x*p.foot;b.z=p.z+aim.z*p.foot
+ if(k)k.kicked=true
+ else{b.x=p.x+aim.x*p.foot;b.z=p.z+aim.z*p.foot}
  const fly=Math.max(.12,Math.hypot(x-b.x,z-b.z)/speed)
  const height=.08+a.power*a.power*1.22
  b.vx=aim.x*speed;b.vz=aim.z*speed
+ b.curl=b.curveTime=0
+ if(k?.kind==='corner'&&shot){
+    // Bend inwards first, then curl back across the face of goal.
+    b.vx=-d*(2.65+1.12*a.power)
+    b.curl=-2*b.vx/fly;b.curveTime=fly+.16
+ }
  // A tap must stay low even from midfield, where a trajectory computed
  // solely to reach the goal line would turn a gentle kick into a lob.
  b.vy=shot?Math.min(4.8,.9+a.power*5.45,height/fly+4.91*fly):p.keeper?clamp(fly*4.2,2.8,4.52):lead?1.53:.55
  b.y=R;b.lock=.215;b.kicker=p.id;b.target=shot?null:q.id;b.shot=shot;b.kind=a.kind
  s.owner=null;s.last=p.team;s.guard=0
- if(shot)s.stats[p.team].shots++
+ if(shot){
+    s.stats[p.team].shots++
+    if(!p.team&&p.keeper)select(s,passTarget(s,p),true)
+ }
  else{
     s.stats[p.team].passes++
     if(!p.team)select(s,q,true)
@@ -234,9 +253,10 @@ function run(p,x,z,pace,dt){
  if(a?.kind==='tackle'){x=a.dx;z=a.dz;k=a.age<.191?3.33:.26}
  else if(a)k*=a.kind==='save'?.48:a.hit?.47:.08
  const len=Math.hypot(x,z)||1,acc=p.keeper?16:p.type==='K1'?13.6:11.4
+ k*=ROBOT_SPEED
  const u=k*x/len,v=k*z/len
  const dv=Math.hypot(u-p.vx,v-p.vz)
- const alpha=Math.min(1,acc*dt/(dv||1))
+ const alpha=Math.min(1,acc*ROBOT_SPEED*dt/(dv||1))
  p.vx=lerp(p.vx,u,alpha);p.vz=lerp(p.vz,v,alpha)
  p.x+=p.vx*dt;p.z+=p.vz*dt
  if(!p.keeper&&k>.03&&!a){
@@ -265,15 +285,6 @@ function goalie(s,p,dt){
  p.yaw=p.team?PI:0
 }
 function aiWithBall(s,p,dt){
- if(s.opening!==null){
-    const mate=s.players[s.opening]
-    if(!p.skill&&p.held>.10){
-       s.opening=null
-       if(gap(s,p,mate)>.49)wind(s,p,'pass',mate)
-    }
-    run(p,0,0,0,dt)
-    return
- }
  const q=closestThreat(s,p),d=dist(q,p),dir=p.dir,close=X-p.x*dir
  const wide=s.size===5
  const pressure=q.x*dir>p.x*dir-.21&&d<(wide?1.85:1.3)
@@ -351,46 +362,121 @@ function separate(s){
     }
  }
  for(const p of s.players){
-    p.x=clamp(p.x,-X+p.rad,X-p.rad);p.z=clamp(p.z,-Z+p.rad,Z-p.rad)
+    // A player taking a corner can start slightly outside the lines.
+    // Walk that short distance back instead of snapping over the ball.
+    const x=clamp(p.x,-X+p.rad,X-p.rad),z=clamp(p.z,-Z+p.rad,Z-p.rad)
+    if(p.returning){
+       const d=Math.hypot(p.x-x,p.z-z)
+       const t=Math.min(1,1.7*ROBOT_SPEED*TICK/(d||1))
+       p.x=lerp(p.x,x,t);p.z=lerp(p.z,z,t)
+       if(d<.015)p.returning=false
+    }else{p.x=x;p.z=z}
  }
 }
 function goal(s,team){
  s.score[team]++
  s.lastGoal={team,id:s.ball.kicker??s.owner,time:s.time}
- s.owner=null
+ s.owner=null;s.restriction=null;s.setPlay=null
  phase(s,'goal',2.31,(team?'红方':'蓝方')+'进球！')
  emit(s,'goal',team)
 }
-function restart(s,team,x,z,label,keeper=false){
- const p=keeper?s.teams[team][0]:nearest(s.teams[team],q=>q.keeper?Infinity:dist(q,{x,z}))
- p.x=x;p.z=z;p.yaw=Math.atan2(-z*.66,p.dir*3)
- for(const o of s.players){
-    o.vx=o.vz=o.stun=0;o.skill=null
-    if(o.team!==team&&dist(p,o)<1.34&&!o.keeper){
-       const m=towards(o,{x:0,z:0});o.x+=m.x*1.49;o.z+=m.z*1.49
+function setPiece(s,at){
+ const {team,kind,x,z}=at,def=plays[kind]
+ const players=s.teams[team]
+ const p=kind==='kickoff'?players[1]:kind==='goalKick'?players[0]:
+    nearest(players,q=>q.keeper?Infinity:dist(q,at))
+ const k=s.setPlay={...at,taker:p.id,limit:def.seconds,kicked:false,dribble:false,
+    neutral:Math.hypot(s.input.x,s.input.z)<=.18}
+ phase(s,kind==='kickoff'?'kickoff':'restart',k.limit,teamName(team)+def.name)
+ s.restriction=null;s.owner=null;s.last=null;s.guard=0;s.messageTime=0
+ resetBall(s,x,z)
+ positionPlayers(s,k)
+ const blue=kind==='kickoff'?s.teams[0][1]:nearest(s.teams[0],q=>q.keeper?Infinity:dist(q,k))
+ select(s,team?blue:p,true)
+ s.manualUntil=0
+ emit(s,'restart',p.id)
+}
+function boundary(s,px,pz,py){
+ const exit=crossing(s.ball,px,pz,py)
+ if(!exit)return false
+ const next=ruling(exit,s.last,s.restriction)
+ if(next.kind==='goal')goal(s,next.team)
+ else setPiece(s,next)
+ return true
+}
+function freeBall(s,expired){
+ const k=s.setPlay,p=s.players[k.taker]
+ s.phase='live';s.wait=0;s.setPlay=null;s.command=null;s.charge=null
+ // Touch history outlives the short contact debounce on the ball.
+ s.restriction={kind:k.kind,team:k.team,id:expired?null:p.id,expired}
+ if(expired){
+    p.skill=null
+    s.owner=null;s.last=null
+    if(!p.team&&p.keeper)select(s,passTarget(s,p),true)
+    message(s,'发球时间到 · 双方可争球',1.45)
+ }else if(k.dribble){
+    give(s,p,.15)
+    holdAtFoot(s,p)
+ }else s.messageTime=0
+ emit(s,'ballFree',p.id)
+}
+// During the dead ball the indicated taker is not yet in possession.
+// Neither elapsed UI time, cycling players, nor charging a shot is a touch.
+function advanceSetPiece(s,dt){
+ const k=s.setPlay,p=s.players[k.taker],b=s.ball
+ s.wait=Math.max(0,s.wait-dt)
+ const elapsed=k.limit-s.wait
+ if(Math.hypot(s.input.x,s.input.z)<=.18)k.neutral=true
+ if(s.charge!==null)s.charge=Math.min(.87,s.charge+dt)
+ if(!p.skill&&!k.dribble&&!k.kicked){
+    if(!k.team&&s.command){
+       const c=s.command,shot=c.kind==='shot'
+       const target=shot?aimGoal(s,p,c.dir):s.control!==p.id?s.players[s.control]:
+          passTarget(s,p,c.dir,c.kind==='through')
+       wind(s,p,c.kind,target,c.power)
+       s.command=null
+    }else if(k.team&&elapsed>=(k.kind==='kickoff'?1.35:1.22)){
+       let mate=passTarget(s,p,{x:0,z:0})
+       if(k.kind==='kickoff'&&s.size===5){
+          const slot=[4,3,2,4,2,3][Math.max(0,s.score[0]-1)%6]
+          const option=s.teams[1][slot]
+          if(gap(s,p,option)>.49)mate=option
+       }
+       wind(s,p,'pass',mate)
+    }else if(!k.team&&k.kind==='kickoff'&&k.neutral&&s.control===p.id&&s.charge===null&&
+       Math.hypot(s.input.x,s.input.z)>.18){
+       // Deliberate movement at the centre mark is a short first touch.
+       // On other restarts the stick aims the pass, keeping the ball still.
+       k.dribble=true;k.kicked=true
+       const n=unit(s.input.x,s.input.z)
+       b.vx=n.x*.9;b.vz=n.z*.9
+       b.kicker=p.id;s.last=p.team
     }
  }
- resetBall(s,x,z)
- give(s,p,.66);holdAtFoot(s,p)
- if(team)select(s,nearest(s.teams[0],q=>q.keeper?Infinity:dist(p,q)),true)
- phase(s,'restart',.93,(team?'红方':'蓝方')+label)
-}
-function boundary(s){
- const b=s.ball
- if(Math.abs(b.x)>X+R){
-    const attack=b.x>0?0:1
-    if(Math.abs(b.z)<G-R&&b.y+R<H){goal(s,attack);return true}
-    if(attack===s.last)restart(s,1-attack,Math.sign(b.x)*6.29,0,'球门球',true)
-    else restart(s,attack,Math.sign(b.x)*6.63,Math.sign(b.z||1)*4.17,'角球')
-    return true
+ if(p.skill)advanceSkill(s,p,dt)
+ if(k.kicked){
+    const px=b.x,pz=b.z,py=b.y
+    moveBall(b,dt)
+    // Follow the opening tap so attaching the ball to the foot cannot
+    // pull it back to the centre mark on the first frame of live play.
+    if(k.dribble){p.x+=b.x-px;p.z+=b.z-pz}
+    if(ballFree(k,b)){
+       freeBall(s,false)
+       boundary(s,px,pz,py)
+       return
+    }
+    if(k.kind==='kickIn'&&(crossing(b,px,pz,py)||Math.hypot(b.vx,b.vz)<.01)){
+       setPiece(s,{kind:k.kind,team:1-k.team,x:k.x,z:k.z,reason:'未发入场内'})
+       return
+    }
  }
- if(Math.abs(b.z)>Z+R){
-    restart(s,1-s.last,clamp(b.x,-6.38,6.38),Math.sign(b.z)*4.21,'边线球')
-    return true
- }
- return false
+ if(s.wait<=1e-8)freeBall(s,!k.kicked)
 }
 function moveBall(b,dt){
+ if(b.curveTime>0){
+    b.vx+=b.curl*Math.min(dt,b.curveTime)
+    b.curveTime-=dt
+ }
  b.x+=b.vx*dt;b.z+=b.vz*dt
  b.y+=b.vy*dt-4.905*dt*dt;b.vy-=9.81*dt
  if(b.y<=R){b.y=R;b.vy=b.vy<-.76?-b.vy*.387:0}
@@ -404,7 +490,7 @@ function frame(b){
  const dx=Math.abs(b.x)-X,dz=Math.abs(b.z)-G-P,dy=b.y-H-P
  if(Math.abs(dx)>R+P||b.x*b.vx<=0)return
  if((b.y<H+P&&dx*dx+dz*dz<(R+P)**2)||(dz<0&&dx*dx+dy*dy<(R+P)**2)){
-    b.x=Math.sign(b.x)*(X-R-P-.006);b.vx*=-.64;b.vz*=.7;b.shot=false
+    b.x=Math.sign(b.x)*(X-R-P-.006);b.vx*=-.64;b.vz*=.7;b.shot=false;b.curveTime=0
  }
 }
 function intercept(s){
@@ -424,41 +510,54 @@ function intercept(s){
     return d
  })
  if(!p)return
+ const rule=s.restriction
+ if(rule&&rule.kind!=='kickoff'&&!rule.expired&&rule.id===p.id&&s.size>=3){
+    setPiece(s,indirectAt(1-p.team,b))
+    return
+ }
  const saved=p.keeper&&b.shot&&p.team!==s.last
  if(saved){
     p.skill={kind:'save',age:0,duration:.43,side:Math.sign((b.z-p.z)*p.dir)||1}
     s.stats[p.team].saves++
     message(s,'门将扑救',.67);emit(s,'save',p.id)
  }
- const from=s.last
+ const from=s.last,px=b.x,pz=b.z,py=b.y
  give(s,p,p.keeper?.78:.247)
  if(from!==p.team&&!p.keeper)emit(s,'intercept',p.id)
  holdAtFoot(s,p)
+ // The receiving foot can redirect a ball across the line on this very
+ // tick. Judge that separate segment with the receiver as last touch.
+ boundary(s,px,pz,py)
 }
 function finish(s){
+ s.setPlay=null;s.restriction=null
  phase(s,'done',0,'终场')
  emit(s,'done',null)
 }
 function step(s,dt){
  s.time+=dt
  if(s.messageTime>0)s.messageTime-=dt
- if(s.phase!=='live'){
+ s.remaining=Math.max(0,s.remaining-dt)
+ if(s.remaining<1e-8)s.remaining=0
+ if(s.phase==='goal'){
     s.wait-=dt
-    if(s.phase==='goal'){
-       moveBall(s.ball,dt)
-       if(Math.abs(s.ball.x)>X+FIELD.depth-.17){
-          s.ball.x=Math.sign(s.ball.x)*(X+FIELD.depth-.17);s.ball.vx=0
-       }
-       s.ball.z=clamp(s.ball.z,-G+R,G-R);s.ball.y=Math.min(s.ball.y,H-R)
+    moveBall(s.ball,dt)
+    if(Math.abs(s.ball.x)>X+FIELD.depth-.17){
+       s.ball.x=Math.sign(s.ball.x)*(X+FIELD.depth-.17);s.ball.vx=0
     }
+    s.ball.z=clamp(s.ball.z,-G+R,G-R);s.ball.y=Math.min(s.ball.y,H-R)
     if(s.wait<=0){
-       if(s.remaining<=0)finish(s)
-       else if(s.phase==='goal')center(s,1-s.lastGoal.team)
-       else{s.phase='live';s.messageTime=0}
+       if(!s.remaining||Math.abs(s.score[0]-s.score[1])>=10)finish(s)
+       else center(s,1-s.lastGoal.team)
     }
     return
  }
- s.remaining=Math.max(0,s.remaining-dt)
+ if(s.setPlay){
+    advanceSetPiece(s,dt)
+    if(!s.remaining&&s.setPlay)finish(s)
+    return
+ }
+ const px=s.ball.x,pz=s.ball.z,py=s.ball.y
  s.guard=Math.max(0,s.guard-dt);s.ball.lock=Math.max(0,s.ball.lock-dt)
  if(s.charge!==null)s.charge=Math.min(.87,s.charge+dt)
  if(s.command){
@@ -498,8 +597,14 @@ function step(s,dt){
     }
  }
  else{moveBall(s.ball,dt);frame(s.ball)}
- if(!boundary(s)&&!owner)intercept(s)
- if(!s.remaining&&s.phase!=='goal')finish(s)
+ if(!boundary(s,px,pz,py)&&!owner)intercept(s)
+ if(!s.remaining&&s.phase!=='goal'){
+    // Let an in-flight last shot finish, but do not start a fresh attack.
+    s.added+=dt
+    const b=s.ball
+    if(s.phase!=='live'||s.owner!==null||s.added>=4||
+       (Math.hypot(b.vx,b.vz)<.02&&b.y<=R&&b.vy===0))finish(s)
+ }
 }
 export function advanceSoccer(s,dt,input=s.input){
  s.input=input

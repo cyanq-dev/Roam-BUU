@@ -10,7 +10,13 @@ import robots from '../assets/booster.json' with {type:'json'}
 
 const neutral={x:0,z:0,fast:false}
 const types=['K1','T2']
-const start=opts=>{const s=createSoccer(opts);advanceSoccer(s,1.4);assert.equal(s.phase,'live');return s}
+function start(opts){
+ const s=createSoccer(opts)
+ advanceSoccer(s,.08,{x:1,z:0,fast:false})
+ advanceSoccer(s,TICK,neutral)
+ assert.equal(s.phase,'live');assert.equal(s.owner,s.control)
+ return s
+}
 test('M-field, selectable independent squads, keeper and outfield formation',()=>{
  assert.deepEqual([f.length,f.width,f.line,f.circle,f.penalty,f.corner],[14,9,.05,1.5,2,.5])
  for(const size of [3,5])for(const home of types)for(const away of types){
@@ -24,13 +30,15 @@ test('M-field, selectable independent squads, keeper and outfield formation',()=
           assert.equal(p.type,p.team?away:home)
        }
     }
-    assert.equal(s.owner,s.control);assert.equal(s.ball.x,0);assert.equal(s.ball.z,0)
+    assert.equal(s.owner,null);assert.equal(s.setPlay.taker,s.control)
+    assert.equal(s.ball.x,0);assert.equal(s.ball.z,0)
  }
 })
 test('The wide players keep their lanes on both teams as the striker presses',()=>{
  for(const type of types){
     const s=createSoccer({size:5,home:type,away:type})
-    advanceSoccer(s,2.5)
+    soccerInput(s,'KeyE')
+    advanceSoccer(s,.65)
     for(const t of s.teams){
        assert.ok(t[2].z*t[2].dir < -1.45)
        assert.ok(t[3].z*t[3].dir > 1.45)
@@ -97,7 +105,7 @@ test('Through pass leads the receiver, with no duplicate action on key release',
 })
 test('Releasing a held shot launches faster and higher, then clears charge',()=>{
  function trial(seconds){
-    const s=start()
+    const s=createSoccer()
     soccerInput(s,'Space')
     advanceSoccer(s,seconds)
     soccerInput(s,'Space',false,{x:1,z:-1})
@@ -123,7 +131,7 @@ test('Tackling has a range and recovery. Possession transfers to the tackler',()
 })
 function loose(cfg,last=0){
  const s=start()
- s.owner=null;s.last=last
+ s.owner=null;s.last=last;s.restriction=null
  Object.assign(s.ball,cfg)
  return s
 }
@@ -135,7 +143,8 @@ test('Goals at both ends require the whole ball, count once and restart on the o
     advanceSoccer(s,.08);assert.equal(s.phase,'goal')
     advanceSoccer(s,2.3)
     assert.equal(s.score[scoring],1)
-    assert.equal(s.players[s.owner].team,1-scoring)
+    assert.equal(s.setPlay.team,1-scoring)
+    assert.equal(s.owner,null)
     assert.equal(s.phase,'kickoff')
     assert.equal(s.ball.x,0)
  }
@@ -144,7 +153,7 @@ test('Five-a-side red kick-offs can play out through the back or either wing',()
  const targets=new Set()
  for(let previous=0;previous<3;previous++){
     const s=start({size:5})
-    s.score[0]=previous;s.owner=null
+    s.score[0]=previous;s.owner=null;s.restriction=null
     Object.assign(s.ball,{x:7,z:.4,vx:3,shot:true})
     advanceSoccer(s,4.03)
     assert.equal(s.score[0],previous+1)
@@ -167,7 +176,8 @@ test('Keeper saves, post rebound, overbar, corner and sideline restarts',()=>{
     [{z:4.47,vz:5,x:-2},1,'边线球',0]]){
     const s=loose(b,last)
     advanceSoccer(s,.081)
-    assert.equal(s.phase,'restart');assert.ok(s.text.endsWith(name));assert.equal(s.players[s.owner].team,team)
+    assert.equal(s.phase,'restart');assert.ok(s.text.endsWith(name));assert.equal(s.setPlay.team,team)
+    assert.equal(s.owner,null)
     assert.deepEqual(s.score,[0,0])
  }
 })

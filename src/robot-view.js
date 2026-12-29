@@ -4,7 +4,7 @@ import {PI,HALF,TAU,smooth,clamp,lerp,damp,wrap} from './math.js'
 import {surfacePoint} from './viewport.js'
 import {FIELD as f} from './robot-field.js'
 import {booster,animateBooster,showcase} from './booster.js'
-import {sampleKick,shooterAt,targetAt} from './kick-model.js'
+import {sampleKick,shooterAt,targetAt,keeperMovingLeft} from './kick-model.js'
 import {passTarget,aimGoal,choosePlayer} from './robot-soccer.js'
 
 function label(g,text,bg,arrow=false){
@@ -92,10 +92,49 @@ function placeBall(v,b,dt){
  shade.position.set(b.x,f.floor+.008,b.z)
  shade.scale.setScalar(.364+.126*b.y)
 }
+// Render the referee's marks on the grass, keeping the touch controls free.
+// Reuse a single dynamic mesh across all restarts, at most 96 short dashes.
+function avoidanceZone(g){
+ const geom=g.own(new T.BufferGeometry())
+ const positions=new T.BufferAttribute(new Float32Array(96*18),3)
+ positions.setUsage(T.DynamicDrawUsage)
+ geom.setAttribute('position',positions)
+ const surface=g.own(new T.MeshBasicMaterial({color:0xffd461,toneMapped:false,
+    transparent:true,opacity:.86,side:T.DoubleSide,depthWrite:false}))
+ const zone=new T.Mesh(geom,surface)
+ zone.frustumCulled=false;zone.renderOrder=11;zone.visible=false
+ zone.set=k=>{
+    zone.visible=!!k
+    if(!k||k===zone.play)return
+    zone.play=k
+    const X=f.length/2,Z=f.width/2
+    let n=0
+    function dash(x,z,u,v){
+       const d=Math.hypot(u-x,v-z)
+       const i=(v-z)*.025/d,j=(x-u)*.025/d
+       const pt=(a,b)=>positions.setXYZ(n++,a,f.floor+.014,b)
+       pt(x+i,z+j);pt(x-i,z-j);pt(u+i,v+j)
+       pt(u-i,v-j);pt(u+i,v+j);pt(x-i,z-j)
+    }
+    if(k.kind==='goalKick'){
+       const sx=Math.sign(k.x),x=sx*(X-f.area),z=f.areaWidth/2
+       for(let i=0;i<24;i++)dash(x,-z+i*.25,x,-z+i*.25+.155)
+       for(const a of [-z,z])for(let i=0;i<12;i++)dash(x+sx*i*.25,a,x+sx*(i*.25+.155),a)
+    }
+    for(let i=0;i<40;i++){
+       const a=i*TAU/40,b=a+.097
+       const x=k.x+f.circle*Math.cos(a),z=k.z+f.circle*Math.sin(a)
+       const u=k.x+f.circle*Math.cos(b),v=k.z+f.circle*Math.sin(b)
+       if(Math.max(Math.abs(x),Math.abs(u))<=X+.001&&Math.max(Math.abs(z),Math.abs(v))<=Z+.001)dash(x,z,u,v)
+    }
+    geom.setDrawRange(0,n);positions.needsUpdate=true
+ }
+ return zone
+}
 export function installMatch(g,cover){
  const soft=g.own(new T.MeshBasicMaterial({map:g.own(radialTexture(.93)),transparent:true,opacity:.87,depthWrite:false,color:0x0c161f}))
  const all=new T.Group(),field=new T.Group(),guide=new T.Group()
- const v=g.match={all,field,cover,guide,soft,ball:ballMesh(g),cache:new Map(),roster:[],
+ const v=g.match={all,field,cover,guide,zone:avoidanceZone(g),soft,ball:ballMesh(g),cache:new Map(),roster:[],
     active:marker(g,.438,0x76fff2,.05),receiver:marker(g,.38,0xf9db77,.037),
     aim:marker(g,.176,0xffef70,.052),sprites:new Map()}
  v.shade=shadow(v,.39,.39)
@@ -111,7 +150,7 @@ export function installMatch(g,cover){
  }
  placeBall(v,{x:0,y:f.ball,z:0},0)
  all.add(v.ball,v.shade,field)
- field.add(v.active,v.receiver,v.aim,guide)
+ field.add(v.active,v.receiver,v.aim,guide,v.zone)
  field.visible=false
  g.group.add(all)
  g.tickers.push((dt,t)=>{
@@ -138,7 +177,7 @@ function pointer(g,v,n,selected,red){
 }
 export function changeRoster(g,game){
  const v=g.match
- v.game=game;v.field.visible=!!game;v.cover.visible=!game?.sim
+ v.game=game;v.field.visible=!!game;v.cover.visible=!game?.sim;v.zone.set(null)
  for(const a of v.sprites.values())a.visible=false
  for(const r of v.roster)v.field.remove(r.root,r.shade)
  v.roster=[]
@@ -174,7 +213,10 @@ function dots(v,b,x,z){
  }
 }
 function squad(v,s,dt,t,review=false){
- const b=s.ball,player=s.players[s.control],has=player.id===s.owner
+ const k=review?null:s.setPlay
+ const b=s.ball,player=s.players[s.control],has=player.id===(k?.taker??s.owner)
+ const shooter=k&&!k.team?s.players[k.taker]:player
+ v.zone.set(k)
  for(const p of s.players){
     const r=v.roster[p.id],a=p.skill,selected=p.id===s.control
     const speed=Math.hypot(p.vx,p.vz)
@@ -192,11 +234,11 @@ function squad(v,s,dt,t,review=false){
           speed:active?speed:0,
           gait:!active?'idle':lateral?'step':back?'back':turn&&speed<.4?'pivot':null,
           mirror:lateral?p.vz*p.dir>0:!back&&turn&&angle>0&&speed<.4,
-          wind:strike?(1-smooth(.6,1,a.age/a.release))*smooth(0,.53,a.age/a.release):selected&&s.charge!==null?.28*smooth(0,.67,s.charge):0,
+          wind:strike?(1-smooth(.6,1,a.age/a.release))*smooth(0,.53,a.age/a.release):p===shooter&&s.charge!==null?.28*smooth(0,.67,s.charge):0,
           follow:strike?smooth(.66,1.09,a.age/a.release)*(1-smooth(a.release+.042,a.duration,a.age))*(a.kind==='shot'?1:.81):0,
           tackle:a?.kind==='tackle'?Math.sin(PI*a.age/a.duration):0,reach,keeper:p.keeper})
     }
-    r.number.visible=!review&&!selected&&(!p.keeper||s.owner===p.id)
+    r.number.visible=!review&&!selected&&(!p.keeper||s.owner===p.id||k?.taker===p.id)
     if(r.mark)r.mark.visible=!review&&selected
     const tag=selected?r.mark:r.number
     tag.position.set(p.x,f.floor+r.height+(selected?.55+.046*Math.sin(4*t):.321),p.z)
@@ -206,9 +248,15 @@ function squad(v,s,dt,t,review=false){
  const target=has&&!review?passTarget(s):null
  v.receiver.visible=!!target&&s.charge===null
  if(target)v.receiver.position.set(target.x,f.floor+.012,target.z)
- v.aim.visible=v.guide.visible=!review&&has&&s.charge!==null
+ v.aim.visible=!review&&(has||!!k&&!k.team)&&s.charge!==null
+ const receive=!!k&&!k.team&&!k.kicked&&s.charge===null
+ v.guide.visible=v.aim.visible||receive
+ if(receive){
+    const mate=has?target:player
+    dots(v,b,mate.x,mate.z)
+ }
  if(v.aim.visible){
-    const a=aimGoal(s,player)
+    const a=aimGoal(s,shooter)
     dots(v,b,a.x,a.z)
     v.aim.position.set(a.x-.07,f.floor+.18+1.22*clamp(.13+s.charge/.87,0,1)**2,a.z)
  }
@@ -224,7 +272,7 @@ function penalty(v,s,dt,t){
  animateBooster(a,dt,{wind:cock,follow})
  poseAt(b,7-(1.219-.933)*2/2.062,keeper*1.72,PI)
  const reach=s.shot?.saved?-Math.sign(s.shot.x-s.shot.keeper)*Math.max(0,1-Math.abs(age-s.shot.hitAt)*5.4):0
- animateBooster(b,dt,{gait:'step',mirror:Math.cos(t*(1.891+s.i*.412)+s.i*.977)<0,keeper:true,reach})
+ animateBooster(b,dt,{gait:'step',mirror:keeperMovingLeft(t,s.i),keeper:true,reach})
  const ball={x:7-(z+1.219)*2/2.062,z:x*1.72,y:y-.056+f.ball,vx:age>.436&&age<.928?4.1:0}
  placeBall(v,ball,dt)
  v.active.visible=v.receiver.visible=false
@@ -251,9 +299,14 @@ export function robotCamera(g,dt){
  }else if(sim){
     const a=sim.players[sim.control],b=sim.ball
     const close=s.camera===1
-    const k=close?.67:.143
-    const wantX=clamp((.69*b.x+.31*a.x)*k,-4.17,4.17)
-    const wantZ=clamp((.77*b.z+.23*a.z)*(close?.66:.266),-2.85,2.85)
+    // Pan a little further when a mark lies near a touchline so that
+    // the kicker is clear of the on-screen stick and shot button.
+    // Keep the restart visible even if Q selects a receiver on the far wing.
+    const mark=sim.setPlay,near=mark&&g.ui?.touch&&c.aspect<2.04&&b.z>1
+    const k=close?.67:near?.50:mark?.31:.143
+    const limit=near?4.62:4.17
+    const wantX=clamp((mark?b.x:.69*b.x+.31*a.x)*k,-limit,limit)
+    const wantZ=clamp((mark?b.z:.77*b.z+.23*a.z)*(close?.66:near?.53:mark?.46:.266),-2.85,2.85)
     s.focusX=damp(s.focusX??0,wantX,6.1,dt);s.focusZ=damp(s.focusZ??0,wantZ,6.1,dt)
     x=tx=s.focusX;y=close?5.8:8.66;z=(close?6.37:8.6)+s.focusZ
     ty=.32;tz=(close?.273:.635)+s.focusZ

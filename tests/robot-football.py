@@ -161,7 +161,13 @@ with sync_playwright() as pw:
             )
             fits("#touchActions button, #stick, .botButtons button")
             change_size(390, 844)
-        tick(85)
+        tick(210)
+        verify(
+            "no early pressure",
+            'm.phase==="kickoff"&&m.owner===null&&m.last===null&&m.ball.x===0&&m.ball.z===0&&m.teams[1].every(p=>p.x>p.rad&&Math.hypot(p.x,p.z)-p.rad>=1.5&&!p.vx&&!p.vz)'
+        )
+        verify("kick-off countdown", 'v.zone.visible&&document.getElementById("botCall").innerText.includes("7 s")')
+        fits("#botCall")
         key("KeyQ")
         tick()
         verify("manual switch", "m.control!==1&&!m.players[m.control].keeper")
@@ -172,13 +178,17 @@ with sync_playwright() as pw:
         p.touchscreen.tap(*a) if mobile else p.mouse.click(*a)
         tick()
         verify("tap a teammate", "m.control===1")
+        verify("choosing does not take the kick", 'm.phase==="kickoff"&&m.ball.x===0&&m.ball.z===0')
         if mobile:
             change_size(844, 390)
         key("KeyE")
-        tick(10)
+        tick(5)
+        verify("ball stays before contact", 'm.phase==="kickoff"&&m.last===null&&v.zone.visible')
+        tick(5)
         verify("pass and switch", "m.stats[0].passes===1&&m.control!==1&&m.ball.target===m.control")
         tick(40)
         verify("received by teammate", "m.stats[0].completed===1")
+        verify("goal is now legal", '!m.restriction&&!v.zone.visible&&document.getElementById("botCall").hidden')
         act("view") if mobile else p.keyboard.press("v")
         tick(4)
         verify("tracking camera", "s.camera===1&&stage.camera.position.y<7")
@@ -213,7 +223,7 @@ with sync_playwright() as pw:
             touch("Start", pad)
             touch("Start", pad, ball)
             tick(23)
-            verify("stick while charging", "u.touch.x>.8&&m.charge>.3&&m.players[1].x>.18")
+            verify("stick aims a stationary kick", "u.touch.x>.8&&m.charge>.3&&m.ball.x===0&&m.last===null")
             snap("charge")
             touch("End")
         elif mobile:
@@ -222,13 +232,89 @@ with sync_playwright() as pw:
             p.keyboard.down("d")
             p.keyboard.down("Space")
             tick(24)
-            verify("hold and move", "m.charge>.36&&m.players[1].x>.06&&m.players[1].vx>1")
+            verify("aim before first kick", "m.charge>.36&&m.ball.x===0&&m.last===null&&m.players[1].vx===0")
             snap("charge")
             p.keyboard.up("Space")
             p.keyboard.up("d")
         tick(15)
         verify("release kick", "m.stats[0].shots===1&&m.charge===null&&m.ball.vx>0")
         snap("shot")
+        if not args.webkit:
+            act("pause")
+            act("again")
+            key("KeyE")
+            tick(43)
+            verify("received", "m.owner===m.control&&m.stats[0].completed===1")
+            start_x = js("return m.players[m.control].x")
+            if mobile:
+                touch("Start", pad)
+                touch("Start", pad, ball)
+            else:
+                p.keyboard.down("d")
+                p.keyboard.down("Space")
+            tick(10)
+            verify("run while charging", f"m.charge>.12&&m.players[m.control].x>{start_x}+.02")
+            if mobile:
+                touch("End")
+            else:
+                p.keyboard.up("Space")
+                p.keyboard.up("d")
+        # Drop the ball just inside each exit plane, then let the normal
+        # physics, restart, touch UI and camera handle it.
+        for kind,title,x,z,vx,vz,bx,bz in [
+            ("kickIn","边线球",-6.81,4.60,0,2,-6.81,4.5),
+            ("kickIn","边线球",6.81,4.60,0,2,6.81,4.5),
+            ("corner","角球",7.1,3.3,2,0,7,4.5),
+            ("goalKick","球门球",-7.1,2.1,-2,0,-6,2),
+        ]:
+            act("pause")
+            act("again")
+            key("KeyE")
+            tick(12)
+            js(f"""m.owner=null;m.last=1;m.restriction=null
+               Object.assign(m.ball,{{x:{x},z:{z},vx:{vx},vz:{vz},y:.46,vy:0,kicker:null,target:null}})
+               step(72)""")
+            verify("placement "+kind, f'm.setPlay?.kind==="{kind}"&&m.ball.x==={bx}&&m.ball.z==={bz}&&m.owner===null')
+            verify("distance "+kind, 'm.teams[1].every(p=>Math.hypot(p.x-m.ball.x,p.z-m.ball.z)-p.rad>=1.5)&&v.zone.visible')
+            verify("banner "+kind, f'document.getElementById("botCall").innerText.includes("{title}")&&document.getElementById("botCall").innerText.includes("44 s")')
+            fits("#botCall")
+            snap(kind)
+            if mobile and kind in ("kickIn", "corner"):
+                change_size(568, 320)
+                tick(60)
+                # The ball and the taker's torso have to be clear of each
+                # button on both sides, including after choosing a receiver.
+                key("KeyQ")
+                tick(45)
+                verify("small screen restart "+str(bx), """(()=>{
+                    const p=m.players[m.setPlay.taker],c=stage.camera
+                    const panels=[...document.querySelectorAll('#stick,#touchActions button,#botCall,.botScore')]
+                    return [[m.ball,.166],[p,.64]].every(([q,h])=>{
+                        const v=c.position.clone().set(q.x,h,q.z).project(c)
+                        const x=(1+v.x)*innerWidth/2,y=(1-v.y)*innerHeight/2
+                        return x>10&&x<innerWidth-10&&y>10&&y<innerHeight-10&&panels.every(el=>{
+                            const r=el.getBoundingClientRect()
+                            return x<r.left-8||x>r.right+8||y<r.top-8||y>r.bottom+8
+                        })
+                    })
+                })()""")
+                verify("delivery button", 'document.querySelector(\'#touchActions [data-pad="KeyE"] span\').innerText==="发球"')
+                snap(kind+"-small-"+("left" if bx<0 else "right"))
+                change_size(844, 390)
+            act("pause")
+            saved=js("return m.wait")
+            tick(55)
+            assert saved==js("return m.wait")
+            act("resume")
+            key("KeyE")
+            tick(12)
+            verify("delivery "+kind, 'm.phase==="live"&&!v.zone.visible&&m.last===0&&m.stats[0].passes===2')
+        act("pause")
+        act("again")
+        tick(599)
+        verify("protected until deadline", 'm.phase==="kickoff"&&m.last===null')
+        tick(1)
+        verify("open after deadline", 'm.phase==="live"&&!m.setPlay&&!v.zone.visible&&m.wait===0')
         act("pause")
         act("pick")
         act("size3")

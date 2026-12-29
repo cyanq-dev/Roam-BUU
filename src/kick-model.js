@@ -1,4 +1,5 @@
 import {clamp,smooth} from './math.js'
+import {ROBOT_SPEED} from './robot-field.js'
 
 // Local coordinates of the five-shot challenge, projected onto the M-field.
 // Evaluate the same contact time analytically
@@ -6,8 +7,9 @@ import {clamp,smooth} from './math.js'
 const mark=[0,-.466,.553,-.274,.167],goal=-1.219,save=-.933,ballZ=.843
 const duration=.492,wind=.436,gravity=9.81
 const hitAt=wind+(ballZ-save)/(ballZ-goal)*duration
-const speed=shot=>1.891+shot*.412
-export const keeperAt=(t,i)=>.484*Math.sin(t*speed(i)+i*.977)
+const keeperPhase=(t,i)=>t*(1.891+i*.412)*ROBOT_SPEED+i*.977
+export const keeperAt=(t,i)=>.484*Math.sin(keeperPhase(t,i))
+export const keeperMovingLeft=(t,i)=>Math.cos(keeperPhase(t,i))<0
 export const shooterAt=i=>mark[i]??0
 export const targetAt=k=>k*.151
 export function resultOf(k,i,release){

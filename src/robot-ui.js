@@ -1,6 +1,7 @@
 import {ico as I,keycap as K} from './icons.js'
 import {pad,clamp} from './math.js'
 import {passTarget} from './robot-soccer.js'
+import {plays,teamName,isIndirect} from './robot-rules.js'
 
 // The stage releases its large embedded texture table after startup.
 const portraits=Object.fromEntries(Object.entries(globalThis.EMBEDDED||{}).filter(([k])=>k.startsWith('lineup-')))
@@ -22,7 +23,7 @@ export function setup(g){
  ui.panel.innerHTML='<section class="botDesk"><header><div><small>工体北路　/　综合楼 6F　 ·　14 × 9 m</small><h1>机器人足球</h1></div>'+
     '<div class="botFormat"><span>每队含门将</span><div class="botSwitch">'+pick('size',3,'3 v 3',d.size)+pick('size',5,'5 v 5',d.size)+'</div></div>'+close()+'</header>'+
     '<div class="botDuel">'+lineup(d,1)+'<i>VS</i>'+lineup(d,2)+'</div>'+
-    '<div class="botTiming"><b>比赛时长</b><div class="botSwitch">'+pick('duration',90,'90 秒',d.duration)+pick('duration',180,'3 分钟',d.duration)+pick('duration',300,'5 分钟',d.duration)+'</div><span>传球后自动换人 · 门将自动防守</span></div>'+
+    '<div class="botTiming"><b>比赛时长</b><div class="botSwitch">'+pick('duration',90,'90 秒',d.duration)+pick('duration',180,'3 分钟',d.duration)+pick('duration',300,'5 分钟',d.duration)+'</div><span>开球先传队友 · 接球自动换人</span></div>'+
     '<div class="botHelp">'+(ui.touch?'推满摇杆冲刺，点蓝方队员换人。按住射门蓄力，松开出脚，防守时点抢断。':'WASD 移动　Shift 冲刺　Q 或点队友换人　E 传球 / 抢断　F 直塞　空格蓄力射门')+'</div>'+
     '<p class="botCredit">加速进化公开机体、步态策略与展示动作。传射、抢断和扑救为游戏动画。</p>'+
     '<footer>'+action('practice',I('soccer',19)+'五球挑战','alt')+action('start','开始比赛'+(ui.touch?'':K('Enter'))+I('arrow',21),'go')+'</footer></section>'
@@ -58,10 +59,38 @@ function buildHud(g,s){
  const keys=m?'WASD 移动　 Shift 冲刺　 Q 换人　 E 传球 / 抢断　 F 直塞　 空格蓄力射门　 V 镜头　 Esc 暂停':'A / D 瞄准　 空格射门　 Esc 暂停'
  node('robotHud').innerHTML='<div class="botScore">'+strip+'</div><div class="botButtons">'+
     (m?action('view',I('eye',19)+'<span id="botView"></span>'):'')+action('pause','<b>Ⅱ</b> 暂停')+'</div>'+
-    '<div id="botNotice"></div><div id="botPilot"><b id="botWho"></b><span id="botState"></span>'+
+    '<div id="botCall" hidden><b></b><span></span><em></em></div><div id="botNotice"></div><div id="botPilot"><b id="botWho"></b><span id="botState"></span>'+
     '<div><i id="botStamina"></i></div></div><div id="botPower"><b>射门</b><div><i></i></div></div>'+
     (g.ui.touch?'':'<div class="botKeyHint">'+keys+'</div>')
  s.hud=true
+ s.liveHint=keys
+}
+function restartHint(m,touch){
+ const k=m.setPlay,r=m.restriction,call=node('botCall')
+ const tell=k||r&&r.id!==null&&isIndirect(r.kind)
+ call.hidden=!tell
+ if(!tell)return
+ const team=(k||r).team
+ const title=teamName(team)+(k?plays[k.kind].name:'进球条件')
+ let tip,seconds=''
+ if(k){
+    seconds=Math.max(1,Math.ceil(m.wait-1e-8))+' s'
+    if(k.reason&&k.limit-m.wait<1.7)tip=k.reason+' · 不计进球'
+    else if(team)tip=k.kind==='kickoff'?'等待开球 · 留在本方半场':k.kind==='goalKick'?'等球发出 · 退出罚球区':'等球发出 · 退开 1.5 米'
+    else{
+       const send=touch?'点发球':'E 发球'
+       if(k.kind==='kickoff')tip=(touch?'点发球传给队友':'E 传给队友')+' · 需两人触球'
+       else if(k.kind==='goalKick')tip=send+' · 对手退出罚球区'
+       else tip=send+(isIndirect(k.kind)?' · 不能直接得分':' · 可直接得分')
+    }
+ }else tip='还需另一台机器人触球'
+ if(k?.reason==='二次触球'&&k.limit-m.wait<1.7)tip='二次触球违例'
+ if(k?.reason==='未发入场内'&&k.limit-m.wait<1.7)tip='球未入场 · 交换球权'
+ call.querySelector('b').className=team?'redScore':'blueScore'
+ for(const [i,t] of [title,tip,seconds].entries()){
+    const part=call.children[i]
+    if(part.textContent!==t)part.textContent=t
+ }
 }
 export function robotHUD(ui){
  const g=ui.G,s=g.room?.match,screen=node('robotHud')
@@ -82,13 +111,20 @@ export function robotHUD(ui){
  const m=s.sim
  let text=''
  if(m){
-    const selected=m.players[m.control],has=m.owner===m.control
+    const k=m.setPlay,selected=m.players[m.control],has=(k?.taker??m.owner)===m.control
+    restartHint(m,!!ui.touch)
+    if(!ui.touch){
+       const row=screen.querySelector('.botKeyHint')
+       const text=k&&!k.team?(k.kind==='kickoff'?'方向键轻推':'方向键瞄准')+'　 E 发球　 F 直塞　 Q 选接球队员　 空格蓄力射门　 Esc 暂停':s.liveHint
+       if(row.textContent!==text)row.textContent=text
+    }
     change('botGoals',m.score.join('  –  '))
     change('botClock',clock(m.remaining))
     change('botView',s.camera?'跟随':'全场')
     change('botWho','#'+selected.number+'  '+s.home)
     let prompt
-    if(has)prompt='持球  →  #'+passTarget(m).number
+    if(has)prompt=(k?'主罚':'持球')+'  →  #'+passTarget(m).number
+    else if(k)prompt=k.team?'等待发球':'接应发球'
     else if(m.owner===null)prompt=m.ball.target===selected.id?'接应传球':'争球'
     else prompt=m.players[m.owner].team===1?'防守':'跑位 · 要球'
     change('botState',prompt)
@@ -98,10 +134,10 @@ export function robotHUD(ui){
     if(!power.hidden)power.querySelector('i').style.transform='scaleX('+clamp(.13+m.charge/.87,0,1)+')'
     if(ui.touch){
        const el=node('touchActions').querySelector('[data-pad="KeyE"] span')
-       const name=has?'传球':m.owner!==null&&!m.players[m.owner].team?'要球':'抢断'
+       const name=k?k.team?'等待':'发球':has?'传球':m.owner!==null&&!m.players[m.owner].team?'要球':'抢断'
        if(el&&el.textContent!==name)el.textContent=name
     }
-    if(m.messageTime>0)text=m.text
+    if(!k&&m.messageTime>0)text=m.text
  }else{
     change('botGoals',s.scored+' / 5')
     change('botClock','第 '+(s.i+1)+' 球')

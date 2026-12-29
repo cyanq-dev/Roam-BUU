@@ -95,9 +95,11 @@ s=s[:a]+r'''
            ui.handle('robot:size5');ui.handle('robot:homeT2');ui.handle('robot:awayK1');
            const key=code=>{for(const type of ['keydown','keyup'])dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,cancelable:true}))};
            const step=n=>{for(let i=0;i<n;i++)g.update(1/60);g.draw(.02);ui.tick()};
-           key('Enter');step(85);
+           key('Enter');step(240);
            const r=g.room,m=r.match?.sim;
            if(m?.players.length!==10||m.home!=='T2'||m.away!=='K1'||r.g.seats.length)return 'selection';
+           if(m.phase!=='kickoff'||m.last!==null||m.ball.x||m.ball.z||m.teams[1].some(p=>p.x<0||Math.hypot(p.x,p.z)-p.rad<1.5))return 'early pressure';
+           if(!document.getElementById('botCall').innerText.includes('开球'))return 'missing restart notice';
            key('KeyQ');step(1);
            if(m.control===1)return 'switch';
            key('Escape');

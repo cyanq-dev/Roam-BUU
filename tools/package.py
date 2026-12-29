@@ -5,9 +5,9 @@ from hashlib import sha256
 import argparse
 
 ROOT=Path(__file__).resolve().parents[1]
-DEFAULT=ROOT/'联大漫游-机器人足球版-全端与源码.zip'
-PLAYER=ROOT/'联大漫游-机器人足球版-Windows与手机试玩.zip'
-WEB=ROOT/'联大漫游-机器人足球版-手机与电脑网页.zip'
+DEFAULT=ROOT/'联大漫游-机器人足球规则版-全端与源码.zip'
+PLAYER=ROOT/'联大漫游-机器人足球规则版-Windows与手机试玩.zip'
+WEB=ROOT/'联大漫游-机器人足球规则版-手机与电脑网页.zip'
 
 
 def contents(player=False,web=False):

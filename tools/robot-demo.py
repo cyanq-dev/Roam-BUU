@@ -24,7 +24,7 @@ gallery = {
     ("T2", 34): "78-T2步法演示",
     ("teams", 0): "79-机器人选队",
     ("five", 55): "80-五人制机器人足球",
-    ("three", 70): "81-三人制机器人足球",
+    ("three", 57): "81-三人制机器人足球",
     ("replay", 91): "82-进球回放",
     ("penalty", 0): "47-机器人点球",
 }
@@ -84,7 +84,8 @@ with sync_playwright() as pw:
            if(id==='five')play('K1','T2',5)
            if(id==='three')play('T2','K1',3)
            if(id==='replay'){
-              if(!room.match.goalClip||room.match.sim.score[0]!==1)throw Error('Expected a goal produced by the shot')
+              if(!room.match.goalClip||room.match.sim.score[0]!==1||room.match.sim.stats[0].completed<2)
+                 throw Error('Expected a one-two followed by a legal goal')
               tap('Escape');act('review')
            }
            if(id==='penalty'){
@@ -109,15 +110,16 @@ with sync_playwright() as pw:
                   if(i===62)tap('KeyV')
                   if(i===70)key('KeyD')
                   if(i===80)tap('KeyF')
+                  if(i===98)key('KeyD',false)
               }
               if(id==='three'){
+                  if(i===6||i===20)tap('KeyE')
                   if(i===18)tap('KeyV')
-                  if(i===32){key('KeyD');key('ShiftLeft')}
-                  if(i===34)key('KeyW')
-                  if(i===67)key('Space')
-                  if(i===70)key('KeyW',false)
-                  if(i===81)key('Space',false)
-                  if(i===90){key('KeyD',false);key('ShiftLeft',false)}
+                  if(i===30){key('KeyD');key('KeyW');key('ShiftLeft')}
+                  if(i===51)key('Space')
+                  if(i===54)key('KeyW',false)
+                  if(i===61)key('Space',false)
+                  if(i===67){key('KeyD',false);key('ShiftLeft',false)}
               }
               if(id==='penalty'){
                   if(i===4||i===7||i===10||i===13)tap('KeyD')

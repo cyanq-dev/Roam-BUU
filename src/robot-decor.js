@@ -42,17 +42,18 @@ function carpet(c,w,h){
     c.fillStyle='rgba(3,42,15,.09)';c.fillRect(i*2,-5.5,.012,11)
  }
  c.strokeStyle='#e6eed8';c.fillStyle='#f9ffea';c.lineWidth=f.line
- const X=f.length/2,Z=f.width/2
+ // Keep the outer edges of the stripes on the same planes used by the referee.
+ const inset=f.line/2,X=f.length/2-inset,Z=f.width/2-inset
  const line=(x1,z1,x2,z2)=>{c.beginPath();c.moveTo(x1,z1);c.lineTo(x2,z2);c.stroke()}
  const arc=(x,z,r,a,b)=>{c.beginPath();c.arc(x,z,r,a,b);c.stroke()}
  const cross=x=>{line(x-.05,0,x+.05,0);line(x,-.05,x,.05)}
  c.strokeRect(-X,-Z,2*X,2*Z)
  line(0,-Z,0,Z)
- arc(0,0,f.circle,0,TAU);cross(0)
+ arc(0,0,f.circle-inset,0,TAU);cross(0)
  for(const s of [-1,1]){
-    c.strokeRect(X*s,-f.areaWidth/2,-s*f.area,f.areaWidth)
-    c.strokeRect(X*s,-f.boxWidth/2,-s*f.box,f.boxWidth)
-    cross(s*(X-f.penalty))
+    c.strokeRect(X*s,inset-f.areaWidth/2,-s*(f.area-f.line),f.areaWidth-f.line)
+    c.strokeRect(X*s,inset-f.boxWidth/2,-s*(f.box-f.line),f.boxWidth-f.line)
+    cross(s*(f.length/2-f.penalty))
     for(const a of [-1,1]){
        const start=(s>0?PI:0)+a*s*HALF
        arc(X*s,Z*a,f.corner,Math.min(start,s>0?PI:0),Math.max(start,s>0?PI:0))
