@@ -2,8 +2,10 @@
 好友联机版  ·  手机横屏  ·  Windows 桌面和电脑网页
 
 双人联机
-https://cyanq-dev.github.io/Roam-BUU/?friends=1
+https://cyanq-dev.github.io/Roam-BUU/join.html
 电脑按 F2，手机点「联机」。两人请使用同一版游戏。
+邀请页面先载入游戏，高清材质随后补齐。下载中断时保留页面并点「继续下载」。
+已安装游戏也可点「复制邀请码」，在本地按 F2。中转选「加入中转」，手动直连选「我有邀请」。
 
 同一 Wi-Fi 或个人热点
 1. 电脑完整解压 Windows 包，双击「联大漫游.exe」，按 F2 → 电脑开房。

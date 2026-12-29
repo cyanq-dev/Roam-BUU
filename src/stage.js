@@ -38,19 +38,26 @@ function smallSurface(t){
  t.image=c
  t.needsUpdate=true
 }
-export async function loadMaps(progress) {
+function decoded(data){
+ return Uint8Array.fromBase64?Uint8Array.fromBase64(data):Uint8Array.from(atob(data),c=>c.charCodeAt(0))
+}
+const mapName=name=>name.replace(/_1k\.jpg|_2k\.hdr/,'').replace(/_diff$/,'')
+function fullSky(buffer){
+ const source=new HDRLoader().parse(buffer)
+ return screenBox.touch?smallSky(source):source
+}
+export async function loadMaps(progress,entry) {
  const data=window.EMBEDDED
  // UI portraits and challenge cards are kept by their menus only.
  for(const name of Object.keys(data))if(/^(lineup|action)-/.test(name))delete data[name]
  const maps={}
  let n=0
  await Promise.all(Object.entries(data).map(async ([name,url])=>{
-   const base=name.replace(/_1k\.jpg|_2k\.hdr/,'').replace(/_diff$/,'')
+   const base=mapName(name)
    let t
    if(name.endsWith('.hdr')){
-     const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(url.split(',')[1]):Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0))
-     const source=new HDRLoader().parse(bytes.buffer)
-     const img=screenBox.touch?smallSky(source):source
+     const img=entry?{width:256,height:128,type:T.HalfFloatType,data:new Uint16Array(decoded(entry.sky).buffer)}:
+        fullSky(decoded(url.split(',')[1]).buffer)
      t=new T.DataTexture(img.data,img.width,img.height,T.RGBAFormat,img.type)
      t.minFilter=t.magFilter=T.LinearFilter
      t.wrapS=T.RepeatWrapping
@@ -66,7 +73,55 @@ export async function loadMaps(progress) {
    progress?.(++n/Object.keys(data).length)
  }))
  window.EMBEDDED=null
+ if(entry)entry.sky=null
  return maps
+}
+
+// The invitation build can enter a room with all nine low-resolution maps.
+// Swap in the original assets one at a time. A failed high-resolution fetch
+// leaves the existing texture usable and cannot close the room.
+export async function enhanceMaps(maps,assets){
+ const queue=Object.entries(assets)
+ const idle=()=>new Promise(done=>window.requestIdleCallback?
+   window.requestIdleCallback(()=>done(),{timeout:1100}):setTimeout(done,65))
+ const work=async()=>{
+   while(queue.length){
+     const [name,{size,hash}]=queue.shift()
+     const t=maps[mapName(name)]
+     if(!t)continue
+     await idle()
+     const request=new AbortController()
+     const timeout=setTimeout(()=>request.abort(),30000)
+     try{
+       const response=await fetch('./assets/'+name+'?v='+hash.slice(0,16),{
+          credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:request.signal})
+       if(!response.ok)continue
+       const data=await response.arrayBuffer()
+       if(data.byteLength!==size)continue
+       const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',data))
+       if(Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')!==hash)continue
+       await idle()
+       let image
+       if(name.endsWith('.hdr')){
+          const sky=fullSky(data)
+          image={width:sky.width,height:sky.height,data:sky.data}
+       }else{
+          const url=URL.createObjectURL(new Blob([data],{type:'image/jpeg'}))
+          try{
+             const tex=await new T.TextureLoader().loadAsync(url)
+             if(screenBox.touch)smallSurface(tex)
+             image=tex.image
+          }finally{URL.revokeObjectURL(url)}
+       }
+       // Three.js caches the dimensions on first upload. Dispose the
+       // existing GPU allocation while preserving every material reference.
+       t.dispose()
+       t.image=image
+       t.needsUpdate=true
+     }catch{}finally{clearTimeout(timeout)}
+   }
+ }
+ await Promise.all([work(),work()])
 }
 
 const domeFunctions=`
@@ -367,4 +422,3 @@ export class Stage{
    this.contactLight.draw(this.scene,cam)
  }
 }
-

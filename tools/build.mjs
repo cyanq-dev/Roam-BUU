@@ -1,4 +1,5 @@
 import { build } from 'esbuild'
+import { joinBuild } from './join-build.mjs'
 import { readFile, writeFile, readdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
@@ -25,8 +26,11 @@ const readCSS=(await Promise.all(['ui','sports','touch','quick-keys','robot','ch
 const notices=await read('docs/第三方许可.txt')
 const license=(await read('node_modules/three/LICENSE'))+'\n'+notices.slice(notices.indexOf('【Booster Robotics'))
 if(!license.includes('Booster Assets')||license.includes('*/'))throw Error('机器人资源许可缺失或无法嵌入')
-const html = (await read('src/shell.html'))
+const shell=await read('src/shell.html')
+const html = shell
   .replace('/*__CSS__*/',()=>readCSS)
   .replace('/*__GAME__*/',()=>['/*',license,'*/','window.PLACES='+JSON.stringify(places)+';', 'window.EMBEDDED = '+JSON.stringify(data)+';',js].join('\n'))
-await writeFile(process.argv.includes('--preview')?'.qa/work.html':'index.html',html)
+const preview=process.argv.includes('--preview')
+await joinBuild({out:preview?'.qa/site':'.',shell,css:readCSS+'\n'+await read('src/join.css'),license,js,places,data})
+await writeFile(preview?'.qa/work.html':'index.html',html)
 console.log('离线游戏 index.html   '+(Buffer.byteLength(html)/1048576).toFixed(2)+' MiB   '+Object.keys(data).length+' 个纹理   '+places.length+' 张实机预览')

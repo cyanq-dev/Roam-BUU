@@ -2,13 +2,15 @@
 
 在北京联合大学八个校区里独自探索，或约一位朋友并肩骑车、打球、切磋。首次从北四环校本部的青春广场出发，随时可以换校区。支持 Windows、电脑浏览器和手机横屏。本项目为非官方校园探索游戏。
 
-**[打开双人房间](https://cyanq-dev.github.io/Roam-BUU/?friends=1)**　·　[单人漫游](https://cyanq-dev.github.io/Roam-BUU/)　·　[联机实机图册](previews/index.html#friends)　·　[快速开始](快速开始.txt)　·　[验证记录](docs/验证记录.md)
+**[打开双人房间](https://cyanq-dev.github.io/Roam-BUU/join.html)**　·　[单人漫游](https://cyanq-dev.github.io/Roam-BUU/)　·　[联机实机图册](previews/index.html#friends)　·　[快速开始](快速开始.txt)　·　[验证记录](docs/验证记录.md)
 
-[![两个人在北四环的青春广场集合](previews/83-好友同游.jpg)](https://cyanq-dev.github.io/Roam-BUU/?friends=1)
+[![两个人在北四环的青春广场集合](previews/83-好友同游.jpg)](https://cyanq-dev.github.io/Roam-BUU/join.html)
 
 ## 两个人怎么一起玩
 
 进游戏按 **F2** 或点顶部 **联机**。单人模式照常使用，下载的游戏可离线运行。两人请使用同一版游戏。
+
+收到好友链接后用系统浏览器打开。新邀请会进入轻量联机页，先载入约 3.36 MiB 的游戏程序和基础材质，再在后台换成高清贴图。分段下载中断时请留在当前页，按 **继续下载**，只会重试还没成功的部分。已经装了游戏也能直接点 **复制邀请码**，在本地按 **F2** 选择 **加入中转** 或 **我有邀请**。旧邀请链接和单页版仍能使用。
 
 ### 同一 Wi-Fi 或个人热点
 
@@ -162,7 +164,7 @@
 
 点击「单人试玩」后，程序才会在选定的地址上提供一个临时 HTTP 链接。仅向同网段持有随机链接的设备提供这一份游戏网页。只在可信网络中使用，避免公开分享二维码。15 分钟后或关闭窗口即停止分享，手机已载入的页面仍可继续游玩。刷新时需使用仍有效的链接。访客网络和校园网络有时不允许设备互访，此时可以换用家庭网络或已更新的 HTTPS 站点。手机与桌面进度独立，换地址或端口前建议先导出进度。
 
-**已使用 GitHub Pages 时**　若发布目录是 main 分支根目录，只需将新版 `index.html` 上传到该目录并替换旧版。所有游戏资源已包含在文件内。网页无需运行电脑端程序。浏览器误判输入方式时，可在无参数地址末尾加 `?touch=1` 开启触控，或用 `?touch=0` 切回键鼠。
+**已使用 GitHub Pages 时**　请同时更新根目录的 `index.html`、`join.html`、`play/`、`assets/` 和 `.gitattributes`。`join.html` 会按本次构建的长度和 SHA-256 检查 `play/` 的六段程序，换行转换或混用不同版本会导致校验失败。`index.html` 自带全部资源，可单独保存在电脑上离线启动。浏览器误判输入方式时，可在无参数地址末尾加 `?touch=1` 开启触控，或用 `?touch=0` 切回键鼠。
 
 ## 校园运动场
 
@@ -345,7 +347,7 @@ node tests/layout.mjs
 node tools/register.mjs
 ```
 
-构建会生成项目根目录的 `index.html`。浏览器验证需要 Python、Playwright 和已安装的 Chrome 或 Edge。首次安装开发依赖可能需要联网。更多测试命令见[验证记录](docs/验证记录.md)。
+构建同时生成单文件版 `index.html` 和联机入口 `join.html`、`play/`。联机页通过同源 HTTPS 读取游戏文件，直接双击时会转到本地单文件版。若修改了 `assets/*_1k.jpg`，先在 Windows PowerShell 执行 `& .\tools\prepare-lod.ps1` 更新首屏材质，再重新构建。浏览器验证需要 Python、Playwright 和已安装的 Chrome 或 Edge。首次安装开发依赖可能需要联网。更多测试命令见[验证记录](docs/验证记录.md)。
 
 ```powershell
 python -m pip install playwright
@@ -385,6 +387,8 @@ python tests/relay-room.py
 python tests/relay-switch.py
 python tests/drive.py
 python tests/duo-touch.py --webkit
+python tests/join.py
+python tests/join.py --webkit
 ```
 
 使用 `python -m playwright install webkit` 安装 Playwright WebKit 后，可执行 `python tests/sports-input.py --webkit` 和 `python tests/mobile-skills.py --webkit` 模拟 iPhone。安装 Python 的 `Pillow` 与 `zxing-cpp` 后可用 `python tests/phone.py --decode` 额外验证窗口中的二维码。扫码程序测试只使用本机回环地址。

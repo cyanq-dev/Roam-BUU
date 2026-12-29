@@ -18,7 +18,7 @@ internal sealed class RemoteRoom : IDisposable {
     const string Digest="6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264";
     const int Bytes=56006800;
     const string Download="https://github.com/cloudflare/cloudflared/releases/download/"+Version+"/cloudflared-windows-amd64.exe";
-    internal const string Page="https://cyanq-dev.github.io/Roam-BUU/#buu=BUU2R.";
+    internal const string Page="https://cyanq-dev.github.io/Roam-BUU/join.html#buu=BUU2R.";
     readonly bool alternate;
     string Domain {get{return alternate?".lhr.life":".trycloudflare.com";}}
     // Provider's ED25519 host key, verified against https://localhost.run/docs/security

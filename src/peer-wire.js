@@ -4,7 +4,7 @@ import {RelayFlow,compactPose,expandPose} from './relay-flow.js'
 import {DirectTrial} from './direct-trial.js'
 const maxPacket=12288
 const pairPath=/^\/[A-Za-z0-9_-]{20}$/
-export const internetPage='https://cyanq-dev.github.io/Roam-BUU/'
+export const internetPage='https://cyanq-dev.github.io/Roam-BUU/join.html'
 export function lanURL(loc){
  if(loc.protocol!=='http:'||!pairPath.test(loc.pathname)||!new URLSearchParams(loc.search).has('duo'))return ''
  const a=loc.hostname.split('.').map(Number)
