@@ -633,7 +633,7 @@ export class Game{
    this.teleport(pitch.ball.spawn)
    this.cam.pitch=this.fp?.42:.174
    this.noHud=false
-   this.note('自由射门',this.ui.touch?'走近足球带球 · 对准球门点射门':'对准球门按 E · 按住 Shift 强射 · 走近足球可带球','soccer')
+   this.note('自由射门',this.ui.touch?'走近足球带球 · 对准球门点射门':'靠近球按空格射门 · Shift + 空格强射','soccer')
  }
  shoot(ball,strong=false){
    if(!ball.available(this.player))return
@@ -732,7 +732,7 @@ export class Game{
    if(enter&&dist(door,p)<1.98&&this.guide?.type!=='host')return enter
    if(!this.job){
      for(const {ball} of this.world.pitches){
-       if(ball.available(p))return {type:'kick',ball,text:'射门　Shift + E 强射',key:'E'}
+       if(ball.available(p))return {type:'kick',ball,text:this.ui.touch?'射门':'射门　Shift + 空格强射',key:this.ui.touch?'E':'空格'}
      }
      const host=closest(this.world.people.hosts,p,4.38)
      if(host&&!host.impact&&this.space.probe(p,host,.05)>.97)return {type:'talk',index:host.host,text:'与'+host.name+'交谈',key:'E'}
@@ -754,6 +754,7 @@ export class Game{
  }
  action(){
    const q=this.context()
+   if(q?.type==='kick'&&!this.ui.touch)return
    if(q&&this.life.use(q))return
    if(q&&q.type!=='camera')this.life.stop()
    if(q)switch(q.type){
@@ -949,6 +950,10 @@ export class Game{
        const s=this.player
        if(this.life.seat){this.life.stand();break}
        if(s.duck)break
+       if(!this.ui.touch&&!s.ride&&!this.room&&!this.flying&&this.world.pitches.length){
+          const q=this.context()
+          if(q?.type==='kick'){this.life.stop();this.shoot(q.ball);break}
+       }
        this.life.stop()
        if(!s.ride&&!this.flying&&s.grounded&&(!this.race||this.race.elapsed>=0)){
          s.vy=5.43;s.grounded=false;this.audio.noise(1300,.18,.115)

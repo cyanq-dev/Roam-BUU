@@ -1,0 +1,70 @@
+/* Independent move buttons. The space between them remains a look surface. */
+.keyArea{position:absolute;inset:var(--top) var(--right) var(--bottom) var(--left)}
+#quickSkills{pointer-events:none}
+.quickSkill{position:absolute;transform:translate(-50%,-50%);flex-direction:column;gap:1px;line-height:1.05;width:var(--key-size);height:var(--key-size);border-radius:50%;border:1.5px solid #aaf7ede0;box-shadow:0 2px 6px #0a182849,inset 0 0 0 2px #d5fff709;background:linear-gradient(135deg,#113b48c7,#0d2035a8);color:#fff;touch-action:none;font-size:clamp(10px,2.75vh,12px);font-weight:650;pointer-events:auto;padding:0}
+.quickSkill .motion,.quickSkill .icon{width:51%;height:47%;color:#acfff4;pointer-events:none}
+.quickSkill.chainKey{background:linear-gradient(155deg,#3e3549cb,#121f32af);border-color:#ffdb90c9}
+.quickSkill.chainKey .icon{color:#ffde90}
+#touchControls .pending{border-color:#ffda80;box-shadow:0 0 0 2px #ffc2498a}
+#touchControls .doing,.quickSkill.pressed{background:#ffdc75ef;color:#10273a;box-shadow:0 0 0 3px #ffe3a459,0 2px 5px #061a2d50;border-color:#fff4c5}
+/* Keep the centre pinned while the base button:active style scales a tap. */
+button.quickSkill:is(:active,.pressed):not(:disabled){transform:translate(-50%,-50%) scale(.92)}
+#quickSkills :is(.doing,.pressed) svg{color:#18273b}
+#touchHit{position:absolute;top:calc(var(--top) + clamp(80px,23vh,116px));left:var(--left);width:clamp(73px,22vh,108px);color:#ffdb76;background:none;text-align:center;font-weight:900;font-size:clamp(14px,4vh,21px);letter-spacing:.04em;text-shadow:0 1px 2px #221703,0 0 4px #332209;pointer-events:none}
+.touch-play .skillBook header{justify-content:flex-start}
+.touch-play .skillBook h1{font-size:clamp(18px,5vh,24px);margin-top:0}
+.keySetup,.keyTools button{min-height:38px;border-radius:10px;background:#203748;gap:6px;padding:0 13px;font-size:14px;font-weight:650;border:1px solid #aacfe332}
+.keySetup{margin-left:auto;background:#78e3d721;color:#aaf7ef;border-color:#91ece74a}
+.touch-play .skillClose{align-self:center}
+.touch-play .skillBook footer button{padding:5px 10px;min-height:40px;flex:1;flex-direction:column;gap:2px;white-space:nowrap;font-size:13px}
+.touch-play .skillBook footer button small{font-size:10px;color:#b6cedb}
+.touch-play .skillBook footer strong{font-size:14px;width:auto}
+.touch-play .skillChoice .motion{width:clamp(27px,9vh,44px)}
+.touch-play .skillChoice{flex-direction:row;text-align:left}
+.touch-play .skillBook{overscroll-behavior:contain}
+.touch-play.narrow-screen .skillBook footer button small{display:none}
+.touch-play.short-screen .skillBook{padding:8px 14px}
+.touch-play.short-screen .skillBook header{height:44px;padding-bottom:6px}
+.touch-play.short-screen .skillGrid{gap:5px}
+.touch-play.short-screen .skillChoice{min-height:41px;padding:4px 8px}
+.touch-play.short-screen .skillBook footer{margin-top:6px}
+.touch-play.short-screen .skillBook footer button{min-height:34px}
+.touch-play.short-screen .skillBook footer button small{display:none}
+
+.touch-play #panels.show.quickEditor{padding:0;background:linear-gradient(#06182bbb,#08223955 33%,#081a2e55 73%,#04142586);backdrop-filter:none;touch-action:none;overflow:hidden}
+.keyTools{position:relative;display:flex;align-items:center;gap:8px;z-index:2}
+.keyTools h1{font-size:clamp(17px,5vh,23px);margin:0 auto 0 0;white-space:nowrap;text-shadow:0 2px 6px #051e32}
+.keyTools h1 small{font:600 13px var(--mono);letter-spacing:0;color:#a5f6ef;vertical-align:middle;padding-left:5px}
+.keyTools button{background:#142a3eea;box-shadow:0 2px 7px #07142638;white-space:nowrap}
+.keyTools button:active,.keyChoice:active{transform:scale(.97)}
+.keyTools button.keySave{color:#0b2035;background:var(--sun);border-color:#ffe39a}
+.keyTools button.keyAdd{background:#99f2e8;color:#102c39}
+.keyTools button.keyRemove{color:#ffceb6;border-color:#ffa57258;background:#482f32}
+.keyHelp{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);border-radius:18px;margin:0;white-space:nowrap;font-size:clamp(11px,3.2vh,15px);background:#091e31d6;padding:7px 12px;pointer-events:none}
+.keyGuide,.keyDraft{position:absolute;inset:0;pointer-events:none}
+.fixedControl{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;font-size:11px;color:#ffffffa6;border:1px dashed #ffffff70;border-radius:50%;background:#1422314a}
+.fixedStick i{width:43%;height:43%;border-radius:50%;background:#ffffff3b}
+.keyDraft .quickSkill{background:#113a4aee;border:2px solid #91fff1;box-shadow:0 0 0 3px #17364482,0 4px 10px #06182966;cursor:grab}
+.keyDraft .quickSkill.moving{z-index:2;box-shadow:0 0 0 5px #fcdc82a6,0 5px 18px #05131bb3;border-color:#ffe590;cursor:grabbing}
+.keyPicker{margin:auto;width:min(740px,calc(100% - var(--left) - var(--right)));max-height:calc(100% - var(--top) - var(--bottom));padding:clamp(10px,4vh,22px);background:linear-gradient(120deg,#1b3548,#0b1b2b);border:1px solid #ffffff35;box-shadow:0 12px 40px #00152460;border-radius:18px;overflow:auto;overscroll-behavior:contain}
+.keyOptions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(5px,1.7vh,10px);margin-top:clamp(7px,2.8vh,17px)}
+.keyChoice{position:relative;min-width:0;min-height:clamp(41px,14.4vh,75px);background:#ffffff0c;gap:8px;border:1px solid #cadffd21;border-radius:10px;padding:5px 10px;justify-content:flex-start;text-align:left}
+.keyChoice>svg:first-child{flex:none;width:clamp(25px,8.4vh,40px);height:clamp(24px,8.4vh,40px);color:var(--cyan)}
+.keyChoice:nth-child(n+10)>svg:first-child{color:#ffda85}
+.keyChoice>svg:last-child{margin-left:auto;color:var(--cyan)}
+.keyChoice b{font-size:14px;font-weight:650}
+.keyChoice small{display:block;font-size:11px;color:#b6cdd7;margin-top:3px}
+.keyChoice:disabled{opacity:.58;cursor:default}
+.keyChoice.selected{background:#7ce4dc1f;border-color:var(--cyan);opacity:1}
+.touch-play.narrow-screen .keyTools{gap:5px}
+.touch-play.narrow-screen .keyTools button,.touch-play.narrow-screen .keySetup{padding:0 9px;font-size:13px}
+.touch-play.narrow-screen .keyTools [data-do="quick:default"] .icon{display:none}
+.touch-play.narrow-screen .keyChoice{gap:6px;padding:3px 7px}
+.touch-play.narrow-screen .keyChoice small,.touch-play.short-screen .keyChoice small{display:none}
+.touch-play:is(.narrow-screen,.short-screen) .keyChoice:nth-child(n+10) small{display:block;font-size:10px;line-height:1;margin-top:2px}
+.touch-play:is(.narrow-screen,.short-screen) .keyChoice:nth-child(n+10)>svg:first-child{width:17px}
+.touch-play:is(.narrow-screen,.short-screen) .keyChoice:nth-child(n+10)>svg:last-child{position:absolute;top:3px;right:4px;width:13px}
+.touch-play.compact-height .keyPicker{padding:6px 10px}
+.touch-play.compact-height .keyOptions{gap:4px;margin-top:4px}
+.touch-play.compact-height .keyChoice{min-height:38px;padding-block:2px}
+.touch-play.compact-height .keyTools button{min-height:34px}

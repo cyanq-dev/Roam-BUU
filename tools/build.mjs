@@ -20,7 +20,7 @@ for(const name of (await readdir('assets')).sort()) {
 const js = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
 // CSS viewport units still follow the physical screen when a portrait-only
 // browser rotates the play surface. Measure them in game coordinates instead.
-const readCSS=(await Promise.all(['ui','sports','touch'].map(n=>read('src/'+n+'.css')))).join('\n')
+const readCSS=(await Promise.all(['ui','sports','touch','quick-keys'].map(n=>read('src/'+n+'.css')))).join('\n')
   .replace(/(\d*\.?\d+)(vw|vh)\b/g,(_,n,u)=>'calc('+n+' * var(--g'+u+', 1'+u+'))')
 const license=await read('node_modules/three/LICENSE')
 const html = (await read('src/shell.html'))

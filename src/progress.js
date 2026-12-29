@@ -1,9 +1,10 @@
 import {CAMPUSES,makePlan} from './places.js'
 import {competitionRecords} from './sports-plan.js'
 import {pad,clamp} from './math.js'
+import {defaultKeys,readKeys} from './quick-layout.js'
 
 export const STORAGE_KEY='buu-open-campus-v1'
-const defaults=()=>({v:1,campus:0,visited:[],stamps:{},jobs:{},records:{},positions:{},settings:{light:1,look:0,pin:0,lastPin:0,quality:2,autoQuality:true,sound:true,sensitivity:1,minimap:true}})
+const defaults=()=>({v:1,campus:0,visited:[],stamps:{},jobs:{},records:{},positions:{},settings:{light:1,look:0,pin:0,lastPin:0,quality:2,autoQuality:true,sound:true,sensitivity:1,minimap:true,touchSkills:defaultKeys()}})
 let handbook
 function known(){
  if(!handbook)handbook=CAMPUSES.map((c,index)=>{
@@ -96,6 +97,7 @@ export class Notebook{
         if(s.autoQuality==null&&s.quality<2)seed.settings.autoQuality=false
         for(const k of ['sound','minimap','autoQuality'])if(typeof s[k]==='boolean')seed.settings[k]=s[k]
         if(Number.isFinite(s.sensitivity))seed.settings.sensitivity=clamp(s.sensitivity,.35,2.5)
+        seed.settings.touchSkills=readKeys(s.touchSkills)
       }
    }catch{this.local=false}
    this.data=seed

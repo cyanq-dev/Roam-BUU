@@ -1,5 +1,6 @@
 import {moves,shortcuts} from './skills.js'
 import {ico as I,keycap as K} from './icons.js'
+import {combos} from './quick-layout.js'
 
 // Small original pictograms of the different contact poses.
 const symbols=[
@@ -13,24 +14,25 @@ const symbols=[
  [26,8,'M27 16l-5 15 5 8-12 3m7-11 16-5-6 11M27 17l10 2 3-8m-14 8-7 5 3-10','M6 40l6-7m-1 14 3-3M45 30l4-10 3 6m-3-6-6 3'],
  [38,35,'M32 39l-12-2-5-11 11-7 6 9M20 37l3-10 10 1m-1 10 7-12-3-7','M6 30C-1 3 46-5 50 26l3-8m-3 8-6-6']
 ]
-function sign(m){
+export function sign(m){
  if(m.riding)return '<svg class="motion" viewBox="0 0 56 51" aria-hidden="true" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="'+(m.side<0?'translate(56 0) scale(-1 1)':'')+'"><path d="M19 33v13m-9-25h19" stroke-width="3"/><circle cx="17" cy="9" r="5" fill="currentColor" stroke="none"/><path d="M17 18l4 11-7 5v6M19 28l28 2v-5M16 17l-6 5m9-5 10 5" stroke-width="4.4"/><path d="M37 17h16l-4-4m4 4-4 4m-11 16h8" stroke-width="2.2"/></g></svg>'
  const [x,y,bone,path]=symbols[m.key-1]
  return '<svg class="motion" viewBox="0 0 56 51" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="'+path+'" stroke="currentColor" stroke-width="2.1" opacity=".72"/><circle cx="'+x+'" cy="'+y+'" r="5" fill="currentColor"/><path d="'+bone+'" stroke="currentColor" stroke-width="4.9"/></svg>'
 }
-const combos=['113','165','124']
-const names=keys=>Array.from(keys,k=>moves[k-1].name).join('、')
+export const names=keys=>Array.from(keys,k=>moves[k-1].name).join('、')
+export const comboName=keys=>'连招'+'一二三'[combos.indexOf(keys)]
 export function openSkills(ui){
  const g=ui.G
  if(!g.skills.free)return
  ui.pause('skills')
  ui.skill=g.skills.lastMove||1
  const cards=moves.map(m=>'<button class="skillChoice" aria-label="'+m.name+'" data-do="strike:'+m.key+'">'+
-     sign(m)+'<span><b>'+m.name+'</b><small>'+m.tip+'</small></span>'+K(m.key)+'</button>').join('')
+     sign(m)+'<span><b>'+m.name+'</b><small>'+(ui.touch&&m.key===9?'配合摇杆闪避':m.tip)+'</small></span>'+(ui.touch?'':K(m.key))+'</button>').join('')
  const chains=combos.map(keys=>'<button data-do="chain:'+keys+'" title="'+names(keys)+'" aria-label="连招'+names(keys)+'">'+
-    Array.from(keys,k=>K(k)).join('<i>›</i>')+'</button>').join('')
+    (ui.touch?comboName(keys)+'<small>'+names(keys)+'</small>':Array.from(keys,k=>K(k)).join('<i>›</i>'))+'</button>').join('')
  ui.panel.innerHTML='<section class="skillBook"><header><div><small>角色动作　/　徒步</small><h1>近身招式</h1></div>'+
-    '<button data-do="close" class="skillClose">'+K('K')+' 收起 '+I('close',17)+'</button></header>'+
+    (ui.touch?'<button data-do="quick:edit" class="keySetup">'+I('settings',17)+'自定义按键</button>':'')+
+    '<button data-do="close" class="skillClose">'+(ui.touch?'':K('K'))+' 收起 '+I('close',17)+'</button></header>'+
     '<div class="skillGrid">'+cards+'</div><footer><strong>快捷连招</strong>'+chains+'</footer>'+
     '<p>'+(g.life.seat?'按 E 起身后可用招式':g.life.tray?'按 Y 享用餐饮后可用招式':'漫游时直接按 1–9 出招，或点击上方招式和连招。锁定鼠标后，左键出拳，右键正踢。')+'</p></section>'
  ui.panel.firstElementChild.onpointermove=e=>{
@@ -51,8 +53,12 @@ export function skillKey(ui,code){
 }
 export function performSkills(ui,keys){
  const g=ui.G
- if(g.panel!=='skills'||!/^[1-9]{1,3}$/.test(keys))return
+ if(g.panel!=='skills'||!(/^[1-9]$/.test(keys)||combos.includes(keys)))return
  ui.close()
+ playSequence(g,keys)
+}
+export function playSequence(g,keys){
+ if(!g.active||!g.skills.free)return
  if(keys.length>1)g.skills.reset()
  for(const k of keys)g.skills.press(Number(k))
 }

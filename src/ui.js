@@ -275,6 +275,7 @@ export class UI{
     case 'board':boardAction(this,id);break
     case 'study':playSelect(this,id);break
     case 'skills':this.skills();break
+    case 'quick':this.touch?.quick.handle(id);break
     case 'strike':case 'chain':performSkills(this,id);break
     case 'gesture':lifeUI.move(this,i);break
     case 'toSelfie':this.close();if(g.inPhoto)g.framePhoto(false,true);else g.photo(true);break
@@ -371,6 +372,7 @@ export class UI{
    if(g.panel==='study'){studyKey(this,code);return}
    if(g.panel==='wheel'){lifeUI.wheelKey(this,code);return}
    if(g.panel==='skills'){skillKey(this,code);return}
+   if(g.panel==='quickEditor'){if(code==='Escape')this.touch.quick.handle('back');return}
    if(g.panel==='lesson'&&this.panel.querySelector('.foodMenu')){chooseMeal(this,code);return}
    if(g.panel==='lesson'&&this.panel.querySelector('.marketMenu')){chooseTea(this,code);return}
    if(g.panel==='lesson'&&this.panel.querySelector('.directory')){
@@ -435,7 +437,7 @@ export class UI{
    const ball=!g.sport&&!g.player.ride&&!g.guide&&!g.race&&!g.hoops&&g.world.pitches.find(({ball})=>dist(ball.pos,g.player)<2.5||ball.release>0||ball.resetIn>0)?.ball
    this.taskHUD(ball)
    this.displayHints(ball)
-   skillHUD(g,$('skillHUD'))
+   if(!this.touch)skillHUD(g,$('skillHUD'))
    this.updateTags()
    $('speed').hidden=!ride||!!g.flying||g.fp&&ride.type==='car'
    if(ride)html($('speed'),'<b>'+String(Math.round(ride.speed*3.6)).replace('-','−')+'</b><div>KM/H<span>'+ride.label+'</span></div>')
@@ -483,7 +485,7 @@ export class UI{
       desc=formatTime(Math.max(0,g.race.elapsed))+'　目标 '+formatTime(g.race.limit)
    }else if(ball){
       title='自由射门';icon='soccer';n=(g.catalog.records[p.id+':goals']||0)+' 球'
-      desc=ball.resetIn?'足球即将归位':ball.available(g.player)?'E 射门　·　Shift + E 强射':'走近足球，移动带球'
+      desc=ball.resetIn?'足球即将归位':ball.available(g.player)?(this.touch?'点击射门或强射':'空格射门　·　Shift + 空格强射'):'走近足球，移动带球'
    }else if(g.guide){
       icon=g.job?'parcel':'route'
       n=formatDist(g.line.length>1?lengthOf(g.line):dist(g.player,g.guide))
@@ -513,7 +515,7 @@ export class UI{
    $('interact').classList.toggle('occupied',g.life.third)
    $('interact').classList.toggle('lookingDown',!!g.room&&g.fp&&g.cam.pitch>.96)
    $('interact').hidden=!!g.skills.current||!!v&&q?.type!=='sports'||!q||q.type==='camera'&&!g.guide||q.type==='kick'&&!!ball
-   if(q)html($('interact'),btn('key:'+({E:'KeyE',F:'KeyF',P:'KeyP',Enter:'Enter'}[q.key]),q.text,K(q.key)+q.text,'prompt'))
+   if(q)html($('interact'),btn('key:'+({E:'KeyE',F:'KeyF',P:'KeyP',Enter:'Enter','空格':'Space'}[q.key]),q.text,K(q.key)+q.text,'prompt'))
    const actions=g.push?[['W','推车'],['AD','转向'],['S','倒车'],['Shift','加速'],['R','重试'],['Esc','离开']]:g.hoops?[['R','重试'],['Esc','离开球场']]:g.flying?[['WASD','移动'],['I','认楼'],['P','拍照'],['C','返回']]:v?[['WASD','驾驶'],['空格','刹车'],['V','视角'],['F','下车'],['M','地图']]:g.room?[['WASD','移动'],['V','视角'],['Q','动作'],['X','自拍'],['P','相机'],['⌫','返回']]:g.race?[['Shift','冲刺'],['R','重试'],['J','活动']]:[['WASD','移动'],['Shift','奔跑'],['Alt','光标'],['Q','动作'],['X','自拍'],['M','地图'],['J','活动']]
    if(g.skills.canKick){
       actions.splice(0,actions.length,['WASD','骑行'],['空格','刹车'],['M','地图'],['Q','左踹'],['E','右踹'],['V','视角'],['F','下车'])
@@ -521,7 +523,7 @@ export class UI{
    }
    if(g.room?.door.directory)actions.splice(1,0,['F',g.room.doorDirectory?'馆内导览':'换楼层'])
    if(g.life.seat?.target.lamp)actions.splice(1,0,['I','阅读灯'])
-   if(ball&&!g.room&&!g.flying)actions.splice(0,actions.length,['WASD','移动'],['E','射门'],['鼠标','瞄准'],['J','活动'])
+   if(ball&&!g.room&&!g.flying)actions.splice(0,actions.length,['WASD','移动'],['空格','射门'],['鼠标','瞄准'],['J','活动'])
    if(!g.flying&&!g.hoops&&!g.push&&!g.race&&!v){
       const j=actions.findIndex(([k])=>k==='X')
       if(j>=0)actions.splice(j,1,['K','招式'])
@@ -758,7 +760,7 @@ export class UI{
     }
     if(g.world.pitches.length){
        const goals=g.catalog.records[p.id+':goals']||0
-       s+=mission('soccer','足球场　/　已进 '+goals+' 球','自由射门',this.touch?'走近足球带球，镜头对准球门，点「射门」。进球或出界后自动摆球。':'靠近足球，走动带球。镜头对准球门按 E 射门，按住 Shift 强射。进球或出界后自动摆球。',button('soccer','前往罚球点','soccer'))
+       s+=mission('soccer','足球场　/　已进 '+goals+' 球','自由射门',this.touch?'走近足球带球，镜头对准球门，点「射门」。进球或出界后自动摆球。':'靠近足球，走动带球。对准球门按空格射门，Shift + 空格强射。进球或出界后自动摆球。',button('soccer','前往罚球点','soccer'))
     }
     for(const [i,j] of p.errands.entries()){
        if(g.job?.index===i)continue
@@ -841,6 +843,7 @@ export class UI{
      ['W A S D','行走或驾驶'],['Shift','按住奔跑'],['空格','跳跃或刹车'],['移动鼠标','自由转向'],['按住 Alt','临时显示光标'],['滚轮','远近或变焦'],['↑ ↓ ← →','转动或低头'],['V','切换人称'],['E','交谈、入座或互动'],['Q','动作轮盘 / 1–8'],['K','近身招式 / 1–9'],['Z','蹲下或站起'],['X','自拍或合影'],['Y','品尝已取的餐饮'],['退格','离开室内'],['F','上下车'],['G / N','叫电动车 / 自行车'],['Q / E','骑行左踹 / 右踹'],['左 / 右键','锁定后出招或侧踹'],['C','航拍或返回'],['I','认楼 / 阅读灯'],['P','取景与拍照'],['T','切换时段'],['R','返回起点或重试'],['U','隐藏或恢复界面'],['L','开关音效'],['Esc','释放鼠标或暂停'],['F11',desktop?'窗口或全屏':'浏览器全屏']
     ]
    items.push(['O','校园运动场'])
+   items.push(['空格 / Shift + 空格','靠近足球射门 / 强射'])
    const options=(a,list,value)=>'<div class="segments">'+list.map((k,i)=>btn(a+':'+i,k,k,i===value?'active':'')).join('')+'</div>'
    const hints=(this.touch?[
       ['左摇杆','轻推慢走，推到底奔跑'],['右侧滑动','环顾四周、瞄准'],['双指捏合','调整距离或取景'],['地图','轻触左上角小地图'],['···','叫车、航拍、自拍等'],['驾驶','前后加减速，左右转向'],['互动','靠近后点金色按钮'],['运动','选择赛场和参赛方式']
@@ -848,7 +851,8 @@ export class UI{
     const style=jackets.map((c,i)=>btn('look:'+i,'造型 '+(i+1),'<i style="--color:#'+c.toString(16).padStart(6,'0')+'"></i>'+(i===s.look?I('check',16):''),'swatch')).join('')
     const fps=g.stage.budget.fps,scene=g.stage.renderer.domElement
     const status='已暂停　·　'+['节能','均衡','高清'][g.stage.level]+'　'+scene.width+' × '+scene.height+(fps?'　·　'+fps+' FPS':'')
-    $('content').innerHTML=this.section('游戏设置',status,button('close','继续游戏','play',true))+
+    const keySetup=this.touch?button('quick:edit','自定义招式','bolt'):''
+    $('content').innerHTML=this.section('游戏设置',status,keySetup+button('close','继续游戏','play',true))+
       '<div class="prefs"><section><h2>画面与声音</h2>'+
       '<label>时段</label>'+options('time',skies.map(e=>e.label),s.light)+
       '<label>画质</label>'+options('quality',['节能','均衡','高清','自动'],s.autoQuality?3:s.quality)+

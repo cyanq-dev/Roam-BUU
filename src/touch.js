@@ -1,6 +1,8 @@
 import {screenBox,pointerXY,surfacePoint} from './viewport.js'
 import {clamp} from './math.js'
 import {ico} from './icons.js'
+import {QuickKeys} from './quick-keys.js'
+import {playSequence} from './skill-ui.js'
 
 const node=id=>document.getElementById(id)
 const control=(code,icon,label,cls='')=>'<button class="pad-button '+cls+'" data-pad="'+code+'" aria-label="'+label+'">'+ico(icon,22)+'<span>'+label+'</span></button>'
@@ -23,6 +25,18 @@ export class TouchControls{
      '<div id="touchActions"></div><div id="touchPrompt"></div>'
    node('inGame').appendChild(dock)
    this.layer=dock;this.pad=node('stick');this.knob=node('knob')
+   this.quick=new QuickKeys(ui,dock)
+   // Pads and draggable keys handle pointer events. Some browsers target the subsequent
+   // compatibility click at a newly opened menu under that same finger.
+   let padPress=false
+   document.addEventListener('pointerdown',e=>{
+      if(e.isPrimary)padPress=!!e.target.closest?.('#touchControls [data-pad],.keyDraft [data-skill]')
+   },true)
+   document.addEventListener('click',e=>{
+      if(!padPress||!e.detail||!e.isTrusted)return
+      padPress=false
+      e.preventDefault();e.stopImmediatePropagation()
+   },true)
    dock.addEventListener('pointerdown',e=>this.down(e))
    dock.addEventListener('pointermove',e=>{
       if(this.stick===e.pointerId)this.slide(e)
@@ -59,6 +73,7 @@ export class TouchControls{
       return
    }
    this.holds.set(id,{b,code})
+   if(b.dataset.skill){playSequence(this.g,b.dataset.skill);return}
    if(held.has(code))this.g.keys.add(code)
    this.g.key(code)
  }
@@ -87,7 +102,7 @@ export class TouchControls{
    this.holds.delete(id);p.b.classList.remove('pressed')
    if(!Array.from(this.holds.values()).some(b=>b.code===p.code)){
       if(held.has(p.code))this.g.keys.delete(p.code)
-      if(!cancel&&this.g.active)this.g.keyUp(p.code)
+      if(!cancel&&this.g.active&&!p.b.dataset.skill)this.g.keyUp(p.code)
       if(cancel&&p.code==='Space'&&this.g.hoops?.phase==='hold')this.g.hoops.ready()
       if(cancel&&p.code==='Space')this.g.sport?.cancelHold?.()
    }
@@ -181,7 +196,9 @@ export class TouchControls{
         else add('KeyP','camera','相机','top')
       }
       node('touchActions').innerHTML=list
+      this.quick.setMode(mode==='foot'&&!g.life.seat&&!g.life.tray&&!g.life.low)
     }
+    this.quick.update()
     const show=q&&q.type!=='off'&&q.type!=='camera'&&!g.skills.current&&!s
     const prm=show?q.type==='kick'?'射门':q.text:''
     const prompt=node('touchPrompt'),code=trigger(q)

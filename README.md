@@ -6,6 +6,10 @@
 
 ## 手机试玩
 
+**自定义招式**　徒步时直接点画面右侧的直拳、正踢、回旋踢。点「招式 → 自定义按键」或「设置 → 自定义招式」，可以从 9 个单招和 3 套连招中选出最多 6 个。拖动按钮改变位置，点按按钮更换或移除，点「添加」增加一个。点「保存」后立即生效。全部移除可收起快捷键，随时可恢复默认。布局保存在当前浏览器的本站存档里。
+
+出招时按钮亮金色，连击数显示在左上角。想翻滚躲开时，先推摇杆再点翻滚。骑行和比赛会自动换成对应的操作按钮，下车或退出比赛后恢复徒步布局。
+
 用手机系统浏览器打开新版游戏网址，横握手机即可。游戏会请求横屏，首次触摸时会再尝试全屏与横屏。受[浏览器锁定方向的限制](https://developer.mozilla.org/en-US/docs/Web/API/ScreenOrientation/lock)，某些机型只能在网页内横向显示。让摇杆位于左下方即可操作。用左手推摇杆，推到边缘奔跑。右手在空白处滑动转向，双指缩放。靠近可互动的物体时会出现操作键。点「…」可以叫车、拍照或打开其他功能。
 
 **从 Windows 电脑扫码**　完整解压 Windows 试玩包或源码包，将电脑和手机连到同一个可信家庭网络。双击 [手机试玩.exe](手机试玩.exe)，选择与手机同网段的地址，点击「开启手机试玩」。用手机扫码并选择系统浏览器。该程序由本项目本地编译，未进行商业代码签名，生成二维码时无需联网。
@@ -121,7 +125,7 @@
 | 按键 | 用途 |
 | --- | --- |
 | W A S D | 随镜头行走。驾驶时 W 加速，S 减速或倒车，A 和 D 转向 |
-| Shift、空格 | 按住 Shift 奔跑。步行时空格跳跃，驾驶时空格刹车 |
+| Shift、空格 | 按住 Shift 奔跑。步行时空格跳跃，驾驶时空格刹车。自由踢球时，在球旁按空格射门，Shift + 空格强射 |
 | 移动鼠标或方向键 / 滚轮 | 旋转镜头 / 改变跟随距离、拍照焦距或航拍高度 |
 | W 或单击画面 / 按住 Alt / Esc | 启用连续转向 / 临时显示光标 / 退出相机、关闭菜单或暂停 |
 | V | 切换人称，汽车内切换驾驶座。取景时切换推荐机位和自由视角 |
@@ -146,7 +150,7 @@
 - **委托**　共 10 件。按 J 选「导航」或「前去见面」，靠近人物按 E 接取，通过目的地提示寻找交付点。
 - **计时**　9 条路线。倒计时后依次穿过金色拱门。按 R 重试，也可按 J 结束。
 - **投篮**　共 24 处篮球场。每局五个出手位置，按住空格或鼠标蓄力，白线进入金色区域时松开。按 Esc 离场。
-- **足球**　共 5 个可踢球场地。在中圈找球，或从 J 前往罚球点。靠近带球，调整镜头瞄准，按 E 射门，Shift + E 强射。进球或出界后自动摆球。
+- **自由踢球**　共 5 个足球场。在中圈找球，或从 J 前往罚球点。靠近带球，调整镜头瞄准，按 **空格** 射门，**Shift + 空格** 强射。离球后空格恢复跳跃。手机点「射门」或「强射」。进球或出界后自动摆球。
 
 ## 进度和照片
 
@@ -198,13 +202,15 @@ python tests/riding-input.py
 python tests/desktop.py
 python tests/desktop-look.py
 python tests/mobile.py
+python tests/mobile-skills.py
+python tests/mobile-skills.py --compact
 python tests/sports.py
 python tests/sports.py --mobile
 python tests/sports-input.py
 python tests/phone.py
 ```
 
-使用 `python -m playwright install webkit` 安装 Playwright WebKit 后，可执行 `python tests/sports-input.py --webkit` 模拟 iPhone。安装 Python 的 `Pillow` 与 `zxing-cpp` 后可用 `python tests/phone.py --decode` 额外验证窗口中的二维码。扫码程序测试只使用本机回环地址。
+使用 `python -m playwright install webkit` 安装 Playwright WebKit 后，可执行 `python tests/sports-input.py --webkit` 和 `python tests/mobile-skills.py --webkit` 模拟 iPhone。安装 Python 的 `Pillow` 与 `zxing-cpp` 后可用 `python tests/phone.py --decode` 额外验证窗口中的二维码。扫码程序测试只使用本机回环地址。
 
 源码包含无声的徒步九招、骑行侧踹和校园运动演示。若要单独重制，安装 Python 的 `imageio-ffmpeg` 后运行 `python tools/demo.py`、`python tools/riding-demo.py` 或 `python tools/sports-demo.py`。演示从本地游戏逐帧渲染。校园运动演示使用电脑浏览器模拟手机触控布局。游戏运行时不加载这些视频。
 

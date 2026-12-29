@@ -68,7 +68,10 @@ function inspect(dev) {
     ball.reset(true)
     g.teleport(ball.spawn)
     if(!space.free(ball.spawn,.45)||g.context()?.type!=='kick')warn('penalty spot',track)
-    g.action()
+    g.key('KeyE')
+    if(ball.release||g.panel)warn('free kick triggered by interaction',track)
+    g.key('Space')
+    if(!ball.release||!g.player.grounded)warn('Space did not shoot cleanly',track)
     let scored=false
     for(let k=0;k<168;k++)if(ball.step(1/60)?.goal)scored=true
     if(!scored)warn('penalty failed',track)

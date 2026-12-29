@@ -32,7 +32,8 @@ function direction(g,m){
  const c=g.cam.yaw
  if(m.id==='roll'){
     const k=key=>Number(g.keys.has('Key'+key))
-    const x=k('D')-k('A'),z=k('W')-k('S')
+    const pad=g.ui?.touch
+    const x=clamp(k('D')-k('A')+(pad?.x||0),-1,1),z=clamp(k('W')-k('S')+(pad?.forward||0),-1,1)
     return x||z?wrap(c+Math.atan2(x,z)):c
  }
  // A slight assist inside the view cone. The attack stays on its chosen

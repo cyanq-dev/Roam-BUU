@@ -73,9 +73,8 @@
 #touchPrompt .icon{color:var(--sun);width:19px;height:19px}
 #touchPrompt span{overflow:hidden;text-overflow:ellipsis}
 #inGame:has(#speed:not([hidden])) #touchPrompt{bottom:calc(var(--bottom) + 34px)}
-.touch-play #skillHUD,.touch-play #shooting{left:50%;right:auto;bottom:var(--bottom);transform:translateX(-50%);width:min(38vw,283px);border-radius:12px;padding:9px 12px}
-.touch-play #skillHUD .motion{width:30px}
-.touch-play #skillHUD small{display:none}
+.touch-play #skillHUD{display:none!important;top:auto;bottom:auto}
+.touch-play #shooting{left:50%;right:auto;top:auto;bottom:var(--bottom);transform:translateX(-50%);width:min(38vw,283px);border-radius:12px;padding:9px 12px}
 .touch-play #shotHelp,.touch-play #shotDistance{font-size:11px}
 .touch-play .powerTrack{margin:9px 0}
 .touch-play .shutterWrap{right:var(--right);top:50%;bottom:auto;left:auto;transform:translateY(-50%)}

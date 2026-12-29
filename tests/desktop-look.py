@@ -65,6 +65,29 @@ s=s[:a]+r'''
            return hits;
         })()");
         if(kicks!="4")throw new Exception("Ride tests: "+kicks);
+        var football=await view.ExecuteScriptAsync(@"(()=>{
+           const {game:g,ui}=dev;
+           const event=(type,code)=>dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,cancelable:true}));
+           const press=code=>{event('keydown',code);event('keyup',code)};
+           g.reset();press('Space');
+           if(g.player.grounded)return 'missing regular jump';
+           let speed=0;
+           for(const strong of [false,true]){
+              g.practice();ui.tick();
+              const q=g.context();
+              if(q?.type!=='kick'||q.key!=='空格')return 'missing football prompt';
+              press('KeyE');
+              if(q.ball.release||g.panel)return 'E conflict';
+              if(strong)event('keydown','ShiftLeft');
+              press('Space');
+              if(strong)event('keyup','ShiftLeft');
+              const v=Math.hypot(q.ball.v.x,q.ball.v.z);
+              if(!g.player.grounded||q.ball.release<=0||v<=speed)return 'bad shot';
+              speed=v;
+           }
+           return true;
+        })()");
+        if(football!="true")throw new Exception("Free football tests: "+football);
 ''' +s[z:]
 p.write_text(s,'utf-8')
 print(base)
@@ -77,4 +100,4 @@ for n in ['mouse-webview.log','window-error.txt','window-check.json']:
  x=base/'.qa'/n
  if x.exists():print(x.read_text('utf-8-sig')[:680])
 assert proc.returncode==0
-print('PASS WebView2 non-pressed movement, edges, pause and resume, bicycle and scooter hits on both sides')
+print('PASS WebView2 mouse, pause/resume, two-wheel kicks, jumping, free football Space / Shift + Space')
