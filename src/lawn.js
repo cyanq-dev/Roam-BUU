@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {winterShrub} from './winter-boughs.js'
 import {pointInside} from './outlines.js'
 import {clamp,random,pick,PI,TAU,HALF,contains} from './math.js'
 
@@ -38,7 +39,11 @@ export function lightWell(g,item){
  g.block(0,0,w+.17,d+.156,height+(grille?1.04:.115),'well')
  g.mark(0,0,w*1.94,d*1.643)
 }
+export function flowerMat(g){
+ return g.seasonBed??=winterShrub(g,g.own(new T.MeshLambertMaterial()))
+}
 export function flowerGroup(g){
+ const mat=flowerMat(g)
  // Three white bowls on a tubular stand. Visible in photos 7, 18 and the
  // admissions view through the west entrance.
  const r=g.rand
@@ -55,10 +60,10 @@ export function flowerGroup(g){
     for(let k=0;k<35;k++){
        const t=k*2.399963,d=Math.sqrt(k/35)*.491
        const px=x+d*Math.sin(t),pz=d*Math.cos(t),py=y+.46-d*.262
-       g.oval(px,py-.062,pz,.096,.107,.098,pick([0x55772e,0x407733,0x426a28],r),'solid',false)
+       g.oval(px,py-.062,pz,.096,.107,.098,pick([0x55772e,0x407733,0x426a28],r),mat,false)
        const col=pick(x?[0xbe1951,0xe53992,0xda1763,0xf4bccb,0xf6539a]:[0xfdb417,0xf5d470,0xe4ad0d],r)
-       for(let i=0;i<3;i++)g.oval(px+.041*Math.cos(i*2.1+t),py,pz+.047*Math.sin(i*2.1+t),.063,.053,.058,col,'solid',false)
-       g.oval(px,py+.044,pz,.028,.023,.031,0xeec55a,'solid',false)
+       for(let i=0;i<3;i++)g.oval(px+.041*Math.cos(i*2.1+t),py,pz+.047*Math.sin(i*2.1+t),.063,.053,.058,col,mat,false)
+       g.oval(px,py+.044,pz,.028,.023,.031,0xeec55a,mat,false)
     }
  }
  g.block(0,0,2.43,.966,1.13,'planter')
@@ -90,7 +95,8 @@ export function livingLawn(g){
  const material=g.own(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
  material.onBeforeCompile=sh=>{
     sh.uniforms.lawnTime=g.stage.shared.phase
-    sh.vertexShader='uniform float lawnTime;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
+    sh.uniforms.frost=g.stage.shared.frost
+    sh.vertexShader='uniform float lawnTime,frost;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
        #include <begin_vertex>
        vec3 patchPos=(modelMatrix*instanceMatrix[3]).xyz;
        vec2 ray=cameraPosition.xz-patchPos.xz;
@@ -99,15 +105,19 @@ export function livingLawn(g){
        float breezy=sin(dot(patchPos.xz,vec2(.81,1.023))+lawnTime*1.82+gust*.52);
        transformed.x+=max(0.,position.y)*(.151*gust+.152*breezy);
        transformed.z+=max(0.,position.y)*(.081*breezy);
-       transformed.y=transformed.y*falloff-.041*(1.-falloff);
+       transformed.y=transformed.y*falloff-.041*(1.-falloff)-.084*frost;
        transformed.xz*=.52+.48*falloff;
     `)
-    sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_begin>',`
+    sh.fragmentShader='uniform float frost;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
+       #include <color_fragment>
+       float hue=diffuseColor.g;
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.31,.211,.124)+hue*.64,smoothstep(.015,.46,frost));
+    `).replace('#include <normal_fragment_begin>',`
        #include <normal_fragment_begin>
        normal*=faceDirection;
     `)
  }
- material.customProgramCacheKey=()=>'buu-grass-v2'
+ material.customProgramCacheKey=()=>'buu-grass-v3'
  const cells=[],matrix=new T.Matrix4(),tint=new T.Color()
  const size=10,nx=Math.ceil(site.w/size),nz=Math.ceil(site.d/size)
  const m=site.marker

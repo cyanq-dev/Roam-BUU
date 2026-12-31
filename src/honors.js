@@ -1,3 +1,4 @@
+import {driftAngle} from './winter-road.js'
 import {honors,honorById,gradeOf,repeatStars,repeating,localDay,todayGoals} from './honor-list.js'
 
 // Only known numeric counters cross the passport boundary. Totals that can
@@ -172,7 +173,7 @@ export class Honors{
     const d=Math.hypot(v.x-old.x,v.z-old.z)
     if(d<=0||d>dt*(v.type==='car'?34:16)+.018)return
     this.metres(v.type==='car'?'drive':'ride',d)
-    if(v.type==='car'&&!v.contact&&Math.abs(v.slip||0)>.21)this.metres('drift',d)
+    if(v.type==='car'&&!v.contact&&(v.speed??d/dt)>5&&Math.abs(v.slip||0)>driftAngle)this.metres('drift',d)
  }
  tick(now){
     if(now<this.nextTick)return

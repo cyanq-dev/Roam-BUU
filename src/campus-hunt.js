@@ -149,7 +149,7 @@ export class CampusHunt extends Challenge{
     v.braking=!!m.brake
     if(this.boost>0&&!m.brake&&m.forward>=0)v.speed=Math.min(cap,v.speed+dt*9)
     v.speed=Math.min(v.speed,cap)
-    drive(v,m.forward,m.x,v.braking,dt,g.space,false,g.climate.grip)
+    drive(v,m.forward,m.x,v.braking,dt,g.space,false,g.climate.grip,g.climate.snow)
     v.speed=Math.min(v.speed,cap)
     if(g.t>g.cam.lockedUntil&&Math.abs(v.speed)>.04)g.cam.yaw+=wrap(v.yaw-g.cam.yaw)*(1-Math.exp(-dt*5.5))
     Object.assign(p,point(v),{y:.062,yaw:v.yaw,speed:Math.abs(v.speed),vx:0,vz:0})

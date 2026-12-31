@@ -114,6 +114,7 @@ export class TrackRace extends EventScene{
  update(dt,input){
    const g=this.game,sim=this.sim,c=this.course
    const old=sim.chime,hits=sim.hits,b=sim.battle,serial=b?.serial
+   sim.snow=g.climate?.snow||0
    if(this.duel)this.duel.advance(dt,input)
    else if(!sim.finished)sim.advance(dt,input)
    if(b&&serial!==b.serial){
@@ -151,7 +152,7 @@ export class TrackRace extends EventScene{
    const speed=sim.finished?0:sim.speed
    if(v){
       const steer=clamp(wrap(yaw-v.yaw)*9+sim.lateral*.21,-1,1)
-      Object.assign(v,pos,{yaw,speed,steer,pedalling:speed>0&&!input.brake,braking:!!input.brake||sim.finished})
+      Object.assign(v,pos,{yaw,speed,steer,slip:sim.finished?0:-(sim.bend||0),pedalling:speed>0&&!input.brake,braking:!!input.brake||sim.finished})
       refreshVehicle(v,dt)
       if(b){
          v.root.rotation.z+=b.riders[0].lean*.21
@@ -240,7 +241,7 @@ export class TrackRace extends EventScene{
  }
  dispose(){
    const p=this.game.player
-   if(p.ride){p.ride.speed=p.ride.steer=0;p.ride.braking=false;refreshVehicle(p.ride,0)}
+   if(p.ride){p.ride.speed=p.ride.steer=p.ride.slip=0;p.ride.braking=false;refreshVehicle(p.ride,0)}
    p.speed=0
    super.dispose()
  }

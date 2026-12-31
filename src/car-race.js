@@ -1,10 +1,19 @@
-import {clamp} from './math.js'
+import {clamp,wrap,smooth} from './math.js'
 import {carBody,firstContact,footprintOverlap} from './car-body.js'
 
 // Races use the same envelope for all trims. It encloses the longest nose,
 // widest wing and tallest roof in the set without moving surveyed obstacles.
 export const singleLane=c=>c.width<4.06
-export const raceYaw=s=>clamp(Math.atan2(s.lateral,s.speed||1),-.39,.39)
+const steering=s=>clamp(Math.atan2(s.lateral,s.speed||1),-.39,.39)
+export const raceYaw=s=>steering(s)+(s.bend||0)
+// The chassis points into the bend as the wheels track the oval. Always
+// shrink the angle to the available lane width and test the whole body.
+function bendSlip(s,angle,room){
+ if(!s.snow||!s.course.oval||s.speed<=5)return 0
+ const delta=wrap(s.course.at(s.metres+2).yaw-s.course.at(s.metres-2).yaw)
+ const turn=clamp(delta*s.speed*.084,-.36,.36)*smooth(5,14,s.speed)*s.snow
+ return clamp(turn,-Math.min(.52,room/2.25)-angle,Math.min(.52,room/2.25)-angle)
+}
 export function raceBody(p){
  const a=carBody(p,3)
  a.hw=.957;a.hd=2.247;a.h=1.866
@@ -21,10 +30,15 @@ export function fitTrackCar(s,space,before=s.metres){
  if(!space)return true
  // Mild steering near the paint keeps the full bumper between the posts.
  const room=Math.max(0,s.course.width*.5-.96-Math.abs(s.side))
- const angle=clamp(raceYaw(s),-room/2.25,room/2.25)
+ const angle=clamp(steering(s),-room/2.25,room/2.25)
+ s.bend=bendSlip(s,angle,room)
  s.lateral=Math.tan(angle)*(s.speed||1)
  const clear=()=>!firstContact(space,body(s),false)
  if(clear())return true
+ if(s.bend){
+   s.bend=0
+   if(clear())return true
+ }
  if(s.lateral){
    s.lateral=0
    if(clear())return true
@@ -65,7 +79,7 @@ export function meetTrackCars(a,b){
  const lead=a.metres>b.metres?a:b,tail=lead===a?b:a
  const p=tail.course.at(tail.metres)
  const normal=Math.abs(hit.x*Math.sin(p.yaw)-hit.z*Math.cos(p.yaw))
- a.lateral=b.lateral=0
+ a.lateral=b.lateral=a.bend=b.bend=0
  if(normal>.64&&lead.metres-tail.metres>3.55){
     tail.speed=Math.min(tail.speed,lead.speed)
     for(let i=0;i<4;i++){

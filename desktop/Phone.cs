@@ -15,7 +15,7 @@ using QRCoder;
 #if !CAMPUS_WINDOW
 [assembly:AssemblyTitle("联大漫游 · 手机试玩")]
 [assembly:AssemblyProduct("联大漫游")]
-[assembly:AssemblyVersion("2.2.1.0")]
+[assembly:AssemblyVersion("2.3.0.0")]
 #endif
 
 internal static class PhoneLauncher {

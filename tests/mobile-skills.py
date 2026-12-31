@@ -187,9 +187,24 @@ def run(page):
         for strong in [False,True]:
             page.evaluate("dev.game.practice()")
             wait("g.context()?.type==='kick'&&!!touchPrompt.querySelector('[data-pad=strongShot]')")
-            tap('#touchPrompt [data-pad="'+('strongShot' if strong else 'KeyE')+'"]')
-            wait("g.world.pitches.some(x=>x.ball.release>0)")
+            # Actual touches trigger the game's pointerdown handler. Sample
+            # its result on the same event, before the 340 ms release ends.
+            page.evaluate("""()=>{
+              const {game:g,ui:u}=dev,ball=g.context().ball
+              dev.hitCheck=null
+              u.touch.layer.addEventListener('pointerdown',e=>{
+                dev.hitCheck=[e.target.closest('[data-pad]')?.dataset.pad,ball.release,
+                   Math.hypot(ball.v.x,ball.v.z)/Math.min(1,.55+ball.fd*.012),
+                   g.player.grounded,!!ball.shot,g.kickAt===g.t]
+              },{once:true})
+            }""")
+            key='strongShot' if strong else 'KeyE'
+            tap('#touchPrompt [data-pad="'+key+'"]')
+            hit=js("dev.hitCheck")
+            assert hit and hit[0]==key and hit[1]>0 and all(hit[3:]),hit
+            assert abs(hit[2]-(25.5 if strong else 16.7))<1e-5,hit
             assert js("g.player.grounded")
+            print('Free shot',hit,flush=True)
         page.evaluate('dev.game.startHoops()')
         wait('!!g.hoops&&quickSkills.hidden')
         assert not errors,errors

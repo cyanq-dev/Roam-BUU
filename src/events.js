@@ -56,7 +56,7 @@ export function positionForRace(g,at,mode){
     v.home=space.place(cars.find(c=>c.type==='scooter')?.home||g.plan.spawn,1.18)
     cars.push(v)
  }
- Object.assign(v,at,{speed:0,steer:0,braking:false})
+ Object.assign(v,at,{speed:0,steer:0,slip:0,braking:false,contact:null})
  v.root.visible=true
  equipRide(v,g.stage,g.style?.[mode])
  g.player.ride=v

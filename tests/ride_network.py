@@ -129,17 +129,44 @@ def contacts(a,b):
         assert stat[0]>2 and ((stat[1]>.43) if kind=='scooter' else stat[1]==0)
         wait(a,'d.peer?.ride?.levels.some(x=>x>0)&&!d.peer.ride.drift',6000)
         assert game(a,'return d.peer.ride.levels')==stat[2]
+        # Capture both views during the repair. Playwright may return from a
+        # real tap only after a slow GPU has already presented the last frame.
+        game(a,"""const samples=dev.peerRepairs=[]
+            function sample(){
+              if(dev.peerRepairs!==samples)return
+              const levels=d.peer?.ride?.levels
+              samples.push([performance.timeOrigin+performance.now(),levels?.slice()])
+              requestAnimationFrame(sample)
+            }
+            sample()""")
         game(b,"""const meter=document.getElementById('carHealth')
+            dev.completed=null;dev.duringRepair=[]
+            // Timestamp the actual change in the frame that clears the wear.
+            if(!dev.trackingRepairs){
+              const advance=w.crashes.advanceRepair.bind(w.crashes)
+              w.crashes.advanceRepair=(g,dt)=>{
+                const job=w.crashes.service,previous=job?.elapsed
+                advance(g,dt)
+                if(job&&w.crashes.service===job&&job.elapsed>=.4)
+                  dev.duringRepair.push(job.vehicle.wear?.slice())
+                if(job&&!w.crashes.service&&!job.vehicle.wear)
+                  dev.completed=[(performance.now()-dev.repairAt)/1000,previous,job.elapsed,
+                                 performance.timeOrigin+dev.repairAt]
+              }
+              dev.trackingRepairs=true
+            }
             meter.addEventListener('click',()=>{dev.repairAt=performance.now()},{once:true,capture:true})""")
-        b.locator('#carHealth').tap(timeout=6500)
-        wait(b,'g.world.crashes.service?.elapsed>0.4',5000)
-        assert game(b,'return v.wear')==stat[2]
-        assert game(a,'return d.peer.ride.levels')==stat[2]
-        wait(b,'!g.player.ride.wear&&!g.world.crashes.service',14000)
-        delay=game(b,'return (performance.now()-dev.repairAt)/1000')
-        assert 4.8<=delay<14,delay
+        b.locator('#carHealth').tap(timeout=30000)
+        wait(b,'dev.completed&&!g.player.ride.wear&&!g.world.crashes.service',14000)
+        (delay,previous,elapsed,started),local=game(b,'return [dev.completed,dev.duringRepair]')
+        assert previous<5 and elapsed>=5-1e-8,(previous,elapsed)
+        assert 4.8<=delay<14,(delay,previous,elapsed)
         wait(a,'d.peer.ride?.levels.every(n=>n===0)',6500)
-        print('Five-second repair synced',kind,round(delay,2),flush=True)
+        samples=game(a,'const recorded=dev.peerRepairs;dev.peerRepairs=null;return recorded')
+        peer=[wear for at,wear in samples if 400<=at-started<delay*1000-20]
+        assert local and peer,(len(local),len(peer))
+        assert all(wear==stat[2] for wear in local+peer),(kind,stat[2],local,peer)
+        print('Five-second repair synced',kind,round(delay,2),'samples',len(local),len(peer),flush=True)
     game(b,'g.offVehicle(true);g.teleport(g.plan.spawn)')
     wait(a,'!d.peer?.type&&!g.space.guest')
     for tag in ['building','tree']:

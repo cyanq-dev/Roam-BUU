@@ -137,10 +137,10 @@ export function edgeLimit(v,center){
     v.backUp=.68
   }
 }
-export function driveRound(arena,v,m,dt,grip){
+export function driveRound(arena,v,m,dt,grip,snow){
   v.cooldown=Math.max(0,v.cooldown-dt);v.shield=Math.max(0,v.shield-dt);v.edge=Math.max(0,v.edge-dt)
   v.braking=m.brake||m.fast&&v.speed>5
-  drive(v,m.forward,m.x,m.brake,dt,arena.space,m.fast,grip)
+  drive(v,m.forward,m.x,m.brake,dt,arena.space,m.fast,grip,snow)
   v.speed=Math.min(v.speed,18)
   v.x+=v.jx*dt;v.z+=v.jz*dt;v.yaw=wrap(v.yaw+v.spin*dt)
   const f=Math.exp(-3.1*dt)

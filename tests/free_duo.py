@@ -90,6 +90,9 @@ def hide(a,b):
     print('PASS hide, 12s blind start, three props, bait, guest scan and tag, switch, revealing movement')
 
 def derby(a,b):
+    mode=js(a,"return g.climate.mode")
+    js(a,"g.climate.change('climate',4)")
+    for p in (a,b):wait(p,"g.climate.snow>.97",22000)
     invite(a,b,'derby')
     for p in (a,b):wait(p,'s.clock>.02&&s.vehicles.length===4')
     assert js(a,'return s.arena.center')==js(b,'return s.arena.center')
@@ -100,6 +103,9 @@ def derby(a,b):
     wait(b,'s.mine.speed>.5')
     a.keyboard.down('w')
     wait(a,'s.mine.speed>1')
+    for p in (a,b):
+        wait(p,"s.skids.mesh?.count>0")
+        assert js(p,"return !s.skids.chain.ride&&!g.world.skids.chain.ride&&document.querySelector('#snowDrift').hidden")
     a.keyboard.up('w')
     b.keyboard.up('w')
     shot(b,'v2-survival')
@@ -107,7 +113,9 @@ def derby(a,b):
     wait(b,'s.mine.hp===0&&s.focus!==s.mine')
     js(a,'s.clock=74.96;s.vehicles[0].hp=100')
     scores(a,b,0)
-    print('PASS derby, positions, guest controls, shield, elimination, spectator and rank')
+    js(a,f"g.climate.change('climate',{mode})")
+    wait(b,f"g.climate.remote?.mode==={mode}",17000)
+    print('PASS snow derby, unscored tracks, positions, guest controls, shield, elimination, spectator and rank')
 
 def main():
     parser=argparse.ArgumentParser()

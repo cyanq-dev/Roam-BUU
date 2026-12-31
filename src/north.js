@@ -73,7 +73,7 @@ export function mainCampus({p,spawn,raw,building,path,area,zone,sport,field,yard
  const unit=3.91651568,axis7=-65.02170134+7.5*unit
  const lecture=building(1294957986,'教学楼',7,'teaching','s',{code:'07 A',indoors:'class',photo:'lecture',
    height:27.5,unit,axis7,upperLeft:-70.463,lowerRoof:20.593,heightSource:'photo',uncertain:true,
-   measure:'以春季立面照片拟合窗带，再用广场全景中的连续窗心和对面楼梯定比例。估计窗组间距约 3.92 米，七层主体上缘约 27.5 米。轮廓西端为低部。'})
+   measure:'以春季立面照片拟合窗带，再用广场全景中的连续窗心和对面楼梯定比例。估计窗组间距约 3.92 米，七层主体上缘约 27.5 米。西端按低部处理。西面可见窗列按照片比例贴合原楼廓，横翼进深和窗后房号待核。'})
  building(1294957991,'教学楼 B 座',4,'teaching','e',{code:'07 B',passage:1294957992,height:20.593,clearance:6.419,
    heightSource:'photo',uncertain:true,measure:'2017 年校训石近景可见通道上方三层窗列。根据墙角和窗列换算，顶缘及通道高度仍需实测。'})
  gymStair(p,building(1294957985,'体育中心',3,'arena','w',{code:'09',photo:'sport',eave:16.414,height:21.522,heightSource:'photo',uncertain:true,
@@ -340,18 +340,27 @@ export function mainCampus({p,spawn,raw,building,path,area,zone,sport,field,yard
  // East half of the 7A elevation. The grass strip, individual trunks
  // and planters in the photograph are reprojected against the facade.
  const facade=(x,z)=>[x,z+(x-3.16)*.010032]
- zone([facade(-35.13,98.31),facade(-4.32,98.31),facade(-4.29,107.91),facade(-35.08,109.56)],'grass')
- const planter=(x,z,kind,scale=1,rim='stone')=>{
-    trees(kind,scale,facade(x,z));Object.assign(p.trees.at(-1),{planter:'square',rim,photo:'gallery0'})
+ zone([facade(-32.53,98.31),facade(-4.32,98.31),facade(-4.29,107.91),facade(-32.53,109.42)],'grass')
+ const planter=(x,z,kind,scale,height,radius,rim='stone')=>{
+    trees(kind,scale,facade(x,z));Object.assign(p.trees.at(-1),{planter:'square',rim,photo:'gallery0',
+       silhouette:{height,radius,buds:kind==='pink',wash:false}})
  }
  // Raised containers, read at the soil line rather than at the pavement.
- planter(-30.2,115.45,'bloom',.94)
- planter(-23.55,115.61,'bloom',.91)
- planter(-16.5,115.98,'bloom',1.1)
- planter(-10.14,116.06,'bloom',.99,'wood')
- planter(-18.37,121.02,'pink',.94)
- planter(-22.68,121.42,'pink',.84)
- trees('bloom',1.03,facade(-15.27,99.68),facade(-8.33,99.45),facade(-4.27,99.21))
+ // Heights and crown spread in the March view are silhouettes, not
+ // botanical measurements. Keep all six existing seat centres and rims.
+ planter(-30.2,115.45,'bloom',.94,6.7,2.71)
+ planter(-23.55,115.61,'bloom',.91,7.64,2.94)
+ planter(-16.5,115.98,'bloom',1.1,10.79,3.67)
+ planter(-10.14,116.06,'bloom',.99,9.83,2.617,'wood')
+ planter(-18.37,121.02,'pink',.94,5.12,2.37)
+ planter(-22.68,121.42,'pink',.84,4.95,2.29)
+ const washed=(x,z,height,radius,kind='bloom')=>{
+    trees(kind,1.03,facade(x,z))
+    p.trees.at(-1).silhouette={height,radius,wash:true,buds:false}
+ }
+ washed(-15.27,99.68,7.15,2.31)
+ washed(-8.33,99.45,10.96,2.63)
+ washed(-4.27,99.21,12.9,2.42)
  zone([[axis7-3.5,98],[axis7+3.5,98],[axis7+3.5,115],[axis7-3.5,115]])
  zone([[-50,69],[-21,69],[-21,78.4],[-50,78.4]])
  zone([[3.1,75],[11.7,75],[12,98.6],[3.1,98.6]])
@@ -373,6 +382,8 @@ export function mainCampus({p,spawn,raw,building,path,area,zone,sport,field,yard
  row([144,83],[145,231],22,'plane',1.09)
  const edgeTrees=raw(1267681278)
  row(edgeTrees[0],edgeTrees[1],9,'plane',1.14)
+ // The foreground stems near (-5.5,103) overlap a 6 m CHM peak.
+ // Keep that tree's single collision and ID. See canopy() in landscape.js.
 
  // Centres and axes are derived from the mapped playing surfaces, not from a
  // generic field scale. The north-south hundred-metre straight is on the west.

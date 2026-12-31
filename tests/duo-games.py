@@ -59,6 +59,36 @@ def race(a,b):
         finish_game(a,b)
         print(mode,'peer movement / exit passed',flush=True)
 
+def ice(a,b):
+    # Local host and guest should derive the same chassis offset from
+    # synced host weather and track data, without a new network packet.
+    original=js(a,"return g.climate.mode")
+    js(a,"g.climate.change('climate',4)")
+    for p in (a,b):
+        wait(p,"g.climate.snow>.97&&g.climate.state.mode===4",22000)
+        assert js(p,"dev.ui.handle('snow');return !g.snowRange&&d.connected")
+    go(a,b,'track:car')
+    js(a,"""const c=s.course
+        let first=0
+        for(let m=6;m<c.length-36;m++){
+          if(Array.from({length:31},(_,i)=>m+i).every(x=>{
+             const t=c.at(x+2).yaw-c.at(x-2).yaw
+             return Math.abs(Math.sin(t))>.065
+          })){first=m;break}
+        }
+        if(!first)throw Error('curve')
+        s.duel.players.forEach((r,i)=>Object.assign(r,{elapsed:2,metres:first,
+            side:i?1.24:-1.24,speed:14,lateral:0}))""")
+    for p in (a,b):p.keyboard.down('w')
+    for p in (a,b):
+        wait(p,"s.duel.players.every(r=>Math.abs(r.bend)>.055)&&Math.abs(g.player.ride.slip)>.055",28000)
+        assert js(p,"return !g.world.skids.chain.ride&&document.querySelector('#snowDrift').hidden")
+    for p in (a,b):p.keyboard.up('w')
+    finish_game(a,b)
+    js(a,f"g.climate.change('climate',{original})")
+    wait(b,f"g.climate.remote?.mode==={original}",17000)
+    print('shared snow, angled cars on both screens, no free-roam score and return passed',flush=True)
+
 def spar(a,b):
     go(a,b,'spar')
     for p in (a,b):wait(p,'s.match.elapsed>.1')
@@ -230,5 +260,5 @@ if __name__=='__main__':
     args=parser.parse_args()
     with play(args.root.resolve(),args.rtc) as (a,b):
         for game in args.games.split(','):
-            {'race':race,'extras':extras,'robot':robot,'shootout':shootout,'lights':lights,'flag':flag,'badminton':badminton,'spar':spar}[game](a,b)
+            {'race':race,'ice':ice,'extras':extras,'robot':robot,'shootout':shootout,'lights':lights,'flag':flag,'badminton':badminton,'spar':spar}[game](a,b)
         disconnect(a,b)

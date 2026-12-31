@@ -50,7 +50,7 @@ internal sealed class PlayWindow : Form {
         FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         AutoScroll=true;
-        Note("ROAM  BUU  2.2     /     校园树影版",24,14,W-48,24,13,gold,true);
+        Note("ROAM  BUU  2.3     /     校园初雪版",24,14,W-48,24,13,gold,true);
         title=Note(native!=null?"好友扫码加入":"同网双人 / 试玩",23,39,268,42,27,Color.White,true);
         status=Note("未开启",288,47,195,30,14,cyan,true);
         status.TextAlign=ContentAlignment.MiddleRight;

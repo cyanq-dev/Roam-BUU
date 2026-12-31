@@ -1,5 +1,20 @@
 import * as T from 'three'
 
+export function usePosition(sh){
+ sh.vertexShader='varying vec3 vP;\nvarying vec3 vN;\n'+sh.vertexShader.replace('#include <project_vertex>',`
+   #include <project_vertex>
+   vec4 ap=vec4(transformed,1.);
+   vec3 an=normal;
+   #ifdef USE_INSTANCING
+     ap=instanceMatrix*ap;
+     an=normalize(mat3(instanceMatrix)*an);
+   #endif
+   vP=(modelMatrix*ap).xyz;
+   vN=normalize(mat3(modelMatrix)*an);
+ `)
+ sh.fragmentShader='varying vec3 vP;\nvarying vec3 vN;\n'+sh.fragmentShader
+}
+
 // A low-resolution elevation field, rasterised from this campus and its
 // context. A reflected ray can only hit a feature present in this scene.
 // The texture is a derived rendering buffer and changes with the campus.
@@ -192,6 +207,16 @@ export const reflectionBody=`
       curtain=0.;
    #endif
    vec3 curtainColor=mix(vec3(.077,.131,.143),vec3(.176,.227,.227),tint);
+   #ifdef BUU_LECTURE
+      float u=windowUV.x+parallax*.054;
+      float lane=floor(u*6.);
+      float gather=yardHash(vec2(lane+floor(windowAnchor.x),windowAnchor.y));
+      float drape=step(.22+.11*step(21.,vP.y),row*.53+gather*.47);
+      float folds=.69+.23*cos(96.*u+.63*sin(6.28*windowUV.y+lane))+.095*cos(177.*u+.46);
+      float fabricDye=yardHash(floor(vec2(21.*u,windowUV.y*4.5)+windowAnchor.xy));
+      curtainColor=mix(vec3(.046,.18,.211),vec3(.14,.372,.396),fabricDye)*folds;
+      curtain=drape*(1.-.46*smoothstep(.69,.75,windowUV.y));
+   #endif
    vec3 interior=mix(vec3(.04,.054,.065)*(.59+pane*.397),curtainColor,curtain);
    float rim=1.-smoothstep(.0,.105,min(min(windowUV.x,1.-windowUV.x),min(windowUV.y,1.-windowUV.y)));
    interior=mix(interior,vec3(.028,.039,.041),.43*rim);
@@ -201,6 +226,9 @@ export const reflectionBody=`
    vec3 warmInterior=whiteLight*(lit+lamp*step(.64,row))*(1.-.324*rim);
    vec3 base=interior*(.65+outgoingLight*.48+diffuseColor.rgb*1.55);
    float brightness=.173+fres*.384+pane*.032;
+   #ifdef BUU_LECTURE
+      brightness*=.79;
+   #endif
    #ifdef BUU_CLEAR
       brightness*=1.265;
    #endif

@@ -68,6 +68,7 @@ async function boot(){
  duo.start(invite||location.hash)
  if((entry||query.has('friends'))&&!game.panel&&!duo.net.kind)duo.open()
  if(query.has('honors')&&!game.panel&&!duo.net.kind&&!invite)ui.handle('honors')
+ if(query.get('snow')==='1'&&!game.panel&&!duo.net.kind&&!invite)ui.handle('snow')
  if(query.get('grove')==='1'&&!game.panel&&!duo.net.kind&&!invite)ui.handle('grove')
  invite=''
  if(entry){

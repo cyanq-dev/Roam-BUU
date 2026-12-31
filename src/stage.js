@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {naturalTones,groundShaders,reflectionBody,reflectionHeader} from './shading.js'
+import {usePosition,naturalTones,groundShaders,reflectionBody,reflectionHeader} from './shading.js'
 import {FrameBudget} from './frame-budget.js'
 import {screenBox} from './viewport.js'
 import {ContactLight} from './lighting.js'
@@ -166,21 +166,6 @@ function patch(m,cachekey,fn){
  m.customProgramCacheKey=()=>cachekey
  return m
 }
-function usePosition(sh){
- sh.vertexShader='varying vec3 vP;\nvarying vec3 vN;\n'+sh.vertexShader.replace('#include <project_vertex>',`
-   #include <project_vertex>
-   vec4 ap=vec4(transformed,1.);
-   vec3 an=normal;
-   #ifdef USE_INSTANCING
-     ap=instanceMatrix*ap;
-     an=normalize(mat3(instanceMatrix)*an);
-   #endif
-   vP=(modelMatrix*ap).xyz;
-   vN=normalize(mat3(modelMatrix)*an);
- `)
- sh.fragmentShader='varying vec3 vP;\nvarying vec3 vN;\n'+sh.fragmentShader
-}
-
 export class Stage{
  constructor(canvas,maps,level=2){
    this.maps=maps
@@ -267,6 +252,19 @@ export class Stage{
  makeMats(){
    const M=this.materials={}
    M.solid=new T.MeshLambertMaterial()
+   M.court=patch(new T.MeshLambertMaterial(),'winter-hardcourt',sh=>{
+     usePosition(sh)
+     sh.uniforms.frost=this.shared.frost
+     sh.fragmentShader='uniform float frost;\n'+naturalTones+sh.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        if(frost>.01){
+          float grains=yardNoise(vP.xz*4.2);
+          float patchIce=yardNoise(vP.xz*.47)+.16*grains;
+          vec3 snowTint=vec3(.69,.763,.859)*(.87+.14*grains);
+          diffuseColor.rgb=mix(diffuseColor.rgb,snowTint,frost*(.23+.64*smoothstep(.18,.94,patchIce)));
+        }
+     `)
+   })
    M.trim=new T.MeshStandardMaterial({roughness:.53,metalness:.17})
    M.bright=new T.MeshBasicMaterial({toneMapped:false})
    M.light=new T.MeshStandardMaterial({emissive:0xffdda0,emissiveIntensity:0})
@@ -301,7 +299,9 @@ export class Stage{
              float dampness=wet*(.48+.51*smoothstep(.29,.61,pattern));
              diffuseColor.rgb*=1.-dampness*.42;
              roughnessFactor=mix(roughnessFactor,.18,dampness);
-             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.65,.74,.81),frost*(.20+.50*pattern));
+             float flakes=`+(key==='grass'?'.68+.30*pattern':key==='road'?'.18+.48*pattern':key==='rubber'?'.22+.43*pattern':'.33+.57*pattern')+`;
+             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.69,.77,.85),frost*flakes);
+             roughnessFactor=mix(roughnessFactor,`+(key==='road'?'.41':'.86')+`,frost*flakes);
            }`)
        }
      })

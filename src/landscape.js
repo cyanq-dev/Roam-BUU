@@ -1,3 +1,4 @@
+import {seasonLeaves} from './winter-boughs.js'
 import {context} from './context.js'
 import peaks from './survey-canopy.js'
 import {mass,obstacle} from './surface.js'
@@ -11,9 +12,10 @@ const color=new T.Color()
 function canopyMap(kind){
  const r=random(1995+kind.length*107+kind.charCodeAt(0)),gold=kind==='ginkgo'
  const bloom=kind==='bloom'||kind==='pink'
+ const spray=kind==='ivory'||kind==='buds'
  const pine=kind==='pine'
  return canvasTexture(512,512,(c,W,H)=>{
-   const fill=kind==='bloom'?['#fff8ef','#eff3f1','#fff1fc','#f2e6e6','#f2dee5']:['#ef6e94','#b62b52','#ed79a4','#ea4b71','#f7abca']
+   const fill=kind==='bloom'||kind==='ivory'?['#fff8ef','#eff3f1','#fff1fc','#f2e6e6','#f2dee5']:['#ef6e94','#b62b52','#ed79a4','#ea4b71','#f7abca']
    function leaf(x,y,t,s){
      c.save()
      c.translate(x,y);c.rotate(t)
@@ -40,7 +42,7 @@ function canopyMap(kind){
      c.restore()
    }
    function flower(x,y){
-     const n=r(5.3,10.7)
+     const n=spray?r(4.2,9.1):r(5.3,10.7)
      c.save();c.translate(x,y);c.rotate(r(0,TAU))
      for(let j=0;j<5;j++){
        c.rotate(TAU/5)
@@ -59,7 +61,15 @@ function canopyMap(kind){
        const f=side===0?1:r(.49,.95)
        twig(x+f*dx,y+f*dy,a+(side===0?r(-.32,.32):side*r(.42,1.13)),len*r(.63,.83),level-1)
      }
-     if(level<2){
+     if(level<2&&spray){
+       // March photographs show fine open twigs between small flower clusters.
+       const n=kind==='buds'?1:4
+       for(let j=0;j<n;j++){
+          const f=r(.2,1.1)
+          if(kind==='buds'&&r()>.13)continue
+          flower(x+dx*f+r(-6,6),y+dy*f+r(-6,6))
+       }
+    }else if(level<2){
        for(let j=0;j<(pine?15:level===0?6:3);j++){
           const f=r(-.14,1.21),side=j%2?1:-1,theta=a+side*r(.2,1.52)
           const cx=x+dx*f+Math.sin(theta)*15,cy=y+dy*f-Math.cos(theta)*14
@@ -146,7 +156,7 @@ function leafMat(g,kind){
       normal=normalize(normal*.55+mat3(viewMatrix)*vec3(0.,.75,0.));
     `)
  }
- m.customProgramCacheKey=()=> 'windFoliage'
+ seasonLeaves(g,m,kind)
  return m
 }
 // Narrow, separated whorls on a cedar. Each primary branch has its own
@@ -213,17 +223,18 @@ function tree(g,t,small=false){
  const {x,z,kind}=t
  const mapped=!!t.canopy,r=mapped?random(t.canopy):g.rand,isPink=kind==='pink'||kind==='bloom',pine=kind==='pine'
  const sz=mapped?clamp(t.referenceH/10,.54,1.24):(t.scale||1)*r(.85,1.16)
- const height=t.referenceH??(pine?10.1:isPink?(t.photo==='gallery0'?5.96:7.12):kind==='plane'?11.45:9.12)*sz
- const radius=t.radius??(pine?2.5:isPink?3.58:kind==='plane'?4.39:3.31)*sz
- t.actual={height:t.referenceH||height,radius:t.radius||radius}
- const low=height*(pine?.22:isPink?.32:.395)
+ const shape=t.silhouette
+ const height=shape?.height??t.referenceH??(pine?10.1:isPink?(t.photo==='gallery0'?5.96:7.12):kind==='plane'?11.45:9.12)*sz
+ const radius=shape?.radius??t.radius??(pine?2.5:isPink?3.58:kind==='plane'?4.39:3.31)*sz
+ t.actual={height,radius}
+ const low=height*(shape?(shape.wash?.22:.287):pine?.22:isPink?.32:.395)
  const trunk=(isPink?.139:t.whiteBark?.134:.196)*sz
  const bark=pick([0x665445,0x6f5b46,0x52483a,0x534336],r)
  if(t.willow&&!small){willow(g,t,trunk,bark);return}
  if(pine&&t.layered&&!small){cedar(g,t,trunk,bark);return}
  const skew=r(-.4,.43)*(mapped?.51:1),skewZ=r(-.27,.25)*(mapped?.51:1)
- const leaf=t.ginkgo?'ginkgo':isPink?kind:pine?'pine':'green'
- const hue=t.maroon?0xcf4d4d:t.ginkgo?0xffe8b4:isPink?0xffffff:pine?0x85afa0:kind==='plane'?pick([0xcdd68f,0xdfd9a7,0xacd4a1,0xc8d4ab],r):pick([0x98b881,0x9ac99a,0xb6cd95,0xa9c581],r)
+ const leaf=shape?(shape.buds?'buds':kind==='pink'?'pink':'ivory'):t.ginkgo?'ginkgo':isPink?kind:pine?'pine':'green'
+ const hue=shape?0xffffff:t.maroon?0xcf4d4d:t.ginkgo?0xffe8b4:isPink?0xffffff:pine?0x85afa0:kind==='plane'?pick([0xcdd68f,0xdfd9a7,0xacd4a1,0xc8d4ab],r):pick([0x98b881,0x9ac99a,0xb6cd95,0xa9c581],r)
  g.at(x,z,0,()=>{
     if(!small){
        // Enclose the visible lean from road level to the roof of a car.
@@ -255,32 +266,38 @@ function tree(g,t,small=false){
           for(let j=-4;j<=4;j++)g.tile(0,j*.124,1.31,.078,0x665e4f,'solid',.094)
        }
     }
-    const base=t.whiteBark?.17:isPink?.84:1.32
+    const base=shape?.wash?1.11:t.whiteBark?.17:isPink?.84:1.32
     g.beam(0,0,0,skew,low,skewZ,trunk*1.28,t.whiteBark?0xf9f8f8:bark,t.whiteBark?mottledTrunk(g):'solid',true,!small)
-    if(!small&&!isPink&&g.plan.index!==5)g.beam(0,0,0,skew*base/low,base,skewZ*base/low,trunk*1.314,0xeae5d5,'solid',false,false)
+    if(!small&&(!isPink||shape?.wash)&&g.plan.index!==5)g.beam(0,0,0,skew*base/low,base,skewZ*base/low,trunk*1.314,0xeae5d5,'solid',false,false)
     g.beam(skew,low-.06,skewZ,skew*.5,height*.89,skewZ*.53,trunk*.72,t.whiteBark?0xcdcabe:bark,'solid',true,!small)
+    const branch=shape&&random(3307+Math.round(x*189+z*37))
     const count=mapped?9:small?7:pine?16:13
     for(let i=0;i<count;i++){
        const theta=i*2.4+r(-.29,.29),f=i/count
-       const dist=radius*(pine?(1-f*.72):Math.sqrt(1-f*f))*r(.48,.99)
+       const dist=radius*(pine?(1-f*.72):shape?.96-.52*f*f:Math.sqrt(1-f*f))*r(.48,.99)
        const tx=Math.cos(theta)*dist+skew,tz=Math.sin(theta)*dist+skewZ
-       const ty=mapped?low+(height-low)*(.195+f*.67+r(-.047,.047)):low+(height-low)*(f*.73+(pine?.026:.231)+r(-.124,.129))
-       const my=low+(ty-low)*.46
-       const mx=skew+(tx-skew)*.47,mz=skewZ+(tz-skewZ)*.47
+       const ty=shape?low+(height-low)*(.172+f*.804+r(-.072,.071)):mapped?low+(height-low)*(.195+f*.67+r(-.047,.047)):low+(height-low)*(f*.73+(pine?.026:.231)+r(-.124,.129))
+       const my=low+(ty-low)*(shape?branch(.26,.64):.46)
+       const mx=skew+(tx-skew)*.47+(shape?branch(-.22,.22):0),mz=skewZ+(tz-skewZ)*.47+(shape?branch(-.22,.22):0)
        if(!small){
           g.beam(skew,low+(ty-low)*.14,skewZ,mx,my,mz,trunk*.399,bark,'solid',true,true)
           g.beam(mx,my-.03,mz,tx,ty,tz,trunk*.28,bark,'solid',true,true)
-          if(!pine&&!mapped)g.beam(mx,my,mz,tx*.69-.52*Math.sin(theta),ty+.46,tz*.69+.52*Math.cos(theta),trunk*.18,bark,'solid',true,false)
+          if(shape){
+           const y=height*(.056+.125*f)
+           g.beam(mx,my,mz,mx*.85+branch(-.43,.43),my+y,mz*.81+branch(-.43,.43),.027,bark,'solid',true,false)
+           g.beam(tx,ty,tz,tx+branch(-.28,.28),ty+branch(.15,.71),tz+branch(-.26,.26),.014,bark,'solid',true,false)
+        }
+        if(!pine&&!mapped)g.beam(mx,my,mz,tx*.69-.52*Math.sin(theta),ty+.46,tz*.69+.52*Math.cos(theta),trunk*.18,bark,'solid',true,false)
        }
        const num=mapped?4:small?3:pine?8:5
        for(let j=0;j<num;j++){
           const a=theta+j*TAU/num+r(-.3,.3)
-          const dw=radius*(mapped?1.04:small?1.39:isPink?.726:.869)*r(.76,1.18)*(pine?1.47-f*.81:1.)
+          const dw=radius*(shape?(shape.buds?.85:.675):mapped?1.04:small?1.39:isPink?.726:.869)*r(.76,1.18)*(pine?1.47-f*.81:1.)
           const shift=j===0?0:radius*r(.08,.31)
           const dark=r(.66,1.08)*(.74+f*.31)
           color.set(hue).multiplyScalar(dark)
           g.card(g.foliageGeo,tx+Math.cos(a)*shift,ty+r(-.31,.43)*sz,tz+Math.sin(a)*shift,
-               dw,dw*r(.78,1.1),color,leaf,a, pine?r(-1.35,.04):r(-1.19,.93),r(-1.09,1.09),!small)
+               dw,dw*r(.78,1.1)*(shape?1.32:1),color,leaf,a, pine?r(-1.35,.04):shape?r(-.39,.28):r(-1.19,.93),shape?r(-.62,.62):r(-1.09,1.09),!small)
        }
     }
  })
@@ -335,7 +352,7 @@ function blossomDrift(g,trees){
  mesh.frustumCulled=false
  mesh.receiveShadow=true
  g.group.add(mesh)
- g.tickers.push(()=>{mesh.visible=g.stage.level>0;mesh.count=g.stage.level===1?trees.length*9:total})
+ g.tickers.push(()=>{mesh.visible=g.stage.level>0&&g.stage.shared.frost.value<=.015;mesh.count=g.stage.level===1?trees.length*9:total})
 }
 
 export function landscape(g){
@@ -345,6 +362,7 @@ export function landscape(g){
  for(let i=0;i<pos.count;i++)pos.setZ(i,Math.sin(pos.getX(i)*3.14+HALF)*.19-Math.abs(pos.getY(i))*.132)
  geometry.computeVertexNormals()
  for(const kind of ['green','pine','bloom','pink'])g.materials[kind]=leafMat(g,kind)
+ if(p.id==='bsh')for(const kind of ['ivory','buds'])g.materials[kind]=leafMat(g,kind)
  if(p.trees.some(t=>t.willow))g.materials.willow=leafMat(g,'willow')
  if(p.trees.some(t=>t.ginkgo))g.materials.ginkgo=leafMat(g,'ginkgo')
  const placed=p.planted
@@ -368,6 +386,12 @@ export function canopy(g){
  for(const [east,south,height,radius] of peaks[p.id]||[]){
     const x=p.offset.x+east,z=p.offset.z+south
     const t={x,z,kind:'green',referenceH:height,radius,canopy:1+Math.round(x*10)*8192+Math.round(z*10)}
+    if(p.id==='bsh'&&east===-3.8&&south===103.8){
+       // Do not stack multiple independent collision boxes at one peak.
+       // The room-side flower bed is visible in gallery 0.
+       t.kind='bloom'
+       t.silhouette={height:10.9,radius:2.39,wash:true,buds:false}
+    }
     g.treeIndex=g.grove.length
     g.grove.push([])
     tree(g,t)

@@ -6,7 +6,10 @@ import {TouchControls} from './touch.js'
 import {screenBox,surfacePoint} from './viewport.js'
 import {openSports,pickSport,sportsKey,launchSport,eventHUD} from './sports-ui.js'
 import {openFree,chooseFree,freeKey} from './free-ui.js'
+import {snowEntry} from './snow-range.js'
+import {snowKey} from './snow-volley.js'
 import {groveEntry} from './grove.js'
+import {isSliding,driftKey} from './winter-road.js'
 import {groveKey} from './grove-plan.js'
 import {showPlant} from './planting.js'
 import {HonorHall} from './honor-ui.js'
@@ -89,6 +92,7 @@ export class UI{
         <div id="interact"></div>
         <div id="keys"></div>
         <div id="skillHUD" hidden></div>
+        <div id="snowDrift" hidden><i></i><strong></strong><span></span><b></b></div>
         <div id="vehicleReadout">
            <button id="carHealth" data-do="key:KeyI" hidden></button>
            <div id="speed"></div>
@@ -307,6 +311,7 @@ export class UI{
    const i=Number(id)
    if(pages[a]){this.open(a);return}
    switch(a){
+    case 'snow':if(id)g.snowRange?.control(id);else snowEntry(this);break
     case 'grove':if(id)g.grove?.control(id);else groveEntry(this);break
     case 'honors':this.hall.open();break
     case 'award':this.hall.act(id);break
@@ -416,7 +421,7 @@ export class UI{
  floors(j){lifeUI.floors(this,j)}
  panelKey(code){
    const g=this.G
-   if(g.panel==='grove'){g.grove?.key(code);return}
+   if(g.panel==='grove'||g.panel==='snow'){g.lensGame?.key(code);return}
    if(g.panel==='honors'){this.hall.key(code);return}
    if(g.panel==='friends'){roomKeys(g.duo,code);return}
    if(g.panel==='robotSetup'||g.panel==='robotPause'){robotPanelKey(g,code);return}
@@ -472,7 +477,7 @@ export class UI{
    const g=this.G
    this.look.sync()
    displayCursor(g)
-   $('viewfinder').hidden=!g.inPhoto||!!g.grove
+   $('viewfinder').hidden=!g.inPhoto||!!g.lensGame
    $('inGame').hidden=g.inPhoto||g.noHud
  }
  tick(){
@@ -482,7 +487,7 @@ export class UI{
    showPlant(this)
    this.photoUI()
    if(robotHUD(this))return
-   if(g.grove){g.grove.paint();return}
+   if(g.lensGame){g.lensGame.paint();return}
    if(g.inPhoto){
       const dest=g.photoSpot()
       const title=g.postcard?.buildingTitle?g.postcard.buildingTitle+' · 建筑取景':dest?dest.name+' · '+(g.catalog.stamps[dest.id]?'已收集':'可收集印章'):g.flying?'校园航拍':g.room?'室内取景':'自由取景'
@@ -530,15 +535,31 @@ export class UI{
       html(health,I('wrench',18)+'<b>'+label+'</b><span>'+help+'</span><i></i>')
    }
    $('speed').hidden=!ride||!!g.flying||g.fp&&ride.type==='car'
+   this.showDrift(ride)
    if(ride){
       const crash=ride.crash&&g.t-ride.crash.at<.8&&g.t>=ride.crash.at
-      html($('speed'),'<b>'+String(Math.round(ride.speed*3.6)).replace('-','−')+'</b><div>KM/H<span>'+(crash?'碰撞 · '+ride.crash.kind:Math.abs(ride.slip||0)>.21?'漂移 · '+Math.round(Math.abs(ride.slip)*57.296)+'°':ride.label)+'</span></div>')
+      html($('speed'),'<b>'+String(Math.round(ride.speed*3.6)).replace('-','−')+'</b><div>KM/H<span>'+(crash?'碰撞 · '+ride.crash.kind:isSliding(ride)?'漂移 · '+Math.round(Math.abs(ride.slip)*57.296)+'°':ride.label)+'</span></div>')
       $('speed').classList.toggle('bump',!!crash)
-      $('speed').classList.toggle('skid',!crash&&Math.abs(ride.slip||0)>.21)
+      $('speed').classList.toggle('skid',!crash&&isSliding(ride))
    }
    const race=g.sport?.sim||g.race
    $('counter').hidden=!race||race.elapsed>.57
    if(race)setText($('counter'),race.elapsed>=0?'出发':String(Math.ceil(-race.elapsed)))
+ }
+ showDrift(ride){
+    const g=this.G,el=$('snowDrift'),a=g.world.skids.chain,result=a.summary
+    el.hidden=!ride||!!g.sport||!!g.race||!!g.flying||!!g.duo?.passenger?.aboard||
+      !result&&(a.ride!==ride||a.points<3)
+    this.notes.classList.toggle('duringDrift',!el.hidden)
+    if(el.hidden)return
+    const state=result||a
+    const label=!result?'雪地漂移':result.best?'本校新纪录':result.bump?'碰撞结算':'漂移得分'
+    setText(el.children[1],label)
+    setText(el.children[2],Math.floor(state.points)+' 分 · '+Math.round(state.metres)+' m')
+    setText(el.children[3],'×'+state.mult)
+    el.classList.toggle('record',!!result?.best)
+    el.classList.toggle('fading',!!result)
+    el.children[0].style.transform='scaleX('+(result?Math.max(0,result.ttl/1.9):1-a.gap/1.4)+')'
  }
  shooting(m){
     const s=m.setup
@@ -862,6 +883,10 @@ export class UI{
    s+=mission('bolt','开放挑战','夺旗 · 切磋 · 穿环 · 追光','八个校区各有挑战星，集星解锁光轨。',button('challenges','选择挑战','bolt',true))
     const groveBest=g.catalog.records[groveKey(p.id)]
     s+=mission('focus','校园摄影　/　'+(groveBest?'本校最佳 '+groveBest+' 分':'单人 · 75 秒'),'树影寻拍','转动镜头，变焦取景。拍齐三处树影，制作一张校园明信片。',button('grove','开始寻拍','camera',true))
+    const snowBest=g.catalog.records[snowKey(p.id)]
+    s+=mission('snow','冬季挑战　/　'+(snowBest?'本校最佳 '+snowBest+' 分':'单人 · 45 秒'),'雪球投靶','15 颗雪球，挑战三种滑速。打中金环翻倍，交替击中不同靶子可连击。',button('snow','开始投靶','snow',true))
+    const driftBest=g.catalog.records[driftKey(p.id)]
+    s+=mission('car','自由驾驶　/　'+(driftBest?'本校最佳 '+driftBest+' 分':'雪地限定'),'雪地漂移','飘雪时开汽车，以超过 18 km/h 的速度转弯。左右交替漂移，每段至少 2.5 米，连分最高 5 倍。',button('settings','天气设置','snow'))
     this.sites=experiences(g)
     const n=this.sites.length
     if(n)s+='<section class="visitShelf" aria-label="本校区体验"><div class="sites">'+this.sites.map((e,i)=>btn('sitePick:'+i,e.title+' · '+e.label,
@@ -991,7 +1016,7 @@ export class UI{
     $('sensitivity').oninput=e=>{s.sensitivity=+e.target.value;g.book.save()}
  }
  about(){
-   this.dialog({icon:'brand',caption:'ROAM BUU  /  2.2',title:'联大漫游 · 校园树影版',text:'八个校区的非官方探索游戏。建筑位置依据公开楼廓、校方平面图与影像配准。按 M 搜索楼号或点楼查看位置和高度来源，也可在航拍时对准建筑按 I。楼高存在遥感误差，部分立面、室内动线和绿植仅作示意。人物和活动为虚构，请勿用于实地导航。\n\n地理数据 © OpenStreetMap contributors（ODbL），另用 GBA、CMAB 与 CBMF。新增树冠参考 Meta 与 WRI 的 CHMv2 和 2026 年 Copernicus Sentinel 数据。渲染使用 Three.js 和 Poly Haven 的 CC0 素材。资料与许可见随包文档。进度和照片只保存在本机。独立窗口与浏览器各自存档。',ok:'返回设置',done:()=>this.open('settings')})
+   this.dialog({icon:'brand',caption:'ROAM BUU  /  2.3',title:'联大漫游 · 校园初雪版',text:'八个校区的非官方探索游戏。建筑位置依据公开楼廓、校方平面图与影像配准。按 M 搜索楼号或点楼查看位置和高度来源，也可在航拍时对准建筑按 I。楼高存在遥感误差，部分立面、室内动线和绿植仅作示意。人物和活动为虚构，请勿用于实地导航。\n\n地理数据 © OpenStreetMap contributors（ODbL），另用 GBA、CMAB 与 CBMF。新增树冠参考 Meta 与 WRI 的 CHMv2 和 2026 年 Copernicus Sentinel 数据。渲染使用 Three.js 和 Poly Haven 的 CC0 素材。资料与许可见随包文档。进度和照片只保存在本机。独立窗口与浏览器各自存档。',ok:'返回设置',done:()=>this.open('settings')})
    this.G.panel='about'
  }
  dialog({icon='talk',caption,title,text,ok='确定',cancel='',done}){

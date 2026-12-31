@@ -17,11 +17,32 @@ with sync_playwright() as pl:
     dims=p.eval_on_selector_all('.frame img',"""items=>Promise.all(items.map(async im=>{
         im.loading='eager';await im.decode();return [im.naturalWidth,im.naturalHeight]
     }))""")
-    assert len(dims)==108 and all(d[0]>=1280 and abs(d[0]/d[1]-16/9)<.01 for d in dims)
+    assert len(dims)==114 and all(d[0]>=1280 and abs(d[0]/d[1]-16/9)<.01 for d in dims)
     p.screenshot(path=str(WORK/'.qa'/'gallery.jpg'),quality=90)
-    for i,size in enumerate([108,19,10,7,5,22,10,9,6,10,5,5]):
+    for i,size in enumerate([114,19,10,7,5,22,10,9,6,10,5,5,6]):
         p.locator('#tabs button').nth(i).click()
         assert p.locator('.frame').count()==size
+    p.locator('.frame').last.click()
+    assert '7A教室窗景' in p.locator('#caption').text_content()
+    p.keyboard.press('ArrowRight')
+    assert '雪球投靶' in p.locator('#caption').text_content()
+    p.keyboard.press('Escape')
+    p.goto((ROOT/'previews'/'index.html').as_uri()+'#snow')
+    p.reload()
+    assert p.locator('.frame').count()==6
+    assert p.locator('.frame img').first.get_attribute('src')=='109-雪球投靶.jpg'
+    p.locator('a[href="../index.html?snow=1"]').click()
+    p.wait_for_selector('.snowSheet [data-do="snow:start"]',timeout=100000)
+    assert p.evaluate("!window.dev")
+    p.locator('.snowSheet [data-do="snow:start"]').click()
+    p.wait_for_selector('#snowHUD:not([hidden])')
+    p.keyboard.press('Space')
+    p.wait_for_function("Number(document.getElementById('icePoints').textContent)>0",timeout=35000)
+    p.keyboard.press('Escape')
+    p.wait_for_selector('.snowSheet [data-do="snow:exit"]')
+    p.locator('.snowSheet [data-do="snow:exit"]').click()
+    p.wait_for_function("!document.getElementById('snowHUD')")
+    p.goto((ROOT/'previews'/'index.html').as_uri()+'#grove')
     p.locator('.frame').last.click()
     assert '垡头树影' in p.locator('#caption').text_content()
     p.keyboard.press('Escape')

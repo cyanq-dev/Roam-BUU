@@ -284,7 +284,38 @@
 .touch-play.compact-toolbar #toolbar :is(#swap,#challengeOpen,#sportsOpen) .icon{display:block}
 .touch-play.tiny-toolbar #campusLabel:has(.wornTitle) :is(.areaName,em),
 .touch-play.tiny-toolbar #touchWeather{display:none}
-.touch-play.tiny-toolbar #location{max-width:min(27vw,calc(100vw - var(--right) - var(--left) - clamp(73px,22vh,108px) - 352px))}
+/* Use the actual safe width, including landscape notches, rotations and
+   browsers that enlarge labels. The toolbar stays usable with the map off. */
+@container tools (max-width:890px){
+ .touch-play #touchTop #toolbar :is(#swap,#challengeOpen,#sportsOpen){padding:0}
+ .touch-play #touchTop #toolbar :is(#swap,#challengeOpen,#sportsOpen) span{display:none}
+ .touch-play #touchTop #toolbar :is(#swap,#challengeOpen,#sportsOpen) .icon{display:block}
+}
+@container tools (max-width:675px){
+ .touch-play #touchTop #toolbar{gap:4px}
+ .touch-play #touchTop #toolbar :is(#openFit,#openFriends){padding:0}
+ .touch-play #touchTop #toolbar :is(#openFit,#openFriends) span{display:none}
+ .touch-play #touchTop #toolbar :is(#openFit,#openFriends) .icon{display:block}
+}
+@container tools (max-width:445px){
+ .touch-play #touchTop #toolbar{gap:2px}
+ .touch-play #touchTop #toolbar button{padding:0}
+ .touch-play #mapbtn{width:54px}
+ .touch-play #place{gap:2px}
+}
+@container place (max-width:192px){
+ .touch-play #campusLabel:has(.wornTitle) :is(.areaName,em),.touch-play #touchWeather span{display:none}
+}
+@container place (max-width:144px){
+ .touch-play #touchWeather,.touch-play #campusLabel b{display:none}
+}
+@container place (max-width:110px){
+ .touch-play #campusLabel :is(.areaName,em){display:none}
+ .touch-play #campusLabel:not(:has(.wornTitle)){visibility:hidden}
+}
+@container place (max-width:62px){
+ .touch-play #campusLabel,.touch-play #location .placeLine{visibility:hidden}
+}
 .touch-play.narrow-screen #campusLabel b{display:none}
 .touch-play.narrow-screen .profileContent small span,.touch-play.short-screen .profileContent small span{display:none}
 .touch-play.short-screen .profileContent small{display:block;line-height:1.2}

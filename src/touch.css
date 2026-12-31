@@ -11,15 +11,17 @@
 .touch-play #hud{--gap:var(--top);--safe:var(--left);--pad:clamp(109px,31vh,147px);--btn:clamp(45px,13vh,60px);--action:calc(var(--btn) * 1.28)}
 .touch-play #loader h1{font-size:clamp(30px,9vh,48px);margin-bottom:6px}
 .touch-play #menuPointer,.touch-play #keys,.touch-play #interact,.touch-play #sfx,.touch-play #day,.touch-play #mapbtn span,.touch-play #hud kbd,.touch-play .navItem kbd,.touch-play .leave kbd,.touch-play #toolbar kbd,.touch-play #hud .photoHelp{display:none!important}
-.touch-play #toolbar{right:var(--right);left:auto;top:var(--top);gap:6px}
+.touch-play #touchTop{position:absolute;top:var(--top);left:var(--left);right:var(--right);display:flex;align-items:flex-start;gap:8px;container:tools / inline-size}
+.touch-play #toolbar{position:static;flex:none;gap:6px;margin-left:auto}
 .touch-play #toolbar button{background:#0d1b29ce;color:#fff;backdrop-filter:none;min-width:40px;height:40px;gap:5px;padding:0;border-radius:13px;box-shadow:0 1px 6px #0002;border:1px solid #fff3;font-size:13px}
 .touch-play #toolbar #swap,.touch-play #toolbar #sportsOpen{padding:0 11px}
 .touch-play #toolbar #swap .icon{display:none}
 .touch-play #toolbar #menu{order:5}
 .touch-play #toolbar #sportsOpen{color:#ffdc80}
-.touch-play #place{top:var(--top);left:var(--left);bottom:auto;align-items:flex-start;gap:10px}
-.touch-play #mapbtn{width:clamp(73px,22vh,108px);border-width:2px}
-.touch-play #location{gap:2px;max-width:27vw;margin-top:1px;text-shadow:0 1px 2px #102032}
+.touch-play #place{position:static;min-width:0;flex:1;align-items:flex-start;gap:10px}
+.touch-play #mapbtn{flex:none;width:clamp(73px,22vh,108px);border-width:2px}
+.touch-play #location{flex:1;min-width:0;gap:2px;max-width:27vw;margin-top:1px;text-shadow:0 1px 2px #102032;container:place / inline-size}
+.touch-play #campusLabel,.touch-play .placeLine{overflow:hidden}
 .touch-play #campusLabel{font-size:11px;letter-spacing:.03em;gap:4px}
 #touchWeather{display:none}
 .touch-play .placeLine{display:flex;align-items:center;gap:7px;max-width:100%}

@@ -142,7 +142,7 @@ export class Climate{
  get clock(){return this.remote||this}
  sample(immediate=false,dt=0){
    const c=this.clock
-   const s=this.state=atmosphere(c.minute,c.mode,c.age)
+   const s=this.state=atmosphere(c.minute,this.g.snowRange?4:c.mode,c.age)
    for(const key of ['rain','snow'])this[key]=immediate?s[key]:damp(this[key],s[key],.7,dt)
    this.cover=immediate?s.cloud:damp(this.cover,s.cloud,.58,dt)
    const stage=this.g.stage
@@ -186,14 +186,14 @@ export class Climate{
    if(this.remote){this.remote=null;this.sample(true);this.g.panelDirty=true}
  }
  tick(dt){
+   if(this.g.snowRange)return
    const c=this.clock
    if(c.cycling)c.minute=(c.minute+dt)%1440
    c.age=(c.age+dt)%840
    this.sample(false,dt)
  }
- render(){
-   const {stage,room}=this.g
-   const outside=!room
+ render(outside=!this.g.room){
+   const {stage}=this.g
    stage.shared.wet.value=outside?this.rain:0
    stage.shared.frost.value=outside?this.snow:0
    const amount=[this.rain,this.snow]

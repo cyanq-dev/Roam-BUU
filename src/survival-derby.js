@@ -109,7 +109,7 @@ export class SurvivalDerby extends Challenge{
     for(const v of vs){
        if(v.hp<=0)continue
        const m=v===this.mine?move:v.idx<this.players?this.link.remote:aiControls(a,vs,v,dt,this.clock)
-       driveRound(a,v,m,dt,g.climate.grip)
+       driveRound(a,v,m,dt,g.climate.grip,g.climate.snow)
     }
     for(let n=0;n<4;n++){
        for(let i=0;i<vs.length;i++)for(let j=i+1;j<vs.length;j++){
@@ -175,7 +175,7 @@ export class SurvivalDerby extends Challenge{
           v.shieldMesh.material.opacity=.18+.065*Math.sin(this.age*14)
        }
     }
-    this.skids.update({player:{ride:me.hp>0?me:null},t:this.age,audio:g.audio},dt)
+    this.skids.paint(g,me.hp>0?me:null,dt)
     const focus=me.hp>0?me:this.alive[0]||me
     this.focus=focus
     movePlayer(g,focus,focus.yaw,Math.abs(focus.speed))

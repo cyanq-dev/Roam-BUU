@@ -142,7 +142,7 @@ export function corridor(g,door,level){
           if(item)g.at(cx,s*half,angle,()=>{
              const tag=item==='wc'?'卫生间':String(Math.abs(item))
              leaf(g,tag,item>0,item==='wc'?teal:ink)
-             if(item>0)g.stations.push({...g.point(0,.27),r:1.95,kind:'classroom',number:item,angle,label:'走进 '+item+' 教室',w:bay,d:door.depth/2-half})
+             if(item>0)g.stations.push({...g.point(0,.27),r:1.95,kind:'classroom',number:item,angle,opening:{axis:cx,side:s,level},label:'走进 '+item+' 教室',w:bay,d:door.depth/2-half})
           })
        }
     }

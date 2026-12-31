@@ -43,7 +43,12 @@ export class TouchControls{
    })
    for(const type of ['pointerup','pointercancel','lostpointercapture'])dock.addEventListener(type,e=>this.up(e.pointerId,type!=='pointerup'))
    dock.oncontextmenu=e=>e.preventDefault()
-   const toolbar=node('toolbar')
+   // Lay the map and the tools out together. Text, safe-area insets and
+   // conditional buttons can all change the room left for the place label.
+   const toolbar=node('toolbar'),row=document.createElement('div')
+   row.id='touchTop'
+   toolbar.before(row)
+   row.append(node('place'),toolbar)
    toolbar.insertAdjacentHTML('beforeend',
      '<button data-do="key:KeyV" id="touchView" aria-label="切换视角">'+ico('eye',20)+'</button>'+
      '<button data-do="more" id="touchMore" aria-label="更多操作">'+ico('more',21)+'</button>')

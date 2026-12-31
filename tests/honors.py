@@ -146,11 +146,23 @@ def run(browser,root,mobile=False,webkit=False):
                 ui.tick()""")
         assert js("return a.value('days')===1&&a.complete&&a.progress===3")
         if mobile:
-            for width,height in [(844,390),(740,360),(568,320),(640,280)]:
+            for width,height in [(844,390),(740,360),(705,390),(568,320),(640,280)]:
                 page.set_viewport_size({'width':width,'height':height})
-                page.wait_for_timeout(220)
-                assert js("""const rect=id=>document.getElementById(id).getBoundingClientRect()
-                     return rect('location').right<=rect('toolbar').left+1"""),(width,height)
+                page.wait_for_function("""([w,h])=>{const r=document.documentElement.style
+                  return r.getPropertyValue('--game-w')===w+'px'&&r.getPropertyValue('--game-h')===h+'px'}""",
+                                       arg=[width,height])
+                # Include landscape phone cutouts without relying on a particular font width.
+                for inset in (47,0):
+                    assert js("""const rect=id=>document.getElementById(id).getBoundingClientRect()
+                      const style=document.querySelector('#playRoot').style
+                      for(const s of ['--sl','--sr']){
+                        if(INSET)style.setProperty(s, 'INSETpx')
+                        else style.removeProperty(s)
+                      }
+                      return rect('location').right+4<=rect('toolbar').left&&
+                             rect('mapbtn').right+4<=rect('toolbar').left&&
+                             rect('toolbar').right<=innerWidth-INSET&&rect('toolbar').width>100
+                    """.replace('INSET',str(inset))),(width,height,inset)
                 enter()
                 check()
                 if width==844 and not webkit:swipe_list()

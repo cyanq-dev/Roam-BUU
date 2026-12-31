@@ -1,3 +1,5 @@
+import {snowKey,snowLimit} from './snow-volley.js'
+import {driftKey,driftCap} from './winter-road.js'
 import {groveKey,groveMax} from './grove-plan.js'
 import {HALF,PI,TAU,clamp,dist,local,rotate,aim} from './math.js'
 import {trackMetrics} from './mobility.js'
@@ -113,7 +115,7 @@ export function competitionRecords(p){
     trackKey(p,i,t.id),...(racingBike(t.id)?['duel','expert'].map(d=>trackKey(p,i,t.id,d)):[])
  ]))
  for(const [i] of p.races.entries())for(const t of modes.slice(1))times.push(p.id+':race:'+i+':'+t.id)
- const scores=[[groveKey(p.id),groveMax],[p.id+':badminton',5],[p.id+':rally',10000],[p.id+':shuttleWins',1000000]]
+ const scores=[[groveKey(p.id),groveMax],[driftKey(p.id),driftCap],[snowKey(p.id),snowLimit],[p.id+':badminton',5],[p.id+':rally',10000],[p.id+':shuttleWins',1000000]]
  for(const m of freeModes)scores.push([freeRecord(p.id,m.kind),m.time*100])
  for(const m of challenges)scores.push([actionKey(p.id,m.kind,'stars'),3],[actionKey(p.id,m.kind,'best'),1000000])
  for(let i=0;i<5;i++)scores.push([shardKey(p.id,i),1])
@@ -178,14 +180,15 @@ export class RaceSim{
    this.energy=clamp(this.energy+dt*(this.boosting?-1/capacity:.22/capacity),0,1)
    if(!this.energy)this.cool=1.35
    const max=stopping||!active?0:speed*(this.boosting?boost:1)
-   const rate=stopping?Math.max(11,accel*2.4):active?accel*(this.boosting?1.23:1):this.mode.id==='foot'?11:3.7
+   const ice=this.mode.id==='foot'?0:clamp(this.snow||0,0,1)
+   const rate=(stopping?Math.max(11,accel*2.4):active?accel*(this.boosting?1.23:1):this.mode.id==='foot'?11:3.7)*(1-ice*(stopping?.34:active?.08:.31))
    const top=this.mode.id==='car'?CAR_LIMIT:Infinity
    const prev=this.speed=Math.min(top,this.speed)
    this.speed+=clamp(max-this.speed,-dt*rate,dt*rate)
    const before=this.metres
    this.metres+=(prev+this.speed)*dt*.5
    const steer=axis*Math.min(this.speed*.55,2.62+speed*.1)
-   this.lateral+=(steer-this.lateral)*(1-Math.exp(-11*dt))
+   this.lateral+=(steer-this.lateral)*(1-Math.exp(-(11-ice*7.6)*dt))
    this.side=clamp(this.side+this.lateral*dt,-this.edge,this.edge)
    if(this.clipCar)this.clipCar(this,before)
    this.split=0
@@ -205,7 +208,7 @@ export class RaceSim{
       if(r.finish)continue
       const u=r.m/length
       const target=Math.min(top,speed*(r.pace+.072*Math.sin(u*12+i*4)+.07*(u>.78)))
-      r.speed+=clamp(target-r.speed,-dt*accel,dt*accel*(1.04+i*.06))
+      r.speed+=clamp(target-r.speed,-dt*accel,dt*accel*(1.04+i*.06)*(1-.08*ice))
       r.m+=r.speed*dt
       if(r.m>=length){r.finish=this.elapsed-(r.m-length)/r.speed;r.m=length}
    }

@@ -1,3 +1,4 @@
+import {winterShrub} from './winter-boughs.js'
 import * as T from 'three'
 import {dist,aim,clamp,wrap,walk,damp,lerp} from './math.js'
 import {Sculpt,group,discard} from './sculpt.js'
@@ -10,14 +11,14 @@ export function beat(step,seconds){
  const needle=1-Math.abs(((seconds*(.91+step*.095))%2)-1)
  return {centre,radius,needle,ready:Math.abs(needle-centre)<=radius}
 }
-function sprout(parent){
+function sprout(parent,g){
  const root=group(parent,0,.26,0,'fresh-shoot'),s=new Sculpt()
  s.rod(0,0,0,.012,.50,0,.029,0x52732f,.012)
  for(const [sign,y] of [[1,.46],[-1,.36],[1,.21]]){
     s.rod(0,y-.065,0,.18*sign,y+.07,0,.012,0x95ba36)
     s.orb(.165*sign,y+.08,0,.183,.041,.091,sign===1?0xa2d846:0x65a542,[0,y*1.9-.63,sign*.53])
  }
- s.finish(root)
+ s.finish(root,winterShrub(g,new T.MeshLambertMaterial({vertexColors:true})))
  return root
 }
 
@@ -130,7 +131,7 @@ export class TreePlots{
     s.clock=0;s.miss=0
     s.step++
     g.audio.tone(350+s.step*70,430+s.step*115,.12,.08)
-    if(s.step===2)s.seed=sprout(p.fx.stump)
+    if(s.step===2)s.seed=sprout(p.fx.stump,g)
     if(s.step<3)return
     this.restore(g,b,p)
     g.honors?.add('plant')

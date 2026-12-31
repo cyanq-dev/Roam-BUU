@@ -158,9 +158,13 @@ def check(browser,w,h,ratio,index=0,full=False,detailed=True):
         action('startSport')
         wait('e?.match?.phase==="serve"')
         shot('singles')
+        # Locate the control before serving. Re-querying its layout and
+        # waiting for two stable frames at contact can miss the return.
+        smash=xy(pad('KeyQ'))
         tap(pad('Space'))
         wait('e.match.incoming&&e.match.canHit')
-        tap(pad('KeyQ'))
+        touch('Start',smash)
+        touch('End')
         wait('e.match.rally>=3')
         tap(pad('Escape'))
         wait('!e')

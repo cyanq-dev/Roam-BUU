@@ -335,8 +335,8 @@ export class Fragments{
     parent.add(mesh)
     this.pieces=[];this.o=new T.Object3D();this.col=new T.Color()
  }
- spray(pt,nx,nz,tag,power){
-    const palette=tag==='tree'?[0x8ebf43,0x739947,0xce9b58,0x856042]:tag==='vehicle'?[0x99c0cb,0x202b30,0xfc9b3d,0xd5e2eb]:[0xbcb0a1,0x998e82,0x81593d,0xded1c9]
+ spray(pt,nx,nz,tag,power,snow=false){
+    const palette=tag==='tree'?(snow?[0xeaf1f9,0xd1dee8,0xbd804b,0x725241]:[0x8ebf43,0x739947,0xce9b58,0x856042]):tag==='vehicle'?[0x99c0cb,0x202b30,0xfc9b3d,0xd5e2eb]:[0xbcb0a1,0x998e82,0x81593d,0xded1c9]
     const r=random(Math.floor((pt.x+pt.z)*70)+432)
     for(let i=0;i<10+23*power;i++){
        const l=r(-2.86,2.86),f=r(.25,3.7)*power,sc=r(.024,.097)*(.54+power)

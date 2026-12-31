@@ -32,6 +32,6 @@ assert d['full'] and d['local'] and d['campus']=='北四环' and d['frames']>45 
 assert report.with_suffix('.jpg').stat().st_size>3000
 assert d['honors']>=8,d
 assert d['skills']==list(range(1,10)) and (report.parent/'window-skills.jpg').stat().st_size>3000
-print('PASS desktop app, movement, screen mode, settings cursor, 9 skills, 3-hit combo, F1, honours card, grove viewfinder, view, separate QA cache')
+print('PASS desktop app, movement, screen mode, settings cursor, 9 skills, 3-hit combo, F1, honours card, grove viewfinder, snowball hit and return, view, separate QA cache')
 print(d)
 print(hashlib.sha256(pe).hexdigest())

@@ -1,5 +1,6 @@
 // Boxwood at the base of the two school motto features. A dark core sits
 // under a curved outside layer of small, individually oriented leaf blades.
+import {winterShrub} from './winter-boughs.js'
 import * as T from 'three'
 import {random,PI,TAU} from './math.js'
 import {canvasTexture} from './geometry.js'
@@ -50,6 +51,7 @@ function branches(g){
  layer.setAttribute('normal',new T.Float32BufferAttribute(normal,3))
  layer.setIndex(ind)
  const foliage=g.own(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
+ winterShrub(g,core);winterShrub(g,foliage)
  return {layer,foliage,base,core}
 }
 export function shrub(g,x,y,z,w,h,d,tint,angle=0){

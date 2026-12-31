@@ -140,6 +140,7 @@ export class PairRace extends PairControls{
  }
  advance(dt,input){
     const controls=this.read(input),[a,b]=this.players,h=1/120
+    a.snow=b.snow=this.g.climate?.snow||0
     this.acc+=dt
     while(this.acc>=h-1e-10){
        this.acc-=h

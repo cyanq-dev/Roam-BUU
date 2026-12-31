@@ -381,6 +381,7 @@ export class CampusLife {
           g.audio.success()
           break
        case 'stairs':g.ui.floors(j);break
+       case 'windowDrape':j.toggle();g.audio.noise(560,.14,.055);break
        case 'classroom':g.nextRoom(j);break
        case 'exit':g.leaveRoom(true,true,j.side);break
     }

@@ -498,8 +498,12 @@ function lecture(g,b){
      for(let i=1;i<=5;i++)g.box(i*dist(pass.a,pass.b)/6,step-.047,0,.19,.083,1.5,0xfffbef,'light',0,false)
      g.light(dist(pass.a,pass.b)/2,step-.21,0,23,8,0xfff1d5)
    })
- }else lectureExterior(g,b)
- rectangularRoof(g,b,h)
+   rectangularRoof(g,b,h)
+ }else{
+   const {core,west}=lectureExterior(g,b)
+   rectangularRoof(g,{ring:core},h)
+   rectangularRoof(g,{ring:west},b.lowerRoof)
+ }
 }
 function arena(g,b){
  const h=b.eave,wall=0xd6c6b6,edge=0xc2c6c7,ivory=0xe5e3dd

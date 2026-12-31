@@ -6,7 +6,8 @@ import unicodedata
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = 'cyanq-dev.github.io'
-GUIDES = ('README.md', 'docs/玩家指南.md', 'docs/开发指南.md', 'docs/树木数据.md', 'docs/验证记录.md')
+GUIDES = ('README.md', 'docs/玩家指南.md', 'docs/开发指南.md', 'docs/树木数据.md', 'docs/验证记录.md',
+          'docs/复原依据.md', 'docs/建筑索引.md', 'docs/空间数据.md')
 
 
 def slug(heading):
@@ -25,7 +26,7 @@ def verify(source, url):
         path = path[len('/Roam-BUU/'):]
         folder = ROOT
         args = parse_qs(u.query)
-        assert not args.keys() - {'grove', 'robot', 'friends', 'honors', 'challenge'}, url
+        assert not args.keys() - {'grove', 'robot', 'friends', 'honors', 'challenge', 'snow'}, url
         if 'challenge' in args:
             assert args['challenge'][0] in ('chase', 'hide', 'derby', 'spar', 'air', 'lights', 'flag', 'bike'), url
     else:
@@ -64,5 +65,5 @@ if __name__ == '__main__':
             verify(path, link)
         print(name, len(links), 'links')
         total += len(links)
-    assert total > 65
+    assert total > 220
     print('PASS', total, 'Markdown links, file case and local anchors. External services not contacted.')

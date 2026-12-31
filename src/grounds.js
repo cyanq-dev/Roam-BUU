@@ -1,3 +1,4 @@
+import {northWalk} from './north-walk.js'
 import {northEntrance} from './north-square.js'
 import {westStone,wingArt,roundStone} from './west-court.js'
 import {southGate} from './south-gate.js'
@@ -9,7 +10,7 @@ import {specialGate,forecourt} from './special.js'
 import {wishTree} from './wish.js'
 import {roboticsField,mobileBoard,roboticsGate,bulletin} from './robot-yard.js'
 import {shrub as plantedShrub} from './shrub.js'
-import {lightWell,flowerGroup,livingLawn} from './lawn.js'
+import {lightWell,flowerGroup,livingLawn,flowerMat} from './lawn.js'
 import {cap} from './surface.js'
 import {perimeter,relative,pointInside} from './outlines.js'
 import * as T from 'three'
@@ -45,7 +46,7 @@ function ground(g){
      for(const t of perimeter(a.ring))g.tile(t.x,t.z,t.len+.15,.24,0xbaad98,'pave',.033,t.angle)
    }else if(a.type==='sprint')cap(g,a.ring,.041,0xb64e39,'rubber',true,false)
    else if(a.type==='walk')cap(g,a.ring,.043+rank,0xe0d8cc,'pave',true,false)
-   else if(a.type==='turf')cap(g,a.ring,.046+rank,0x7bbab1,'rubber',true,false)
+   else if(a.type==='turf')cap(g,a.ring,.046+rank,0x659b91,'rubber',true,false)
    else if(a.type==='cross')cap(g,a.ring,.049+rank,0xffe9b5,'pave',true,false)
    else surface(a.ring,.021+rank,a.type==='warm'?0xe2ccb4:0xe0e0db,'pave')
  }
@@ -229,15 +230,15 @@ function volleyball(g,w,d){
 function court(g,w,d,isBall,field){
  const ft=g.plan.index===4,gt=g.plan.index===5||g.plan.index===2
  const tint=ft&&isBall?0xb44c3b:isBall?0x407e72:0x34716a,paint=gt?(isBall?0xb43323:0x418775):isBall?0xb96647:0x4c79a4
- if(!gt)g.tile(0,0,w,d,tint,'solid',.048)
+ if(!gt)g.tile(0,0,w,d,tint,'court',.048)
  const fw=field.fw??Math.min(isBall?15:11,w-1.6),fd=field.fd??Math.min(isBall?28:23.8,d-2.3)
- g.tile(0,0,fw,fd,isBall?gt?0x3c8469:0x628e78:paint,gt?'rubber':'solid',.051)
+ g.tile(0,0,fw,fd,isBall?gt?0x3c8469:0x628e78:paint,gt?'rubber':'court',.051)
  g.tile(0,0,fw,.082,white,'solid',.056)
  for(let s of [-1,1]){
    g.tile(fw*.5*s,0,.08,fd,white,'solid',.057)
    g.tile(0,fd*.5*s,fw,.08,white,'solid',.057)
    if(isBall){
-     g.tile(0,s*(fd/2-2.91),5.04,5.82,paint,'solid',.054)
+     g.tile(0,s*(fd/2-2.91),5.04,5.82,paint,'court',.054)
      arc(g,0,s*(fd/2-5.82),1.8,0,TAU,.059,white,gt?.055:.083,32)
      if(gt){
        arc(g,0,s*(fd/2-1.566),1.282,s<0?-HALF:HALF,s<0?HALF:1.5*PI,.059,white,.062,26)
@@ -436,7 +437,7 @@ function gardenRock(g){
  angularStone(g,2.91,2.007,1.224,0x464449,.391,.091,.105)
  for(let i=0;i<37;i++){
     const a=i*2.4
-    g.oval(2.342*Math.sin(a),.267,.767*Math.cos(a),.141,.128,.13,i%2?0x6d7446:0x606035,'solid',false)
+    g.oval(2.342*Math.sin(a),.267,.767*Math.cos(a),.141,.128,.13,i%2?0x6d7446:0x606035,flowerMat(g),false)
  }
  g.block(0,0,3.394,1.501,2.48,'stone')
  g.block(0,0,5.13,1.944,.276,'stone')
@@ -504,8 +505,8 @@ function flowers(g){
  g.box(0,.57,0,2.83,.08,.93,0x604935)
  for(let i=0;i<42;i++){
    const x=g.rand(-1.39,1.39),z=g.rand(-.44,.44)
-   g.oval(x,.68,z,.21,.18,.175,pick([0x547825,0x396820,0x3e5b20],g.rand))
-   for(let j=0;j<2;j++)g.oval(x+g.rand(-.1,.1),g.rand(.76,.91),z+g.rand(-.087,.087),.106,.106,.11,pick([0xf8b211,0xe12b3e,0xf03260,0xe32e80,0xfff1db],g.rand),'solid',false)
+   g.oval(x,.68,z,.21,.18,.175,pick([0x547825,0x396820,0x3e5b20],g.rand),flowerMat(g))
+   for(let j=0;j<2;j++)g.oval(x+g.rand(-.1,.1),g.rand(.76,.91),z+g.rand(-.087,.087),.106,.106,.11,pick([0xf8b211,0xe12b3e,0xf03260,0xe32e80,0xfff1db],g.rand),flowerMat(g),false)
  }
  g.mark(0,0,5,2.2)
  g.block(0,0,3,1,.72,'flower')
@@ -652,8 +653,9 @@ export function grounds(g){
  if(g.plan.wishTree)wishTree(g,g.plan.wishTree)
  if(g.plan.lawn){
     const l=g.plan.lawn
-    for(const e of perimeter(l.ring).filter(e=>e.i===0||e.i===3))g.at(e.x,e.z,e.angle,()=>{
-      const d=e.i===0?.91:1.214
+    northWalk(g)
+    for(const e of perimeter(l.ring).filter(e=>e.i===0))g.at(e.x,e.z,e.angle,()=>{
+      const d=.91
       g.box(0,.073,.041,e.len,.147,.171,0xc0b5ac,'stone')
       g.tile(0,d, e.len,.397,0xe1bc68,'pave',.061)
       for(let k=-1;k<=1;k++)g.tile(0,d+.095*k,e.len,.024,0xc7a657,'solid',.064)

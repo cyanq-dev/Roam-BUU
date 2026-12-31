@@ -1,3 +1,4 @@
+import {roadSlip} from './winter-road.js'
 import {stairHeight,stairLink} from './levels.js'
 import {terraceHeight} from './humanities-site.js'
 import {PI,TAU,HALF,vec,clamp,lerp,dist,walk,rotate,contains,aim,segmentDistance} from './math.js'
@@ -405,7 +406,7 @@ export class Routes{
  }
 }
 export const lengthOf=points=>points.reduce((sum,p,i)=>i?sum+dist(p,points[i-1]):sum,0)
-export function drive(v,throttle,turn,handbrake,dt,space,slide=false,grip=1){
+export function drive(v,throttle,turn,handbrake,dt,space,slide=false,grip=1,snow=clamp((.77-grip)/.11,0,1)){
   const car=v.type==='car',bike=v.type==='bicycle',max=car?CAR_LIMIT:bike?8.2:13.6
   const reverse=car?CAR_REVERSE:max*.37
   const old=v.speed=clamp(v.speed,-reverse,max)
@@ -414,9 +415,12 @@ export function drive(v,throttle,turn,handbrake,dt,space,slide=false,grip=1){
   grip=clamp(grip,.58,1)
   const sliding=car&&slide&&!handbrake&&old>5
   const rate=handbrake?(bike?14:24)*grip:(!throttle?(bike?1.52:3.45):old*target<0?16*grip:car?8.9:bike?3.84:6.72)
-   if(bike)v.pedalling=!handbrake&&!!throttle&&old*throttle>=0
-  v.speed+=clamp((handbrake?0:target)-v.speed,-rate*dt,rate*dt)
+  const ice=clamp(snow,0,1)
+  const rateOnRoad=rate*(1-ice*(handbrake||throttle&&old*target<0?0:throttle?.15:.31))
+  if(bike)v.pedalling=!handbrake&&!!throttle&&old*throttle>=0
+  v.speed+=clamp((handbrake?0:target)-v.speed,-rateOnRoad*dt,rateOnRoad*dt)
   if(sliding)v.speed=Math.max(0,v.speed-dt*(5.5+Math.abs(turn)*6.9))
+  else if(ice>0&&v.speed>5)v.speed=Math.max(0,v.speed-dt*ice*Math.abs(v.slip||0)*v.speed*.21)
   v.steer=lerp(v.steer,turn,1-Math.exp(-dt*(turn?8:12)))
   const y0=v.yaw
   const traction=clamp(Math.abs(v.speed)/(car?4:2.1),0,1)
@@ -424,25 +428,21 @@ export function drive(v,throttle,turn,handbrake,dt,space,slide=false,grip=1){
   v.yaw+=delta
   // Slip is the signed angle between the chassis and the velocity. Keeping
   // a scalar speed keeps the resultant velocity within the 120 km/h cap.
+  v.slip=roadSlip(v,delta,dt,sliding,handbrake,grip,ice)
+  const direction=v.yaw+v.slip
   if(car){
-    const rear=sliding?1:(1-grip)*1.45
-    const oldSlip=v.slip||0
-    const regain=(sliding?2.36:7.9)*grip
-    const decay=Math.exp(-regain*dt)
-    v.slip=v.speed>2?clamp(oldSlip*decay-delta*rear*(1-decay)/(regain*dt),-.97,.97):0
-    if(Math.abs(v.slip)<.001)v.slip=0
-    const direction=v.yaw+v.slip
     const hit=moveCar(space,v,v.speed*Math.sin(direction)*dt,-v.speed*Math.cos(direction)*dt,y0)
     if(v.contact)v.slip*=v.speed>2?.32:0
     return hit
   }
-  const dx=v.speed*Math.sin(v.yaw)*dt,dz=-v.speed*Math.cos(v.yaw)*dt
+  const dx=v.speed*Math.sin(direction)*dt,dz=-v.speed*Math.cos(direction)*dt
   const x=v.x,z=v.z
   const contact={}
   const hit=space.move(v,dx,dz,.33,.586,.05,1.92,true,contact)
   v.contact=contact.block?contact:null
   if(hit){
-    const moved=((v.x-x)*Math.sin(v.yaw)-(v.z-z)*Math.cos(v.yaw))/dt
+    v.slip=0
+    const moved=((v.x-x)*Math.sin(direction)-(v.z-z)*Math.cos(direction))/dt
     if(Math.abs(moved)<Math.abs(v.speed)*.42){
        v.speed*=.12
        if(Math.abs(v.speed)<.1)v.speed=0

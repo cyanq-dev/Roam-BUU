@@ -19,6 +19,7 @@ import {installBoard} from './blackboard.js'
 import {touchStation,campusMeals,steppedClass} from './special-rooms.js'
 import {theatreRoom} from './theatre.js'
 import {readingArea} from './reading-room.js'
+import {classroomWindow} from './lecture-window.js'
 import {corridor} from './lecture.js'
 
 const chalk=0x2c594c,warm=0xb88856,dark=0x324349,oak=0x845b3e,stone=0xcccbc6
@@ -166,14 +167,19 @@ function coffee(g){
 }
 // A single, clearly identified classroom exercise in the area of the bay
 // read from the plan. Desks are gameplay props, not a furniture survey.
-function studyHall(g,j){
- const w=j.w-.2,d=j.d-.2,x=w/2,z=d/2,h=3.34
+function studyHall(g,j,campus){
+ const w=j.d-.2,d=j.w-.2,x=w/2,z=d/2,h=3.34
  g.plan.bounds={x:0,z:0,w:w-.22,d:d-.22}
- g.tile(0,0,w,d,0xd5d6ce,'pave',.046)
+ classroomWindow(g,j,campus,x,d)
+ g.tile(0,0,w,d,0xc7c4b6,'pave',.046)
+ for(let j=-4;j<=4;j++){
+    if(Math.abs(j*.82)<z-.126)g.tile(0,j*.82,w-.225,.008,0x9b978c,'pave',.047)
+    if(Math.abs(j*.82)<x-.126)g.tile(j*.82,0,.008,d-.225,0x9b978c,'pave',.047)
+ }
  g.box(0,h,0,w+.1,.187,d+.1,0xefece3)
  for(const s of [-1,1]){
     g.box(0,h/2,z*s,w,h,.218,0xe8e3d6,'wall')
-    g.box(x*s,h/2,0,.218,h,d,0xe6e3d8,'wall')
+    if(s>0)g.box(x*s,h/2,0,.218,h,d,0xe6e3d8,'wall')
     g.box(0,.14,z*s-s*.117,w,.233,.038,0x736965)
     g.box(x*s-s*.12,.14,0,.042,.22,d,0x706f68)
     for(const k of [-1,1]){
@@ -181,24 +187,23 @@ function studyHall(g,j){
        g.box(x*.53*s,3.154,z*k*.503,1.3,.027,.35,0xfffaec,'bright')
     }
  }
- for(let k=-1;k<=1;k++){
-   const v=k*d*.255
-   g.box(-x+.142,1.892,v,.083,1.89,d*.24,0x86979b)
-   g.box(-x+.195,1.894,v,.046,1.72,d*.233,0xd7e4e7,'bright')
-   g.box(-x+.221,1.89,v,.062,1.763,.059,0xf3f1ec)
-   g.box(-x+.223,2.376,v,.062,.064,d*.241,0xf3f1ec)
-   g.box(-x+.223,.961,v,.23,.101,d*.255,0xbdb7a8)
+ for(let i=-6;i<=6;i++){
+    if(Math.abs(i*.605)<x-.1)g.box(i*.605,h-.098,0,.017,.019,d-.18,0xaba99e)
+    if(Math.abs(i*.605)<z-.1)g.box(0,h-.098,i*.605,w-.18,.019,.019,0xaba99e)
  }
  g.box(0,1.96,-z+.123,w*.78,1.941,.115,slate)
  g.box(0,1.96,-z+.187,w*.755,1.8,.094,chalk)
 
  g.box(0,1.003,-z+.28,w*.78,.072,.17,silver)
- const ax=x-1.16
- g.box(ax,1.289,z-.135,1.479,2.51,.18,slate)
- g.box(ax,1.206,z-.243,1.305,2.28,.057,warm)
- g.box(ax,1.813,z-.282,.812,.789,.053,0x567179)
- g.box(ax-.46,1.065,z-.334,.207,.047,.048,dark)
- g.sign(String(j.number),ax,2.776,z-.141,.74,.32,{bg:'#27658a'},PI)
+ // The doorway faces the campus wall across the room. A separate
+ // transition leads back to the numbered station in the main corridor.
+ g.at(x,z-1.109,-HALF,()=>{
+    g.box(0,1.289,.135,1.479,2.51,.18,slate)
+    g.box(0,1.206,.243,1.305,2.28,.057,warm)
+    g.box(0,1.813,.282,.812,.789,.053,0x567179)
+    g.box(-.46,1.065,.334,.207,.047,.048,dark)
+    g.sign(String(j.number),0,2.776,.141,.74,.32,{bg:'#27658a'})
+ })
  g.box(0,.61,-z+.878,1.878,1.21,.626,oak)
  g.box(0,1.223,-z+.877,1.97,.081,.734,warm)
  g.block(0,-z+.877,1.94,.756,1.25,'desk')
@@ -209,14 +214,24 @@ function studyHall(g,j){
  for(let row=0;row<4;row++){
     const v=-z+2.957+row*(d-5.2)/3
     for(const s of [-1,1]){
-      const cx=x*s*.525,wide=(w-2.46)*.5
-      table(g,cx,v,wide,.506,0xd4bb90)
-      g.box(cx,.578,v-.204,wide-.06,.41,.057,0x7996ad)
-      const n=wide>2.61?3:2
-      for(let i=0;i<n;i++)chair(g,cx+((i+.5)/n-.5)*wide,v+.506,1,0x38608c)
+      const cx=x*s*.487,wide=(w-2.91)*.5
+      table(g,cx,v,wide,.466,0xddc6a3)
+      g.box(cx,.578,v-.204,wide-.06,.41,.057,0x726355)
+      g.box(cx,.817,v+.231,wide,.051,.014,0xac8e72)
+      g.box(cx,.844,v+.233,wide,.006,.016,0xf4dfbd)
+      g.box(cx,.692,v+.06,wide-.11,.026,.298,0x6d6058)
+      g.box(cx,.727,v+.201,wide-.11,.055,.015,0x62574e)
+      const n=wide>2.28?3:2
+      for(let i=0;i<n;i++){
+         const at=cx+((i+.5)/n-.5)*wide
+         chair(g,at,v+.483,1,0x473d39)
+          for(const dir of [-1,1])g.mark(at+dir*.194,v+.671,.186,.18,0,0x21160d,.054)
+         g.beam(at-.249,.971,v+.68,at+.249,.971,v+.68,.043,0x413b38)
+         for(const dir of [-1,1])g.oval(at+dir*.236,.971,v+.68,.048,.054,.055,0x302c2c)
+      }
     }
  }
- return {spawn:{x:ax,z:z-.737,yaw:-.47},task:'随堂小测',hint:'室内示意 · 讲台前答题，两侧写板书',title:'7A　'+j.number+' 教室',welcome:'在讲台两侧按 E 写板书，正前方按 E 答题。'}
+ return {spawn:{x:x-.741,z:z-.692,yaw:-.86},task:'随堂小测',hint:'讲台前答题 · 两侧写板书 · 靠窗按 E 拉窗帘',title:'7A　'+j.number+' 教室',welcome:'在讲台两侧按 E 写板书，正前方按 E 答题。'}
 }
 const slate=0x53626b
 function activitySpace(g,door){
@@ -281,7 +296,7 @@ export function makeRoom(stage,door,index,options={}){
  const g=new Brush(stage,plan)
  g.stations=[]
  g.campusName=CAMPUSES[index].name
- const details=options.classroom?studyHall(g,options.classroom):door.roomPlan==='07A'?corridor(g,door,options.level||1):activitySpace(g,door)
+ const details=options.classroom?studyHall(g,options.classroom,options.campus):door.roomPlan==='07A'?corridor(g,door,options.level||1):activitySpace(g,door)
  g.flush()
  const lamp=new T.HemisphereLight(0xfff5e3,0xf0d6ad,details.doorDirectory?.621:door.area==='congyou'?.989:1.57)
  g.group.add(lamp)

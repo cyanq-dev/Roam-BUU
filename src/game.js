@@ -114,6 +114,7 @@ export class Game{
     this.initPins()
  }
  get plan(){return this.world.p}
+ get lensGame(){return this.snowRange||this.grove}
  get focus(){return this.flying||this.player}
  get space(){return this.room?.space||this.world.space}
  get active(){return !this.duo?.net?.returning&&!this.busy&&!this.panel&&!this.hidden&&!this.duo?.match?.blocked}
@@ -281,9 +282,11 @@ export class Game{
     const k=.00365*this.settings.sensitivity*(this.inPhoto?.62:1)
     this.cam.yaw=wrap(this.cam.yaw+dx*k)
     this.cam.pitch=clamp(this.cam.pitch+dy*k,this.fp||this.inPhoto? -1.25:-.75,bodyView(this)?1.536:1.43)
+    this.snowRange?.constrain()
     this.cam.lockedUntil=this.t+1.3
  }
  zoom(delta){
+    if(this.snowRange)return
     if(this.room?.match)return
     if(this.hoops||this.sport&&!this.sport.freeMotion&&this.sport.kind!=='track')return
     if(this.inPhoto)this.photoFov=clamp(this.photoFov+delta*.039,this.postcard?.buildingTitle?7:24,87)
@@ -316,6 +319,7 @@ export class Game{
    if(this.hoops){courtCamera(this);return}
    const {stage,player:p,cam:c}=this
    const camera=stage.camera
+   if(this.snowRange?.stage==='play')this.snowRange.constrain()
    const riding=this.seatedRide,car=riding?.type==='car'
    let pos,fov=56,viewYaw=c.yaw,framing
    if(this.room?.cupping){
@@ -436,7 +440,7 @@ export class Game{
    if(!old?.floor||!classroom)return
    const yaw=wrap(PI-classroom.angle),pos={...walk(classroom,yaw,1.18),yaw}
    const parent={level:old.floor,pos,number:classroom.number}
-   const room=makeRoom(this.stage,old.door,this.plan.index,{parent,classroom})
+   const room=makeRoom(this.stage,old.door,this.plan.index,{parent,classroom,campus:this.plan})
    this.installRoom(room)
  }
  leaveRoom(notice=true,outer=false,side=null){
@@ -493,6 +497,7 @@ export class Game{
     if(transferred)this.honors?.add('take')
     if(transferred)this.note('已接管 · '+v.label,this.ui.touch?'摇杆控制方向 · 点下车返回步行':'W 加速 · Shift 转弯漂移 · 空格刹车 · F 下车',v.type)
     else if(twoWheels(v))this.note('正在骑行 · '+v.label,this.ui.touch?'摇杆控制骑行 · 点右侧按键向两边踹':'Q 左踹 · E 右踹 · 锁定鼠标后也可按左右键',v.type)
+    else if(this.climate.snow>.5)this.note('雪地行车 · '+v.label,'转弯自动漂移，反打方向续分，提前刹车','snow')
     else this.note('已上车 · '+v.label,this.ui.touch?'摇杆前推加速，后拉刹车或倒车':'W 加速 · S 刹车或倒车 · F 下车','car')
  }
  offVehicle(force=false){
@@ -501,6 +506,7 @@ export class Game{
     if(!force&&(v.drift||Math.abs(v.speed)>2.3)){this.note('请先减速',this.ui.touch?'长按右下角刹车':'按住空格刹车','car');return}
     this.duo?.passenger?.leave()
     this.world.crashes.cancelRepair(this)
+    this.world.skids?.settle(this)
     this.world.crashes.stop(v)
     this.skills.reset()
     v.speed=v.steer=v.slip=0;v.root.visible=true;refreshVehicle(v,0)
@@ -778,7 +784,7 @@ export class Game{
     a.point++
     if(a.point>=a.points.length){
        if(this.duo?.match?.data.kind==='route'){
-          if(this.player.ride)this.player.ride.speed=this.player.speed=0
+          if(this.player.ride)this.player.ride.slip=this.player.ride.speed=this.player.speed=0
           this.race=null;this.nav(null);this.duo.match.done()
           return
        }
@@ -788,7 +794,7 @@ export class Game{
        if(newBest)this.catalog.records[this.recordKey]=a.elapsed
        this.book.save()
        const rank=a.elapsed<=a.limit?'达成目标':'完成全程'
-       if(this.player.ride)this.player.ride.speed=this.player.speed=0
+       if(this.player.ride)this.player.ride.slip=this.player.ride.speed=this.player.speed=0
        this.race=null;this.nav(null)
        this.audio.success()
        this.ui.dialog({icon:'timer',caption:rank,title:formatTime(a.elapsed),text:a.name+'全程用时。'+(newBest?'这是你的新纪录！':'个人最佳 '+formatTime(best))+'  目标 '+formatTime(a.limit),
@@ -877,7 +883,7 @@ export class Game{
    if(this.hoops||this.race||this.inPhoto)return
    this.world.crashes.plots.cancel(this)
    if(this.player.ride&&Math.abs(this.player.ride.speed)>1){this.note('停稳后再拍照');return}
-   if(this.player.ride)this.player.ride.speed=0
+   if(this.player.ride)this.player.ride.slip=this.player.ride.speed=0
    if(portrait&&!this.life.available())return
    this.skills.reset()
    this.inPhoto=true
@@ -910,7 +916,7 @@ export class Game{
  }
  stopPhoto(){
    if(!this.inPhoto)return
-   if(this.grove){this.grove.dispose();this.grove=null}
+   this.lensGame?.dispose();this.grove=null
    this.life.portrait(false)
    this.selfie=false;this.inPhoto=false
    this.syncPlayer(0)
@@ -930,7 +936,7 @@ export class Game{
  }
  async capture(){
    if(!this.inPhoto||this.taking)return
-   if(this.grove){this.grove.snap();return}
+   if(this.lensGame){this.lensGame.snap();return}
    this.taking=true
    const spot=this.photoSpot(),id=this.plan.index,name=this.postcard?.buildingTitle||spot?.name||this.room?.title||this.room?.door.name||(this.flying?'校园航拍':'自由取景')
    try{
@@ -963,7 +969,7 @@ export class Game{
    if(this.duo?.net?.returning&&!this.panel&&code!=='F2'&&code!=='Escape')return
    this.audio.start()
    if(this.panel){this.ui.panelKey(code);return}
-   if(this.grove){this.grove.key(code);return}
+   if(this.lensGame){this.lensGame.key(code);return}
    if(this.takeover.locked){
       if(code==='Escape'||code==='KeyH'){this.takeover.abort();this.ui.open('settings')}
       return
@@ -1104,7 +1110,7 @@ export class Game{
    const dx=clamp(down('KeyD')-down('KeyA')+(pad?.x||0),-1,1),forward=clamp(down('KeyW')-down('KeyS')+(pad?.forward||0),-1,1)
    const fast=down('ShiftLeft')||down('ShiftRight')||pad?.fast
    const xAngle=down('ArrowRight')-down('ArrowLeft'),yAngle=down('ArrowDown')-down('ArrowUp')
-   if(this.grove){
+   if(this.lensGame){
       const speed=fast?174:342
       if(dx||forward||xAngle||yAngle)this.rotate((xAngle+dx)*dt*speed,(yAngle-forward)*dt*speed)
       return
@@ -1134,7 +1140,7 @@ export class Game{
      v.braking=!!(down('Space')||slide||v.speed*forward<0)
      const before={x:v.x,z:v.z,yaw:v.yaw,speed:v.speed}
      const hp=100-wear(v)
-     const collision=drive(v,hp?forward:0,dx,!hp||down('Space'),dt,this.space,slide,this.climate.grip)
+     const collision=drive(v,hp?forward:0,dx,!hp||down('Space'),dt,this.space,slide,this.climate.grip,this.climate.snow)
      if(dt>0&&v.contact?.impact>=1.24)this.world.crashes.hit(this,v,v.contact)
      if(hp<20)v.speed=clamp(v.speed,-4,Math.min(v.type==='car'?11.1:5,Math.abs(v.speed)))
      if(!this.race&&!this.sport)this.honors?.drive(v,before,dt)
@@ -1164,7 +1170,11 @@ export class Game{
    const speed=this.life.low?1.35:this.room?(fast?4.3:2.55):(this.sport?.boost>0?9.15:fast?7.54:3.23)
    const factor=m?speed/Math.max(1,m):0
    const vx=(Math.cos(c.yaw)*dx+Math.sin(c.yaw)*forward)*factor,vz=(Math.sin(c.yaw)*dx-Math.cos(c.yaw)*forward)*factor
-   const k=p.grounded?(m?12:17):4.3
+   // Outdoor running can coast on snow. Leave indoor floors, careful
+   // walking, the crouch, precision sports and task positions alone.
+   const ice=p.grounded&&!this.room&&!this.sport&&!this.race&&!this.life.low?
+      this.climate.snow*clamp((Math.hypot(p.vx,p.vz)-2.9)/3.2,0,1):0
+   const k=p.grounded?(m?12:17)*(1-.66*ice):4.3
    p.vx=damp(p.vx,vx,k,dt);p.vz=damp(p.vz,vz,k,dt)
    if(bodyView(this))p.yaw=c.yaw
    else if(m)p.yaw+=wrap(Math.atan2(vx,-vz)-p.yaw)*(1-Math.exp(-dt*15))
@@ -1252,6 +1262,7 @@ export class Game{
    const g=this.room?.g||this.world.g
    const ride=this.seatedRide
    this.duo?.passenger?.render()
+   g.classView?.render(this)
    useHeightField(this.stage,g)
    this.climate.render()
    this.stage.beam(ride)
@@ -1289,7 +1300,7 @@ export class Game{
       // Physics caps work on slow frames. A stationary repair still takes
       // five seconds in the foreground, even below eight frames per second.
       if(elapsed>.135&&this.world.crashes.service)this.world.crashes.advanceRepair(this,elapsed-.135)
-      this.grove?.update(elapsed)
+      this.lensGame?.update(elapsed)
       this.draw(Math.min(.08,elapsed))
       this.ui.tick()
     }else if(this.panelDirty){

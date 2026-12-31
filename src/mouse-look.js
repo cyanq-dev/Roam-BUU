@@ -94,7 +94,9 @@ export class MouseLook{
        if(!this.enabled){this.suspend();return}
        this.want=true
        // Do not clear held WASD keys on first acquisition.
-       if(!this.explained){
+       // The viewfinder and driving controls already explain their own
+       // inputs. Leave the target and the score unobstructed.
+       if(!this.explained&&!this.g.lensGame&&!this.g.player?.ride){
           this.explained=true
           this.ui.toast('鼠标跟随已开启','移动鼠标转向 · 按住 Alt 显示光标 · H 暂停','eye')
        }

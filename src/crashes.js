@@ -36,7 +36,7 @@ export class CrashWorld{
  }
  spray(at,nx,nz,kind,scale){
     this.fx??=new Fragments(this.w.moving)
-    this.fx.spray(at,nx,nz,kind,scale)
+    this.fx.spray(at,nx,nz,kind,scale,this.w.g.stage?.shared?.frost?.value>.1)
  }
  scenery(b,h){
     const {normalX:nx,normalZ:nz,impact}=h

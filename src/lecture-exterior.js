@@ -5,7 +5,7 @@ import {mass,obstacle} from './surface.js'
 // 7A · BUU gallery 2609021618313255139, 2609021618300885384 and
 // the 2027 graduate exam site guide, pp. 3, 4, 7. Dimensions inside
 // a bay, metalwork and seasonal curtains are illustrative detailing.
-const frame=0x4b555c,seal=0x363c41,glass=0x829394,panel=0xe2e0d9,limestone=0xb4a69a
+const frame=0x4b555c,seal=0x363c41,glass=0x829394,panel=0xf5f6f7,limestone=0xbcae98
 const dark=0x3d4549,metal=0xa2a8a8
 const textures=[0x8b9d9c,0x9aa9a7,0x728889,0x92a2a3,0x6a7c7e,0xb3b7ae,0x75858a]
 function doorstep(g,w,n,depth,lip,color){
@@ -127,32 +127,122 @@ function east(g,b,bay,level){
  g.block(0,.42,w,.815,b.height,'column')
  register(g,b,'east',2.93)
 }
+// Gallery 0 and the eye-level view show narrow ribbed facing panels and
+// blue-green pleated curtains. Retain the shared campus reflection and sky.
+function lectureFinishes(g){
+ const {wall,glass}=g.materials
+ if(!g.stage.shared.frost){g.materials.lecturePane=glass;return wall}
+ const face=g.own(wall.clone())
+ face.customProgramCacheKey=()=>'7a-panels-1'
+ face.onBeforeCompile=sh=>{
+    wall.onBeforeCompile(sh)
+    sh.fragmentShader=sh.fragmentShader.replace('#include <roughnessmap_fragment>',`
+      vec2 at=plane/vec2(1.95826,.35834);
+      vec2 gap=abs(fract(at+.5)-.5);
+      vec2 pix=max(fwidth(at),vec2(.0001));
+      vec2 groove=(1.-smoothstep(vec2(0.),pix+vec2(.005,.012),gap))*min(vec2(1.),vec2(.016,.033)/pix);
+      float rib=cos(plane.y*133.0)*.053*(1.-smoothstep(.013,.026,fwidth(plane.y)));
+      float pat=yardHash(floor(at));
+      diffuseColor.rgb*=(1.017+rib+.044*pat-.249*max(groove.x,groove.y));
+      #include <roughnessmap_fragment>`)
+ }
+ const pane=g.materials.lecturePane=g.own(glass.clone())
+ pane.customProgramCacheKey=()=>'7a-glazing-1'
+ pane.onBeforeCompile=sh=>{
+    glass.onBeforeCompile(sh)
+    sh.fragmentShader='#define BUU_LECTURE\n'+sh.fragmentShader
+ }
+ return face
+}
+
 function sash(g,x,y,z,w,h,tint,i,j){
- g.box(x,y,z,w+.076,h+.127,.084,seal,'solid',0,false)
- g.box(x,y,z+.061,w,h,.048,tint,'glass',0,false)
- const bar=h*.218
- g.box(x,y+bar,z+.121,w,.074,.072,frame,'solid',0,false)
- for(let k=0;k<=6;k++)g.box(x+(k/6-.5)*w,y,z+.11,.059,h+.074,.081,frame,'solid',0,false)
- if((i*11+j*3)%8===1){
-    const v=(i%3)*2+1,xx=x+(v/6-.5)*w
-    const opened=h*.657,dy=y+bar-opened*.5
-    g.box(xx,dy,z+.142,w/3,opened,.073,0x485052,'solid',0,false)
-    // An outward tilted awning. The upper hinge stays within the row.
-    g.at(xx,z+.164,0,()=>{
-       g.beam(-w*.163,y+bar,0,-w*.163,y+bar-opened,.355,.042,frame,'solid',false,false)
-       g.beam(w*.163,y+bar,0,w*.163,y+bar-opened,.355,.042,frame,'solid',false,false)
-       g.box(0,y+bar-opened,.372,w/3,.067,.152,metal,'trim',0,false)
-    })
+ const mullion=0x747f83
+ g.box(x,y,z,w+.064,h+.094,.084,seal,'solid',0,false)
+ g.box(x,y,z+.061,w,h,.048,tint,'lecturePane',0,false)
+ const bar=h*.218,count=w>5?12:w<2.5?4:6,part=w/count
+ g.box(x,y+bar,z+.121,w,.064,.071,mullion,'solid',0,false)
+ g.box(x,y-h*.505,z+.122,w+.043,.055,.119,0x838c8a,'solid',0,false)
+ for(let k=0;k<=count;k++){
+    const short=k%2!==0
+    g.box(x+(k/count-.5)*w,y-(short?h*.14:0),z+.112,
+          short?.046:.062,h*(short?.722:1)+.048,.086,mullion,'solid',0,false)
+ }
+ // Individual top-hinged leaves, with light catching the tilted glass.
+ // Opening states are illustrative, not a permanent condition of the building.
+ if(j>0&&(i*11+j*3)%5<2){
+    const open=h*.677
+    const k=(i+3*j)%(count-1)
+    const qty=(j+i)%4===0?2:1
+    for(let p=k;p<k+qty;p++){
+       const xx=x+part*(p+.5-count/2)
+       const hinge=y+bar-.037,reach=.236+.037*((i+j)%3)
+       g.box(xx,hinge-.52*open,z+.133,part-.038,open,.028,0x29373a,'solid',0,false)
+       g.slopeBox(xx,hinge-open*.5,z+.176+reach*.5,part-.052,.042,reach,-open,0x95a9b7,'clearGlass',false)
+       for(const s of [-1,1])g.slopeBox(xx+s*(part-.044)*.5,hinge-open*.5,z+.18+reach*.5,
+             .039,.058,reach,-open,mullion,'solid',false)
+       g.box(xx,hinge-open,z+.182+reach,part-.019,.055,.079,metal,'trim',0,false)
+    }
  }
 }
+// Visible west return of 7A from BUU panorama 2609021610432483733.
+// Register in facade coordinates: north corner u=274, vertical stair
+// glazing u=385. The panorama is blocked by 05 on the southern side.
+// The transverse bar in the exam plan extends beyond the OSM rectangle.
+// Keep the mapped foundation and street; don't infer any unseen bays.
+export function lectureWest(g,w,h){
+ const X=u=>(u-385)*w/222
+ const simple=0xbac2c0,strip=0x626e6d
+ const pane=(x,y,width,height,z,columns,rows)=>{
+    g.box(x,y,z,width+.064,height+.074,.073,strip,'solid',0,false)
+    g.box(x,y,z+.048,width,height,.039,0x819596,'glass',0,false)
+    for(let j=0;j<=columns;j++)g.box(x+width*(j/columns-.5),y,z+.08,.047,height+.052,.053,panel,'solid',0,false)
+    for(let j=0;j<=rows;j++)g.box(x,y+height*(j/rows-.5),z+.081,width+.045,.052,.057,panel,'solid',0,false)
+ }
+ // Six pairs are visible north of the stair and the first one to its south.
+ // Long lower recesses and separately boxed top-floor windows.
+ for(const [i,u] of [291,304,317,330,342,355,414].entries()){
+    const x=X(u),v=(i%6)/5
+    const lo=h*(.331-.057*v),hi=h*.727
+    const d=w*.023
+    g.box(x,(lo+hi)/2,.072,d+.17,hi-lo+.214,.097,simple,'solid',0,false)
+    pane(x,(lo+hi)/2,d,hi-lo,.141,1,6)
+    const step=w*.026
+    const finX=x+d*.5+step*.5+.039
+    for(const [a,b] of [[lo-.081,hi+.17],[h*.786,h*.911]]){
+       const ht=b-a
+       g.box(finX,(a+b)*.5,.241,step,ht,.426,0xd8dfdc,'wall')
+       g.box(x,b-.024,.227,d+.072,.063,.395,0xf1f1ee,'wall')
+       g.box(x,a+.011,.23,d+.089,.065,.417,0xabb8b9)
+       g.box(x-d*.5-.052,(a+b)*.5,.187,.064,ht,.332,0xe5e6df)
+    }
+    pane(x,h*.848,d+.035,h*.108,.149,2,1)
+    g.box(x,h*.858,.234,d+.039,.055,.06,panel,'solid',0,false)
+ }
+ // Glazed stair strip with narrow metal framing; the short southern
+ // section beyond the visible return remains plain.
+ for(const s of [-1,1]){
+    g.box(s*w*.041,h*.5,.146,w*.009,h,.218,panel,'wall')
+    g.box(s*w*.039,h*.5,.256,.054,h,.045,metal,'trim',0,false)
+ }
+ pane(0,h*.5,w*.057,h*.963,.208,3,11)
+ for(const y of [.212,.386,.556,.732,.9])g.box(0,y*h,.281,w*.057,.119,.077,simple)
+ for(const y of [.216,.761])g.box(0,h*y,.047,w,.085,.077,0x949f9b,'solid',0,false)
+ // Only the two ground-floor openings visible in the photograph.
+ for(const u of [315,339])pane(X(u),h*.149,w*.069,h*.069,.124,4,2)
+ for(const u of [300,325,350]){
+    g.box(X(u),h*.107,.186,w*.018,h*.216,.244,0xe1e1d9)
+ }
+}
+
 export function lectureExterior(g,b){
  const h=b.height,unit=b.unit,level=h*(.914926975/7.02148184)
  const sill=.35*unit
  const left=b.upperLeft+g.plan.offset.x
  const core=section(b.ring,'x',left,Infinity)
  const west=section(b.ring,'x',-Infinity,left)
- mass(g,core,0,h,panel,0xb6b2a7)
- mass(g,west,0,b.lowerRoof,panel,0xb6b2a7)
+ const cladding=lectureFinishes(g)
+ mass(g,core,0,h,panel,0xb6b2a7,cladding)
+ mass(g,west,0,b.lowerRoof,panel,0xb6b2a7,cladding)
  obstacle(g,core,h);obstacle(g,west,b.lowerRoof)
  for(const e of perimeter(b.ring))g.at(e.x,e.z,e.angle,()=>{
     const w=e.len
@@ -163,6 +253,7 @@ export function lectureExterior(g,b){
     g.box(0,sill+.01,.115,w,.058,.104,0xd7cfc6)
     if(!front&&!back){
        if(Math.sin(e.angle)>.87)east(g,b,unit,level)
+       if(Math.sin(e.angle)<-.87)lectureWest(g,w,b.lowerRoof)
        const dy=Math.sin(e.angle)>0?h:b.lowerRoof
        for(let j=1;j<57;j++)g.box(0,sill+j*(dy-sill)/57,.042,w,.012,.038,0xbebdb8,'solid',0,false)
        return
@@ -179,7 +270,8 @@ export function lectureExterior(g,b){
           const tint=textures[(i*5+j*3)%textures.length]
           sash(g,split?center:x,y,.079,split?unit*1.825:span,wh,tint,i,j)
        }
-       const band=j>=5?e.len-(left-b.ring.reduce((m,q)=>Math.min(m,q.x),Infinity)):w,at=side*(w-band)*.5
+       const upper=(e.x-left)/Math.abs(Math.cos(e.angle))+w*.5
+       const band=j>=5?upper:w,at=side*(w-band)*.5
        g.box(at,y-wh/2-.071,.081,band,.082,.152,0xdcdcd5,'wall',0,false)
        for(let k=0;k<5;k++){
          const yi=y+wh*.5+.12+k*level*.095
@@ -188,7 +280,7 @@ export function lectureExterior(g,b){
     }
     // Drainpipe axes correspond to the rhythm of the white panels in the
     // spring gallery. They are fitted independently of the window tint.
-    for(const k of [-8.98,-6,-2,4,8]){
+    for(const k of [-8.98,-5.896,-1.931,4.012,7.897]){
        const x=center+side*unit*k
        g.pole(x,h/2,.248,.074,h,0xe2e0d9,'solid',.074,false)
        for(let j=0;j<7;j++)g.pole(x,j*level+1.768,.248,.086,.087,0x817f75,'trim',.086,false)
@@ -204,11 +296,13 @@ export function lectureExterior(g,b){
              g.box(0,y,.147,dw,unit*.602,.061,0x778890,'glass',0,false)
              g.box(dw*.483,y,.186,.044,unit*.607,.076,0xb0b3ad,'trim',0,false)
              g.box(0,y+unit*.077,.19,dw,.052,.077,0xb4bcba,'trim',0,false)
+             g.box(0,y-unit*.145,.195,dw,.044,.055,0x9facae,'trim',0,false)
           }
        })
     }
     g.block(edge,radius*.5,radius*2.03,radius+.39,h,'column')
     g.at(center,0,0,()=>front?south(g,b,unit):north(g,b,unit))
  })
+ return {core,west}
 }
 
