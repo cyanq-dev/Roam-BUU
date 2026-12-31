@@ -83,7 +83,7 @@ function createWorld(stage,index){
 }
 export class Game{
  constructor(stage,notebook){
-    this.stage=stage;this.book=notebook
+    this.stage=stage;this.book=notebook;this.honors=notebook.honors
     this.settings=notebook.settings
     this.album=new Album()
     this.audio=new CampusSound(this.settings.sound)
@@ -179,6 +179,7 @@ export class Game{
    this.note(this.light.label+'  '+this.light.time,'','sun')
  }
  remember(){
+    if(this.honors?.dirty)this.book.save()
     const s=this.player
     if(!this.world||this.room||this.race||this.push||this.hoops||this.sport||this.busy||this.life.seat||this.inPhoto||this.takeover.locked||this.duo?.passenger?.aboard)return
     // Position saves happen only on valid ground, outside vehicles and timed activities.
@@ -485,6 +486,7 @@ export class Game{
     this.cam.yaw=v.yaw;this.cam.pitch=this.cam.first?.152:.142
     this.resetKeys()
     this.audio.noise(530,.16,.24)
+    if(transferred)this.honors?.add('take')
     if(transferred)this.note('已接管 · '+v.label,this.ui.touch?'摇杆控制方向 · 点下车返回步行':'W 加速 · Shift 转弯漂移 · 空格刹车 · F 下车',v.type)
     else if(twoWheels(v))this.note('正在骑行 · '+v.label,this.ui.touch?'摇杆控制骑行 · 点右侧按键向两边踹':'Q 左踹 · E 右踹 · 锁定鼠标后也可按左右键',v.type)
     else this.note('已上车 · '+v.label,this.ui.touch?'摇杆前推加速，后拉刹车或倒车':'W 加速 · S 刹车或倒车 · F 下车','car')
@@ -729,6 +731,7 @@ export class Game{
    if(action==='next')this.teleport(m.setup.pt)
    if(action!=='end')return
    if(this.duo?.match?.data.kind==='hoops'){this.duo.match.done();return}
+   this.honors?.round('hoops',{points:m.points})
    const best=this.catalog.records[this.hoopKey]
    const newBest=best==null||m.points>best
    if(newBest){this.catalog.records[this.hoopKey]=m.points;this.book.save()}
@@ -775,6 +778,7 @@ export class Game{
           this.race=null;this.nav(null);this.duo.match.done()
           return
        }
+        this.honors?.round('route')
        const best=this.catalog.records[this.recordKey]
        const newBest=!best||a.elapsed<best
        if(newBest)this.catalog.records[this.recordKey]=a.elapsed
@@ -926,6 +930,7 @@ export class Game{
      const blob=await new Promise(resolve=>this.stage.renderer.domElement.toBlob(resolve,'image/jpeg',.95))
      if(!blob)throw Error('浏览器没有返回画面')
      const row=await this.album.add(blob,id,name)
+     this.honors?.add('photos')
      const saved=spot&&this.book.stamp(spot.id)
      this.taking=false
      if(this.plan.index!==id)return
@@ -954,7 +959,7 @@ export class Game{
    }
    if(this.duo?.passenger?.aboard){
       if(code==='KeyF'){this.duo.passenger.dismount();return}
-      if(!['KeyV','KeyH','Escape','F2','KeyL','KeyU','KeyT','KeyM'].includes(code))return
+      if(!['KeyV','KeyH','Escape','F1','F2','KeyL','KeyU','KeyT','KeyM'].includes(code))return
    }
    if(code==='ControlLeft'||code==='ControlRight'){
       // The flight controller reads the held key directly for descent.
@@ -963,7 +968,7 @@ export class Game{
       return
    }
    if(code==='F2'){this.duo?.open();return}
-   if(this.duo?.match&&['Escape','Digit0','Numpad0','KeyH','KeyO','KeyR','Tab','F3','F4','KeyM','KeyJ','KeyB'].includes(code)){this.duo.open('match');return}
+   if(this.duo?.match&&['Escape','Digit0','Numpad0','KeyH','KeyO','KeyR','Tab','F1','F3','F4','KeyM','KeyJ','KeyB'].includes(code)){this.duo.open('match');return}
    if(this.duo?.match?.blocked)return
    if(this.duo?.match?.data.kind==='route'&&!['Space','KeyV','KeyQ','KeyE','KeyL','KeyT'].includes(code))return
    if(this.room?.cupping){cupKey(this,code);return}
@@ -980,6 +985,7 @@ export class Game{
       else if(code==='KeyT')this.setLight(this.settings.light+1)
       return
    }
+   if(code==='F1'){this.ui.handle('honors');return}
    if(code==='F4'){this.ui.handle('freeGames');return}
    if(code==='F3'){this.ui.handle('studio');return}
    if(code==='KeyO'){this.ui.sports();return}
@@ -1113,6 +1119,7 @@ export class Game{
      const collision=drive(v,hp?forward:0,dx,!hp||down('Space'),dt,this.space,slide,this.climate.grip)
      if(dt>0&&v.contact?.impact>=1.24)this.world.crashes.hit(this,v,v.contact)
      if(hp<20)v.speed=clamp(v.speed,-4,Math.min(v.type==='car'?11.1:5,Math.abs(v.speed)))
+     if(!this.race&&!this.sport)this.honors?.drive(v,before,dt)
      const bump=strike(this.world.people.list,before,v,dt,this.space)
      if(bump>=2.35&&this.t>(this.lastBump??-1)+.21){
         this.audio.noise(578,.177,.174+.013*bump)
@@ -1150,6 +1157,7 @@ export class Game{
    p.duck=canDuck&&this.space.lowCover(p,.35)
    const d=Math.hypot(p.x-x,p.z-z)
    p.speed=dt?d/dt:0
+   if(!this.race&&!this.sport&&m&&p.speed<11)this.honors?.metres('walk',d)
    p.phase+=d*lerp(3.42,2.04,clamp((p.speed-2)/5,0,1))
    const ceiling=p.vy>0?this.space.ceiling(p):Infinity
    p.vy-=15.7*dt;p.y+=p.vy*dt
@@ -1246,6 +1254,8 @@ export class Game{
     let elapsed=Math.max(0,(now-(this.clock||now))/1000)
     this.clock=now
     if(!this.world||this.busy||this.hidden)return
+    this.honors?.tick(now)
+    if(this.panel==='honors'&&this.ui.hall.day!==this.honors.today.day)this.ui.hall.refresh()
     this.duo?.tick(Math.min(.15,elapsed))
     if(this.active){
       this.climate.tick(Math.min(elapsed,.5))

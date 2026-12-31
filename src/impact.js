@@ -44,7 +44,7 @@ function launch(l,hit,floor){
     vx:fx*forward+rx*side,vz:fz*forward+rz*side,vy,
     time:0,y:floor,floor,stage:soft?'step':'air',air:2*vy/gravity,
     face:Math.atan2(-fx,fz),spin:dir*(.25+.34*bias),dir,strength:k,
-    since:0,soft
+    since:0,soft,vehicleLaunch:!soft
  }
  l.detour=null;l.reaction=null;l.energy=0
 }
@@ -113,7 +113,7 @@ function motion(l,h,space,dt){
  }
  h.floor=space.floor(l.x,l.z,h.floor)
 }
-export function advanceImpact(l,space,dt){
+export function advanceImpact(l,space,dt,honors){
  const h=l.impact
  if(!h||dt<=0)return
  const n=Math.ceil(dt*90),step=dt/n
@@ -145,6 +145,12 @@ export function advanceImpact(l,space,dt){
           h.vy=Math.min(h.vy,0)
        }
        h.vx*=Math.exp(-.29*step);h.vz*=Math.exp(-.29*step)
+       // Only count a confirmed rise from the initial vehicle impulse.
+       // Ceiling clamps, stumbling, melee launches and bounces do not count.
+       if(h.vehicleLaunch&&h.stage==='air'&&h.vy>0&&h.y-h.floor>=.06){
+          h.vehicleLaunch=false
+          honors?.add('launch')
+       }
        if(h.y<=h.floor&&h.vy<=0){
           h.y=h.floor
           const bounce=h.stage==='air'&&h.vy< -3.56&&ceiling-h.floor>2.16

@@ -25,6 +25,7 @@ def run(html,mobile):
                 if mobile:page.locator('#touchPrompt [data-pad=KeyF]').tap(timeout=6200)
                 else:page.keyboard.press('f')
             def fix():
+                before=js("return g.honors.value('repair')")
                 js('g.ui.tick()')
                 if mobile:
                     assert js("""const rect=id=>document.getElementById(id).getBoundingClientRect()
@@ -47,8 +48,10 @@ def run(html,mobile):
                     w.crashes.advanceRepair(g,2.99);g.ui.tick()
                     return job===w.crashes.service&&job.elapsed>4.98&&h.textContent.includes('0.1 秒')&&
                         v.wear.join()===damage&&!!v.scuffs&&!h.hidden""")
+                assert js("return g.honors.value('repair')")==before
                 assert js("""w.crashes.advanceRepair(g,.01);g.ui.tick()
                     return !w.crashes.service&&!v.wear&&!v.scuffs&&document.getElementById('carHealth').hidden""")
+                assert js("return g.honors.value('repair')")==before+1
             page.goto(html.resolve().as_uri()+'?qa&campus=0',wait_until='domcontentloaded')
             page.wait_for_function('window.dev?.game.active&&dev.game.frame>3',timeout=90000)
             assert js("dev.freeze=true;dev.samples=x;return q.waiting().length===3",samples)
@@ -87,6 +90,7 @@ def run(html,mobile):
                     g.keys.add('KeyW');for(let n=0;n<8;n++)g.update(.025);g.keys.delete('KeyW')
                     return k.speed>0&&Math.hypot(k.x-base.x,k.z-base.z)>.025""")
                 js("g.offVehicle(true);g.update(.025);g.ui.tick()")
+            assert js("return g.honors.value('take')")==3
             assert js('return !q.waiting().length&&w.people.list.filter(v=>v.displaced).length>=3')
             print('Crouch / map and moving after three NPC handovers passed' if not mobile else 'Touch handovers passed',flush=True)
             js("""dev.lead=w.cars.find(c=>c.type==='car'&&c.unit>0)

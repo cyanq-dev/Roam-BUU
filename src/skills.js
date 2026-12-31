@@ -273,6 +273,7 @@ export class Skills{
     this.feedback={m,streak:this.streak}
     const yaw=angle??aim(g.player,l)
     meleeImpact(l,m,floorOf(g,l),yaw,a.side)
+    g.honors?.add('strikes')
     this.fx?.flash(pt,g.t,yaw,!!m.launch)
     if(a.hit.size===1){
        g.audio.noise(m.launch?760:1080,.146,m.launch?.44:.323)

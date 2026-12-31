@@ -83,12 +83,12 @@ export class Passenger{
  get vehicle(){return this.aboard?this.d.actor?.v:null}
  get label(){return this.session?.label||''}
  post(op,h){
-   return this.d.send({t:'seat',op,c:h.c,id:h.id,unit:h.unit,k:h.k})
+   return this.d.send({t:'seat',op,c:h.c,id:h.id,unit:h.unit,k:h.k,receipt:1})
  }
- target(){
+ target(reserved=0){
     const {d,g}=this,a=d.actor,v=a?.v,r=d.peer?.ride
     if(!frameOK(g,d)||this.session||this.waiting||!safeToTake(g)||g.player.ride||g.job||g.skills.current||
-       !a?.root.visible||!g.takeover.link.near()||!v||!r||r.seat<1||r.drift||r.unit!==v.unit||
+       !a?.root.visible||!g.takeover.link.near()||!v||!r||(r.seat<1&&(!reserved||r.seat!==-reserved))||r.drift||r.unit!==v.unit||
        d.peer.speed!==0||dist(v,r)>.26||!inReach(g.space,g.player,v))return null
     return {v,r}
  }
@@ -120,6 +120,8 @@ export class Passenger{
           this.post('reject',p);return
        }
        const h={id:p.id,unit:p.unit,k:p.k,c:p.c,role:'driver',at:now(),v,label:seatName(v)}
+       // Refresh the exact car and seat before a grant, even if parked.
+       d.sendPose(true)
        if(this.post('grant',h))this.session=h
        return
     }
@@ -129,26 +131,44 @@ export class Passenger{
          return
        }
        this.waiting=null
-       const q=this.target()
-       if(!q||q.r.seat!==p.k||q.r.unit!==p.unit||!this.post('ready',p)){
+       // An unordered pose can already show this very seat as reserved.
+       // Only the matching reliable grant may use the negative seat number.
+       const q=this.target(p.k)
+       if(!q||Math.abs(q.r.seat)!==p.k||q.r.unit!==p.unit||!this.post('ready',p)){
           this.post('exit',p);g.note('未能搭上车','等好友停稳后再试','friends');return
        }
-       this.session={role:'rider',id:p.id,unit:p.unit,c:p.c,k:p.k,label:seatName(q.v),at:now()}
+       this.session={role:'rider',ok:p.receipt!==1,id:p.id,unit:p.unit,c:p.c,k:p.k,label:seatName(q.v),at:now()}
        g.life.cancel(true);g.skills.reset();g.resetKeys();g.nav(null)
        g.cam.yaw=q.v.yaw;g.cam.pitch=.105;g.cam.lockedUntil=0
        d.actor.clearRide();this.follow(0)
-       g.note('已坐上'+this.label,g.ui.touch?'滑动转向 · 停车后点下车':'V 切换视角 · 停车后 F 下车','friends')
+       // A 2.0 driver has no final seat receipt. New drivers confirm the
+       // exact session before the rider earns the shared achievement.
+       if(this.session.ok)this.confirmRider()
+       else g.note('正在确认同乘',this.label,'friends')
        return
     }
     if(p.op==='reject'&&matches(this.waiting)){this.waiting=null;g.note('好友暂时无法搭载','双方都在室外，车辆完全停稳后再试','car');return}
     const h=this.session
     if(!matches(h))return
     if(p.op==='ready'&&this.carrying&&!h.ok){
-       if(g.player.ride!==h.v||h.v.speed!==0||h.v.drift){this.leave();return}
-       h.ok=true;g.note('好友坐上了'+h.label,'可以出发了','friends')
+       if(!frameOK(g,d)||g.player.ride!==h.v||h.v.speed!==0||h.v.drift||d.peer.type||
+          g.takeover.link.seat!==h.k||h.v.unit!==h.unit){this.leave();return}
+       d.sendPose(true)
+       if(p.receipt===1&&!this.post('seated',h)){this.leave();return}
+       h.ok=true;g.honors?.add('pillion');g.note('好友坐上了'+h.label,'可以出发了','friends')
+    }
+    if(p.op==='seated'&&this.aboard&&!h.ok){
+       const r=d.peer?.ride
+       if(!frameOK(g,d)||r?.unit!==h.unit||Math.abs(r.seat)!==h.k){this.leave();return}
+       h.ok=true;this.confirmRider()
     }
     if(p.op==='stop'&&this.carrying)g.note('好友想下车','请在空地停稳','friends')
     if(p.op==='exit')this.leave(false,true)
+ }
+ confirmRider(){
+    const g=this.g
+    g.honors?.add('pillion')
+    g.note('已坐上'+this.label,g.ui.touch?'滑动转向 · 停车后点下车':'V 切换视角 · 停车后 F 下车','friends')
  }
  dismount(){
     const h=this.session,v=this.vehicle
@@ -182,15 +202,22 @@ export class Passenger{
  watch(){
     const {g,d}=this,h=this.session||this.waiting
     if(!h)return
-    const timeout=d.net.viaRelay?16000:4800
-    if(!frameOK(g,d)||this.waiting&&now()-h.at>timeout||this.carrying&&
-      (g.player.ride!==h.v||!h.ok&&now()-h.at>timeout||d.peer.type)){
+    const t=now(),timeout=d.net.viaRelay?16000:4800
+    if(!frameOK(g,d)||!h.ok&&t-h.at>timeout||this.carrying&&
+      (g.player.ride!==h.v||d.peer.type)){
         this.leave(true,true);return
     }
     if(!this.aboard)return
     const r=d.peer.ride,b=g.plan.bounds
-    if(!r||r.unit!==h.unit||Math.abs(r.seat)!==h.k||Math.abs(r.x-b.x)>b.w/2||Math.abs(r.z-b.z)>b.d/2||
-        now()-d.actor.at>timeout){this.leave(true,true);return}
+    if(!r||r.unit!==h.unit||Math.abs(r.seat)!==h.k||Math.abs(r.x-b.x)>b.w/2||Math.abs(r.z-b.z)>b.d/2){
+        this.leave(true,true);return
+    }
+    // On a long local frame, the next animation tick may run before queued
+    // network messages. Give that same seat one short window to catch up.
+    if(t-d.actor.at>timeout){
+       if(!h.graceUntil)h.graceUntil=t+1600
+       if(t>=h.graceUntil){this.leave(true,true);return}
+    }else h.graceUntil=0
     if(this.vehicle?.unit===h.unit)d.actor.clearRide()
  }
  follow(dt){

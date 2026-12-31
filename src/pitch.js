@@ -76,6 +76,16 @@ export function refreshPitch({ball,model,shadow},dt){
  shadow.position.set(x,.067,z)
  shadow.material.opacity=clamp(.98-y*.461,.09,.91)
 }
+// Keep the local campus record and lifetime total in a single save. Shared
+// pitches call this only on the device of the player who last touched the ball.
+export function recordGoal(game){
+ const id=game.plan.id+':goals'
+ game.honors?.advance('goals',1)
+ const n=(game.catalog.records[id]||0)+1
+ game.catalog.records[id]=n
+ game.book.save()
+ return n
+}
 export function playPitches(game,dt){
  for(const pitch of game.world.pitches){
     const b=pitch.ball
@@ -83,10 +93,7 @@ export function playPitches(game,dt){
     refreshPitch(pitch,dt)
     if(!result||dist(game.player,pitch.track)>pitch.ball.fd*.8+8||game.hoops||game.race)continue
     if(result.goal){
-       const id=game.plan.id+':goals'
-       const n=(game.catalog.records[id]||0)+1
-       game.catalog.records[id]=n
-       game.book.save()
+       const n=recordGoal(game)
        game.audio.success()
        game.note('球进了！　'+result.metres.toFixed(1)+' 米','本校区已进 '+n+' 球 · 足球将自动归位','soccer')
     }else if(result.out)game.note('球出界了','足球将自动归位','soccer')

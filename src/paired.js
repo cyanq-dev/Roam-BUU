@@ -224,6 +224,7 @@ export class PairMatch{
  result(v){
     const smaller=this.timed
     const winner=v[0]===v[1]?-1:((v[0]<v[1])===smaller?0:1)
+    if(this.active)this.g.honors?.paired(this,v,winner)
     this.g.audio.success()
     this.duo.end('',{data:this.data,winner,values:v.map(x=>valueString(this.data,x))})
  }

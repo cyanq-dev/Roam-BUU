@@ -4,7 +4,7 @@ import {Stage,loadMaps,enhanceMaps} from './stage.js'
 import {Duo} from './duo.js'
 import {Game} from './game.js'
 import {UI} from './ui.js'
-import {Notebook} from './progress.js'
+import {Notebook,STORAGE_KEY} from './progress.js'
 import {travelToRobots} from './robot-match.js'
 
 const get=id=>document.getElementById(id)
@@ -49,6 +49,11 @@ async function boot(){
  const game=new Game(stage,notebook)
  const ui=new UI(game)
  attachUI(ui)
+ window.addEventListener('storage',e=>{
+    if(e.key!==STORAGE_KEY||!notebook.sync(e.newValue))return
+    if(game.panel==='honors')ui.hall.refresh()
+    else if(game.panel==='passport')ui.passport('已合并本机另一页面的进度。')
+ })
  const robots=query.get('robot')==='1'
  const i=robots?5:query.has('campus')?Number(query.get('campus')):notebook.data.campus
  const index=Number.isInteger(i)&&i>=0&&i<8?i:0
@@ -61,8 +66,9 @@ async function boot(){
  }
  const duo=new Duo(game)
  duo.start(invite||location.hash)
- invite=''
  if((entry||query.has('friends'))&&!game.panel&&!duo.net.kind)duo.open()
+ if(query.has('honors')&&!game.panel&&!duo.net.kind&&!invite)ui.handle('honors')
+ invite=''
  if(entry){
     const assets=entry.assets
     setTimeout(()=>enhanceMaps(maps,assets),1400)

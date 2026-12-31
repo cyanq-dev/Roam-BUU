@@ -2,12 +2,14 @@ import {CAMPUSES,makePlan} from './places.js'
 import {competitionRecords} from './sports-plan.js'
 import {pad,clamp} from './math.js'
 import {defaultKeys,readKeys} from './quick-layout.js'
+import {Honors} from './honors.js'
 
 export const STORAGE_KEY='buu-open-campus-v1'
 const defaults=()=>({v:1,campus:0,visited:[],stamps:{},jobs:{},records:{},positions:{},settings:{light:1,cycle:true,climate:0,look:0,pin:0,lastPin:0,quality:2,autoQuality:true,sound:true,sensitivity:1,minimap:true,touchSkills:defaultKeys()}})
-let handbook
-function known(){
- if(!handbook)handbook=CAMPUSES.map((c,index)=>{
+// Build this read-only index once when bundling, so the first goal or stamp
+// never has to construct the other seven campus plans on the render thread.
+export function makeHandbook(){
+ return CAMPUSES.map((c,index)=>{
     const p=makePlan(index)
     return {id:c.id,name:c.name,index,competitions:competitionRecords(p),
             stamps:p.stops.map(s=>s.id),
@@ -15,8 +17,9 @@ function known(){
             races:p.races.map((_,i)=>c.id+':race:'+i),
             hoops:c.id+':hoops',goals:p.sports.some(s=>!s.noBall&&(s.kind==='track'||s.kind==='football'))?c.id+':goals':null}
  })
- return handbook
 }
+let handbook=typeof __BUU_PROGRESS_INDEX__==='undefined'?null:__BUU_PROGRESS_INDEX__
+function known(){return handbook??=makeHandbook()}
 const kind='buu-campus-passport'
 function saveFile(blob,name){
  const url=URL.createObjectURL(blob),a=document.createElement('a')
@@ -83,11 +86,13 @@ export class Notebook{
  constructor(){
    this.local=true
    const seed=defaults()
+   let savedHonors
    try{
       const saved=JSON.parse(localStorage.getItem(STORAGE_KEY))
       if(saved&&saved.v===1){
+        savedHonors=saved.honors
         for(const k of ['stamps','jobs','records','positions']){
-          if(saved[k]&&typeof saved[k]==='object')seed[k]=saved[k]
+          if(saved[k]&&typeof saved[k]==='object'&&!Array.isArray(saved[k]))seed[k]=saved[k]
         }
         if(Array.isArray(saved.visited))seed.visited=[...new Set(saved.visited.filter(k=>Number.isInteger(k)&&CAMPUSES[k]))]
         if(Number.isInteger(saved.campus)&&CAMPUSES[saved.campus])seed.campus=saved.campus
@@ -108,6 +113,7 @@ export class Notebook{
    }catch{this.local=false}
    this.data=seed
    this.settings=seed.settings
+   this.honors=new Honors(this,known,savedHonors)
  }
  visit(index){
    this.data.campus=index
@@ -122,7 +128,7 @@ export class Notebook{
      ...k,visited:d.visited.includes(k.index),
      photos:k.stamps.filter(id=>d.stamps[id]).length,
      done:k.jobs.filter(id=>d.jobs[id]).length,
-     runs:k.races.filter(id=>d.records[id]>0).length,
+     runs:k.races.filter(id=>[id,...k.competitions.times.filter(key=>key.startsWith(id+':'))].some(key=>d.records[key]>0)).length,
      score:d.records[k.hoops]??null
    }))
  }
@@ -130,21 +136,37 @@ export class Notebook{
     const {visited,stamps,jobs,records}=this.data
     const obj={type:kind,v:1,visited:[],stamps:{},jobs:{},records:{}}
     combine(obj,{visited,stamps,jobs,records})
+    this.honors.refreshDay()
+    obj.honors=this.honors.state()
     return JSON.stringify(obj,null,2)
  }
  download(){
     saveFile(new Blob([this.backup()],{type:'application/json'}),'联大漫游_进度_'+new Date().toISOString().slice(0,10)+'.json')
  }
+ // Another local tab can complete a challenge while this one is paused.
+ // Merge only portable records. Camera, room, preferences and appearance stay local.
+ sync(text){
+    if(!text||text.length>131072)return 0
+    try{
+       const incoming=JSON.parse(text)
+       if(incoming?.v!==1)return 0
+       const n=combine(this.data,incoming)+this.honors.merge(incoming.honors)
+       if(n)this.honors.dirty=true
+       return n
+    }catch{return 0}
+ }
  merge(text){
     if(typeof text!=='string'||text.length>131072)throw Error('size')
     const incoming=JSON.parse(text)
     if(incoming?.type!==kind||incoming.v!==1)throw Error('format')
-    const count=combine(this.data,incoming)
+    const count=combine(this.data,incoming)+this.honors.merge(incoming.honors)
     this.save()
     return count
  }
  save(){
-   try{localStorage.setItem(STORAGE_KEY,JSON.stringify(this.data));this.local=true}
+   this.honors.reconcile()
+   this.honors.dirty=false
+   try{localStorage.setItem(STORAGE_KEY,JSON.stringify({...this.data,honors:this.honors.state(true)}));this.local=true}
    catch{this.local=false}
    return this.local
  }

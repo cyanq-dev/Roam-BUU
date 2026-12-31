@@ -47,8 +47,9 @@ footer{border-top:1px solid #ffffff29;padding:20px 0 42px}
 </header>
 <main>
  <h1>实机图册</h1>
- <p>从青春广场到八个校区。点击任意一张实机画面，按左右方向键翻页，按 Esc 返回。</p>
+ <p>从青春广场到八个校区。点击图片放大，按左右方向键翻页，Esc 返回。荣誉画面使用演示进度。</p>
  <div style="display:flex;gap:10px;flex-wrap:wrap">
+ <a href="../index.html?honors=1">校园荣誉　→</a>
  <a href="../index.html?challenge=chase">自由对抗　→</a>
  <a href="../index.html?friends=1">两人一起玩　→</a>
  <a href="机器人足球实机.mp4">▶　工体六层机器人足球　·　30 秒</a>
@@ -70,10 +71,11 @@ const $=id=>document.getElementById(id)
 names.push('工体六层球场','场边调试','K1关节演示','T2步法演示','机器人选队','五人制机器人足球','三人制机器人足球','进球回放')
 names.push('好友同游','双人骑行','双人切磋','自由捏脸','服装试穿','载具涂装')
 names.push('自由对抗','校园追逐战','校园躲猫猫','车辆生存赛','双人同乘','汽车副驾驶','转弯漂移','路人反击预警','雨中青春广场','雪夜漫游')
-const tabs=['全部','北四环校本部','其他七校区','运动与驾驶','地图与菜单','校园生活','近身招式','机器人足球','联机与造型','2.0 校园自由生活']
+names.push('校园荣誉','五档称号','今日目标追踪','校园荣誉卡','手机荣誉墙')
+const tabs=['全部','北四环校本部','其他七校区','运动与驾驶','地图与菜单','校园生活','近身招式','机器人足球','联机与造型','2.0 校园自由生活','2.1 校园荣誉']
 const entries=names.map((name,i)=>{
-   const n=i+1,num=('0'+n).slice(-2)
-   const group=n>=89?9:n>=83?8:n>=75||n===47?7:n>=65?6:[2,3,34,35,64].includes(n)?4:n===62||n===63?3:(n>=16&&n<=22||n>=55&&n<=57)?2:n>=10&&n<=14?3:n>=36?5:1
+   const n=i+1,num=String(n).padStart(2,'0')
+   const group=n>=99?10:n>=89?9:n>=83?8:n>=75||n===47?7:n>=65?6:[2,3,34,35,64].includes(n)?4:n===62||n===63?3:(n>=16&&n<=22||n>=55&&n<=57)?2:n>=10&&n<=14?3:n>=36?5:1
    return {name:n>=16&&n<=22?name+'校区':name,num,group,file:num+'-'+name+'.jpg'}
 })
 let current=0,list=[]
@@ -110,7 +112,7 @@ $('viewer').onkeydown=e=>{
  if(e.key==='ArrowRight')openPicture(current+1)
  if(e.key==='ArrowLeft')openPicture(current-1)
 }
-filter(location.hash==='#life'?9:location.hash==='#friends'?8:location.hash==='#robots'?7:0)
+filter(location.hash==='#honors'?10:location.hash==='#life'?9:location.hash==='#friends'?8:location.hash==='#robots'?7:0)
 </script>
 </body>
 </html>

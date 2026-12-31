@@ -30,7 +30,11 @@ with sync_playwright() as pl:
     page.locator('[data-do="passport"]').click()
     with page.expect_download() as backup:
         page.locator('[data-do="export"]').click()
-    assert json.loads(backup.value.path().read_bytes())['stamps']['bsh-0']>0
+    exported=json.loads(backup.value.path().read_bytes())
+    assert exported['stamps']['bsh-0']>0
+    assert exported['honors']['counts']['photos']==1
+    assert page.evaluate("dev.game.honors.value('stamps')===1&&dev.game.honors.value('photos')===1")
+    assert 'data:image' not in json.dumps(exported)
     press('Tab')
     page.locator('[data-do="switch:1"]').click()
     page.wait_for_function('dev.game.plan.index===1&&!dev.game.busy',timeout=45000)

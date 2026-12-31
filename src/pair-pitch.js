@@ -1,6 +1,6 @@
 import {dist,local,aim,clamp,wrap} from './math.js'
 import {EventScene} from './sports-base.js'
-import {refreshPitch,kicking} from './pitch.js'
+import {refreshPitch,kicking,recordGoal} from './pitch.js'
 import {tag} from './play-art.js'
 import {nums,fixed} from './pair-controls.js'
 
@@ -28,16 +28,19 @@ function step(d,b,dt){
  const g=d.g
  const p=g.panel||g.room||g.hoops||g.race||g.job||g.flying||g.inPhoto?null:g.player
  const q=friend(d)
- return b.step(dt,q&&(!p||dist(q,b.pos)<dist(p,b.pos))?q:p)
+ const actor=q&&(!p||dist(q,b.pos)<dist(p,b.pos))?q:p
+ const prev=b.shot,event=b.step(dt,actor)
+ if(b.shot&&b.shot!==prev)b.shot.owner=actor===q?1:0
+ return event
 }
 
 // Ordinary campus football also has a single ball per pitch. While a match
 // is open its own referee takes over, so free play never alters a shootout.
 export class SharedPitches{
- constructor(d){this.d=d;this.number=0;this.seen=-1;this.sent=0}
+ constructor(d){this.d=d;this.number=0;this.seen=-1;this.sent=0;this.lastGoal=-1}
  shot(ball,hard){
     const d=this.d,g=d.g
-    if(d.host)ball.strike(g.cam.yaw,hard)
+    if(d.host){ball.strike(g.cam.yaw,hard);if(ball.shot)ball.shot.owner=0}
     else d.send({t:'field',i:g.world.pitches.findIndex(p=>p.ball===ball),campus:g.plan.index,yaw:wrap(g.cam.yaw),hard})
  }
  receive(p){
@@ -45,10 +48,26 @@ export class SharedPitches{
     if(g.busy||d.match||d.opening||p.campus!==g.plan.index||!Number.isInteger(p.i))return
     const b=g.world.pitches[p.i]?.ball
     if(!b)return
-    if(d.host){kickFromFriend(d,b,p);return}
-    if(!Number.isSafeInteger(p.n)||p.n<=this.seen||!read(b,p.v))return
-    this.seen=p.n
-    if(p.event==='goal'&&dist(g.player,b.track)<b.fd)g.note('球进了！','稍后自动归位','soccer')
+    if(d.host){if(kickFromFriend(d,b,p))b.shot.owner=1;return}
+    if(!Number.isSafeInteger(p.n)||p.n<0)return
+    // A reliable goal may arrive after a newer position. Count it once,
+    // without rewinding that position or assuming either player scored.
+    if(p.n>this.seen){
+       if(!read(b,p.v))return
+       this.seen=p.n
+    }
+    if(p.event==='goal'&&p.n>this.lastGoal&&nums(p.v,10,200)&&p.v[9]===1&&p.v[8]>0){
+       this.lastGoal=p.n
+       this.goal(b,p.scorer)
+    }
+ }
+ goal(ball,scorer){
+    const d=this.d,g=d.g,mine=scorer===(d.host?0:1)
+    if(mine)recordGoal(g)
+    if(dist(g.player,ball.track)<ball.fd){
+       g.audio.success()
+       g.note(mine?'你进球了！':scorer===0||scorer===1?'好友进球！':'球进了！','稍后自动归位','soccer')
+    }
  }
  tick(dt){
     const d=this.d,g=d.g
@@ -59,11 +78,9 @@ export class SharedPitches{
        const b=pitch.ball
        if(d.host){
           const event=step(d,b,dt)
-          if(event?.goal){
-             g.audio.success()
-             if(dist(g.player,pitch.track)<b.fd)g.note('球进了！','稍后自动归位','soccer')
-          }
-          if(send||event)d.send({t:'field',campus:g.plan.index,i,n:++this.number,v:pack(b),event:event?.goal?'goal':''},!event)
+          const scorer=event?.goal?b.shot?.owner:undefined
+          if(event?.goal)this.goal(b,scorer)
+          if(send||event)d.send({t:'field',campus:g.plan.index,i,n:++this.number,v:pack(b),event:event?.goal?'goal':'',scorer},!event)
        }else b.step(dt)
        refreshPitch(pitch,dt)
     }

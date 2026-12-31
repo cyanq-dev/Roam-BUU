@@ -383,7 +383,7 @@ export function pedestrians(plan,space,nav,world){
      const old=dist(l,focus)
      if(l.grace>0)l.grace-=dt
      if(l.impact){
-        advanceImpact(l,space,dt)
+        advanceImpact(l,space,dt,game?.honors)
         if(!l.impact&&l.home)l.parking=null
      }
      if(l.home&&!l.impact){

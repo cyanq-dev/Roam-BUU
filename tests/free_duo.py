@@ -11,11 +11,13 @@ def invite(a,b,kind):
     for p in (a,b):
         wait(p,"d.playing&&g.active&&s?.kind==='"+kind+"'",37000)
         assert js(p,'return d.match.ownsActors')
+        js(p,"dev.series=s.kind;dev.prevWins=g.honors.value(s.kind);dev.prevGames=g.honors.value('duo');dev.slot=d.host?0:1")
 
 def scores(a,b,winner):
     for p in (a,b):
         wait(p,"d.dialog==='result'&&!!d.result&&!s&&!d.match",15500)
         assert js(p,'return d.result.winner')==winner,js(p,'return d.result.values')
+        assert js(p,"return g.honors.value('duo')===dev.prevGames+1&&g.honors.value(dev.series)===dev.prevWins+Number(d.result.winner===dev.slot)")
     assert js(a,'return d.result.values')==js(b,'return d.result.values')
     for p in (a,b):
         act(p,'back')

@@ -147,6 +147,7 @@ function endGame(g,s){
  s.done=true;s.active=false;s.resultShown=true
  if(s.sim){
     const m=s.sim,key=['gtbl','robots',s.size,s.home,s.away,s.duration].join(':')
+    g.honors?.round('robot',{points:m.score[0]})
     const best=g.catalog.records[key]??-1
     s.newBest=m.score[0]>best
     if(s.newBest){g.catalog.records[key]=m.score[0];g.book.save()}

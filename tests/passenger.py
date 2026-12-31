@@ -23,6 +23,8 @@ def board(a,b,kind):
     else:b.keyboard.press('e')
     wait(b,'d.passenger.aboard&&d.passenger.vehicle&&g.player.ride===null',14000)
     wait(a,'d.passenger.carrying&&d.passenger.session.ok',14000)
+    wait(b,'d.passenger.aboard&&d.passenger.session.ok',14000)
+    assert js(a,"return g.honors.value('pillion')") == js(b,"return g.honors.value('pillion')")
     assert js(b,'return !g.takeover.available()&&!g.space.guest&&!g.life.allowed')
     assert js(a,"return !d.passenger.aboard&&!g.takeover.locked")
     b.wait_for_timeout(400)
@@ -83,6 +85,7 @@ def run(a,b):
         js(a,'g.offVehicle(true);d.sendPose(true)')
         wait(b,'!d.passenger.session&&!d.peer.type&&g.space.free(g.player,.29)')
         board(b,a,'car')
+        for p in (a,b):assert js(p,"return g.honors.value('pillion')") == 4
         js(b,'d.stop(true)')
         for p in (a,b):wait(p,'!d.connected&&!d.passenger.session&&!g.climate.remote',20000)
         assert js(a,"return !g.player.ride&&g.space.free(g.player,.29)&&!g.space.guest")

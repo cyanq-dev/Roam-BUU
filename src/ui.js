@@ -6,6 +6,7 @@ import {TouchControls} from './touch.js'
 import {screenBox,surfacePoint} from './viewport.js'
 import {openSports,pickSport,sportsKey,launchSport,eventHUD} from './sports-ui.js'
 import {openFree,chooseFree,freeKey} from './free-ui.js'
+import {HonorHall} from './honor-ui.js'
 import {openChallenges,challengeKey,chooseAction} from './challenge-ui.js'
 import {definition} from './challenge-plan.js'
 import {fieldSigns} from './events.js'
@@ -43,7 +44,7 @@ import {wear} from './crash-physics.js'
 import {REPAIR_SECONDS} from './crashes.js'
 const weatherIcons=['','','cloud','rain','snow']
 const gameCodes=new Set('Tab Enter Escape Space Backspace KeyI KeyQ KeyX KeyY KeyZ Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Numpad1 Numpad2 Numpad3 Numpad4 Numpad5 Numpad6 Numpad7 Numpad8 Numpad9 KeyK ArrowUp ArrowDown ArrowRight ArrowLeft KeyW KeyA KeyS KeyD KeyP KeyF KeyE KeyG KeyT KeyU KeyL KeyV KeyC KeyR KeyH KeyJ KeyM KeyB KeyN ShiftLeft ShiftRight ControlLeft ControlRight'.split(' '))
-gameCodes.add('KeyO');gameCodes.add('F2');gameCodes.add('F3');gameCodes.add('F4')
+gameCodes.add('KeyO');gameCodes.add('F1');gameCodes.add('F2');gameCodes.add('F3');gameCodes.add('F4')
 gameCodes.add('Digit0')
 gameCodes.add('Numpad0')
 const clean=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -67,6 +68,7 @@ export class UI{
         <button id="objective" data-do="missions" title="打开校园活动 (J)"></button>
         <div id="toolbar">
            <button id="day" data-do="light" title="切换时段 (T)"></button>
+           <button id="openHonors" data-do="honors" title="校园荣誉 (F1)" aria-label="校园荣誉">${I('trophy',18)}<span>荣誉</span>${K('F1')}</button>
            <button id="openFriends" data-do="friends" title="好友联机 (F2)">${I('friends',18)}<span>联机</span>${K('F2')}</button>
            <button id="openFit" data-do="studio" title="造型工坊 (F3)">${I('outfit',18)}<span>造型</span>${K('F3')}</button>
            <button id="challengeOpen" data-do="challenges" title="开放挑战 (0) · 自由对抗 (F4)">${I('bolt',18)}<span>挑战</span>${K('0')}</button>
@@ -109,6 +111,7 @@ export class UI{
    this.drag=null
    this.updateSound()
    if(screenBox.touch)this.touch=new TouchControls(this)
+   this.hall=new HonorHall(this)
    this.bind()
  }
  prepare(){
@@ -170,6 +173,10 @@ export class UI{
      if(e.code==='AltLeft'||e.code==='AltRight'){
         if(!g.panel&&!e.ctrlKey&&!e.metaKey){e.preventDefault();look.showCursor(true)}
         return
+     }
+     if(g.panel==='honors'){
+        if(e.code==='Tab'){this.hall.focusNext(e);return}
+        if(e.target?.closest?.('#honorHall button,#honorHall a')&&['Enter','Space','NumpadEnter'].includes(e.code))return
      }
      if(g.panel==='map'&&e.target?.id==='buildingSearch'){
        if(e.isComposing||e.keyCode===229)return
@@ -292,11 +299,13 @@ export class UI{
    const [a,id]=action.split(':')
    if(a==='friends'){g.duo?.open();return}
    if(g.duo?.passenger?.aboard&&!g.panel&&['sports','challenges','freeGames','studio','missions','more','campus'].includes(a)){g.note('先请好友停车','下车后可以参加活动或换装','friends');return}
-   if(g.duo?.match&&['sports','settings','challenges','freeGames','cancelAct','more','map','campus','studio','missions','album','reset'].includes(a)){g.duo.open('match');return}
+   if(g.duo?.match&&['honors','sports','settings','challenges','freeGames','cancelAct','more','map','campus','studio','missions','album','reset'].includes(a)){g.duo.open('match');return}
    if(a==='robot'){robotButton(g,id);return}
    const i=Number(id)
    if(pages[a]){this.open(a);return}
    switch(a){
+    case 'honors':this.hall.open();break
+    case 'award':this.hall.act(id);break
     case 'studio':openStudio(this);break
     case 'more':this.touch?.more();break
     case 'sports':this.sports();break
@@ -403,6 +412,7 @@ export class UI{
  floors(j){lifeUI.floors(this,j)}
  panelKey(code){
    const g=this.G
+   if(g.panel==='honors'){this.hall.key(code);return}
    if(g.panel==='friends'){roomKeys(g.duo,code);return}
    if(g.panel==='robotSetup'||g.panel==='robotPause'){robotPanelKey(g,code);return}
    if(g.panel==='studio'){
@@ -463,6 +473,7 @@ export class UI{
  tick(){
    const g=this.G,p=g.plan,player=g.player,ride=g.seatedRide
    if(g.takeover.scene)return
+   this.hall.hud()
    this.photoUI()
    if(robotHUD(this))return
    if(g.inPhoto){
@@ -483,7 +494,8 @@ export class UI{
    const icon=weatherIcons[g.climate.state.mode]||(g.stage.shared.night.value>.5?'moon':'sun')
    if(this.touch)html($('touchWeather'),I(icon,14)+g.climate.time+'<span>'+g.climate.label+'</span>')
    html($('day'),I(icon,19)+'<b>'+g.climate.time+'</b><small>'+g.climate.label+'</small>')
-   html($('campusLabel'),'<b></b>'+p.name+'校区 <em>/</em> '+(g.room?'室内':g.flying?'航拍':cluster))
+   const title=this.hall.label
+   html($('campusLabel'),'<b></b><span class="areaName">'+p.name+'校区</span> <em>/</em> '+(title&&this.touch?title:(g.room?'室内':g.flying?'航拍':cluster)+title))
    setText($('spot'),current)
    const mini=g.settings.minimap&&!g.room&&!g.hoops&&(!g.sport||g.sport.freeMotion||g.sport.kind==='track')
    $('shooting').hidden=!g.hoops
@@ -541,7 +553,8 @@ export class UI{
  taskHUD(ball){
    const g=this.G,p=g.plan
    if(g.sport)return
-   let title=g.visibleTask,icon='camera',desc='',n=g.count+' / '+p.stops.length
+   const obj=$('objective')
+   let title=g.visibleTask,icon='camera',desc='',n=g.count+' / '+p.stops.length,fixed=null
    if(g.room){
       title=g.room.task||'室内漫步';icon='door';n=g.room.doorDirectory?(g.player.y<2.88?1:g.player.y<8.9?2:3)+' F':g.room.floor?g.room.floor+' F':''
       desc=g.life.tray?'已取'+g.life.tray.name+(g.life.tray.toGo?' · Y 品尝，退格键带走':' · E 入座，Y 品尝'):g.room.hint||'室内陈设示意 · 靠近互动点按 E'
@@ -565,6 +578,9 @@ export class UI{
       icon=g.job?'parcel':'route'
       n=formatDist(g.line.length>1?lengthOf(g.line):dist(g.player,g.guide))
       desc=g.guide.type==='host'?'找到'+g.guide.name+'，按 E 交谈':g.job?'前往'+g.guide.name+'交付物品':'沿光点路线前往目的地'
+    }else if(this.hall.tracking){
+      fixed=this.hall.tracking
+      title=fixed.title;desc=fixed.sub;icon=fixed.icon;n=fixed.n
    }else{
      const q=p.stops.find(s=>!g.catalog.stamps[s.id])
      const local=g.nearSpot(15,g.player)
@@ -573,7 +589,13 @@ export class UI{
      else if(local===target)desc='按 P 拍下'+target.name
      else desc='前往'+target.name+'留影'
    }
-   html($('objective'),'<i class="missionIcon">'+I(icon,23)+'</i><div class="objectiveText"><div><b>'+title+'</b><span>'+n+'</span></div><small>'+desc+'</small></div>')
+   const task=fixed?'honors':'missions'
+   if(obj.dataset.do!==task){
+      obj.dataset.do=task;obj.classList.toggle('honorTrack',!!fixed)
+      obj.title=fixed?'查看校园荣誉 (F1)':'打开校园活动 (J)'
+   }
+   html(obj,'<i class="missionIcon">'+I(icon,23)+'</i><div class="objectiveText"><div><b>'+title+'</b><span>'+n+'</span></div><small>'+desc+'</small></div>'+
+     (fixed?'<i class="trackedProgress" style="width:'+Math.min(100,fixed.pct*100)+'%"></i>':''))
  }
  displayHints(ball){
    const g=this.G,q=g.context(),v=g.player.ride
@@ -678,6 +700,7 @@ export class UI{
  url(item){const url=URL.createObjectURL(item.blob);this.urls.push(url);return url}
  pause(which){
    if(this.G.takeover?.locked)this.G.takeover.abort()
+   if(this.G.honors?.dirty)this.G.book.save()
    this.endStudio?.()
    const g=this.G
    this.notes.replaceChildren()
@@ -867,9 +890,9 @@ export class UI{
     const g=this.G,list=g.book.passport()
     const sum=key=>list.reduce((s,c)=>s+c[key],0)
     const tally=(a,n)=>'<span class="tally'+(a===n?' earned':'')+'"><b>'+a+'</b> / '+n+'</span>'
-    const sub='到访 '+g.catalog.visited.length+' / 8 个校区　·　收集 '+sum('photos')+' 枚印章　·　完成 '+sum('done')+' 件委托、'+sum('runs')+' 场计时赛'
-    let out=this.section('漫游护照',sub,button('album','我的相册','album'))
-    out+='<div class="records"><div class="passRow headings"><span>校区</span><span>地标印章</span><span>校园委托</span><span>计时赛</span><span>投篮最佳</span><span></span></div>'
+    const sub='到访 '+g.catalog.visited.length+' / 8 个校区　·　收集 '+sum('photos')+' 枚印章　·　完成 '+sum('done')+' 件委托、'+sum('runs')+' 条环游路线'
+    let out=this.section('漫游护照',sub,'<div class="actions">'+button('honors','校园荣誉','trophy')+button('album','我的相册','album')+'</div>')
+    out+='<div class="records"><div class="passRow headings"><span>校区</span><span>地标印章</span><span>校园委托</span><span>环游路线</span><span>投篮最佳</span><span></span></div>'
     for(const c of list){
        const here=c.index===g.plan.index
        const mark=here?'所在校区':c.visited?'已到访':'未到访'
@@ -879,7 +902,7 @@ export class UI{
           (c.score==null?'<span class="tally">—</span>':tally(c.score,5))+
           '<span class="passGo">'+(here?'活动':'前往')+I('arrow',16)+'</span>','passRow'+(here?' here':''))
     }
-    out+='</div><div class="passTools"><p role="status">'+(msg||'导出到电脑可跨浏览器合并进度。保留较好成绩，照片请在相册中单独保存。')+'</p>'+
+    out+='</div><div class="passTools"><p role="status">'+(msg||'备份含荣誉进度。相同计数保留较大值，重复导入不叠加。照片请单独保存。')+'</p>'+
        '<div class="actions">'+button('import','合并进度','plus')+button('export','导出进度','download',true)+'</div><input id="progressFile" type="file" accept=".json,application/json" hidden></div>'
     $('content').innerHTML=out
     $('progressFile').onchange=async e=>{
@@ -932,7 +955,7 @@ export class UI{
       ['Q','动作轮盘 / 1–8'],['K','近身招式 / 1–9'],['X','自拍或合影'],['Y','品尝已取的餐饮'],
       ['F','上下车 / 停稳接管'],['E','好友停车时同乘'],['G / N','叫电动车 / 自行车'],['Q / E','骑行左踹 / 右踹'],
       ['左 / 右键','锁定后出招或侧踹'],['I','认楼、阅读灯或维修'],['C','航拍或返回'],['P','取景与拍照'],
-      ['O','校园运动场'],['0','开放挑战'],['F2','好友联机'],['F3','造型工坊'],['F4','自由对抗'],['T','切换时段'],
+      ['O','校园运动场'],['0','开放挑战'],['F1','校园荣誉'],['F2','好友联机'],['F3','造型工坊'],['F4','自由对抗'],['T','切换时段'],
       ['R','返回起点或重试'],['U','隐藏或恢复界面'],['L','开关音效'],['F11',desktop?'窗口或全屏':'浏览器全屏'],['Esc','释放鼠标或暂停']
    ]
    const options=(title,a,list,value)=>'<div class="prefRow" role="group" aria-label="'+title+'"><span>'+title+'</span><div class="segments">'+list.map((k,i)=>btn(a+':'+i,k,k,i===value?'active':'')).join('')+'</div></div>'
@@ -958,7 +981,7 @@ export class UI{
     $('sensitivity').oninput=e=>{s.sensitivity=+e.target.value;g.book.save()}
  }
  about(){
-   this.dialog({icon:'brand',caption:'ROAM BUU  /  2.0',title:'联大漫游 · 校园自由生活版',text:'八个校区的非官方探索游戏。建筑位置依据公开楼廓、校方平面图与影像配准。按 M 搜索楼号或点楼查看位置和高度来源，也可在航拍时对准建筑按 I。楼高存在遥感误差，部分立面、室内动线和绿植仅作示意。人物和活动为虚构，请勿用于实地导航。\n\n地理数据 © OpenStreetMap contributors（ODbL），另用 GBA、CMAB 与 CBMF。渲染使用 Three.js 和 Poly Haven 的 CC0 素材。资料与许可见随包文档。进度和照片只保存在本机。独立窗口与浏览器各自存档。',ok:'返回设置',done:()=>this.open('settings')})
+   this.dialog({icon:'brand',caption:'ROAM BUU  /  2.1',title:'联大漫游 · 校园荣誉版',text:'八个校区的非官方探索游戏。建筑位置依据公开楼廓、校方平面图与影像配准。按 M 搜索楼号或点楼查看位置和高度来源，也可在航拍时对准建筑按 I。楼高存在遥感误差，部分立面、室内动线和绿植仅作示意。人物和活动为虚构，请勿用于实地导航。\n\n地理数据 © OpenStreetMap contributors（ODbL），另用 GBA、CMAB 与 CBMF。渲染使用 Three.js 和 Poly Haven 的 CC0 素材。资料与许可见随包文档。进度和照片只保存在本机。独立窗口与浏览器各自存档。',ok:'返回设置',done:()=>this.open('settings')})
    this.G.panel='about'
  }
  dialog({icon='talk',caption,title,text,ok='确定',cancel='',done}){

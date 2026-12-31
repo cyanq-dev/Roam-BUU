@@ -173,6 +173,7 @@ export class CrashWorld{
     if(job.elapsed+1e-8<REPAIR_SECONDS)return
     this.service=null
     v.wear=null;v.crash=null;v.lastImpact=null
+    g.honors?.add('repair')
     dent(v)
     if(g.duo?.connected)g.duo.sendPose(true)
     g.audio.noise(702,.082,.26);g.audio.tone(458,732,.19,.112)

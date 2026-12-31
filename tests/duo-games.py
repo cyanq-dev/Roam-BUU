@@ -13,6 +13,7 @@ def go(a,b,name):
 def outcome(a,b,winner):
     for p in (a,b):
         wait(p,"d.dialog==='result'&&d.result?.winner==="+str(winner),15000)
+        assert js(p,"return g.honors.value('duo')=== (dev.settled=(dev.settled||0)+1)")
         act(p,'back')
         wait(p,"!g.panel&&g.active&&!s&&!d.match")
     assert js(a,'return d.wins')==js(b,'return d.wins')
@@ -20,7 +21,9 @@ def outcome(a,b,winner):
 def finish_game(a,b):
     a.keyboard.press('Escape')
     act(a,'leaveGame')
-    for p in (a,b):wait(p,"!g.panel&&g.active&&!s&&!d.match")
+    for p in (a,b):
+        wait(p,"!g.panel&&g.active&&!s&&!d.match")
+        assert js(p,"return g.honors.value('duo')===(dev.settled||0)")
 
 def race(a,b):
     go(a,b,'track:bicycle')
@@ -43,6 +46,7 @@ def race(a,b):
     outcome(a,b,1)
     a.keyboard.up('w')
     b.keyboard.up('w')
+    assert [js(p,"return g.honors.value('bikeWin')") for p in (a,b)]==[0,1]
     print('two-way bicycle kicks / shared finish and time ranking passed',flush=True)
     for mode in ('scooter','foot','car'):
         go(b,a,'track:'+mode)
@@ -170,6 +174,7 @@ def robot(a,b):
             wait(a,'!d.match.paused')
         js(a,"const t=g.room.match.sim;t.score=[0,2];t.remaining=0;t.phase='done'")
         outcome(a,b,1)
+        assert [js(p,"return g.honors.value('robot')") for p in (a,b)]==[0,2 if size==3 else 4]
         print('robot soccer',size,'start protection / switch / guest view / results passed',flush=True)
 
 def extras(a,b):
@@ -183,7 +188,11 @@ def extras(a,b):
     wait(a,"d.peer&&Math.hypot(d.peer.x-g.player.x,d.peer.z-g.player.z)<1")
     js(b,"g.shoot(g.world.pitches[0].ball,true)")
     for p in (a,b):wait(p,"g.world.pitches[0].ball.p.z < -1")
-    print('shared free-roam football passed',flush=True)
+    before=[js(p,"return g.honors.value('goals')") for p in (a,b)]
+    js(a,"const b=g.world.pitches[0].ball;Object.assign(b.p,{x:0,y:.21,z:-b.fd*.5+.01});b.v={x:0,y:0,z:-12}")
+    wait(b,"g.honors.value('goals')==="+str(before[1]+1))
+    assert js(a,"return g.honors.value('goals')")==before[0]
+    print('shared free-roam football, only guest credited',flush=True)
     go(b,a,'football')
     wait(b,'s.clock>0')
     js(b,"Object.assign(g.player,s.ball.pos);g.key('KeyQ')")
@@ -195,6 +204,7 @@ def extras(a,b):
     shot(b,'pitch')
     js(a,'s.clock=89.95')
     outcome(a,b,1)
+    assert [js(p,"return g.honors.value('goals')") for p in (a,b)]==[before[0],before[1]+2]
     go(a,b,'hoops')
     for p in (a,b):
         p.keyboard.down('Space')
@@ -204,6 +214,7 @@ def extras(a,b):
     js(a,'g.hoops.results=[true,true,false,true,true];d.match.done()')
     js(b,'g.hoops.results=[true,true,false,false,true];d.match.done()')
     outcome(a,b,0)
+    assert [js(p,"return g.honors.value('baskets')") for p in (a,b)]==[4,3]
     go(a,b,'route:bicycle')
     for p in (a,b):wait(p,"g.race&&g.player.ride?.type==='bicycle'")
     js(a,'g.race.elapsed=11;g.race.point=g.race.points.length-1;Object.assign(g.player,g.activeStop);g.raceUpdate(.01)')

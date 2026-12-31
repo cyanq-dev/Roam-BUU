@@ -275,7 +275,7 @@ export class TouchControls{
  more(){
    const g=this.g
    this.ui.pause('more')
-   const menu=[['KeyM','map','地图'],['KeyJ','missions','活动'],['KeyB','album','相册'],['KeyT','sun','时段'],['KeyL','sound','音效'],['KeyR','repeat',g.race||g.hoops||g.sport||g.push?'重试':'回到起点']]
+   const menu=[['KeyM','map','地图'],['KeyJ','missions','活动'],['KeyB','album','相册'],['F1','trophy','荣誉'],['KeyT','sun','时段'],['KeyL','sound','音效'],['KeyR','repeat',g.race||g.hoops||g.sport||g.push?'重试':'回到起点']]
    if(!g.hoops&&!g.sport&&!g.race&&!g.push){
      menu.push(['KeyP','camera','相机'])
      if(!g.room){

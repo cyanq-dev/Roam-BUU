@@ -3,7 +3,7 @@ import {PenaltySeries} from './spot-kicks.js'
 import {EventScene,hoop,lightPaint,movePlayer,scoreBest} from './sports-base.js'
 import {Sculpt,group} from './sculpt.js'
 import {pose} from './people.js'
-import {refreshPitch} from './pitch.js'
+import {refreshPitch,recordGoal} from './pitch.js'
 import {lerp,clamp,smooth,PI} from './math.js'
 import {screenBox} from './viewport.js'
 
@@ -73,9 +73,7 @@ export class Shootout extends EventScene{
        this.shotAge=0
     }else if(event==='goal'){
        g.audio.success()
-       const key=g.plan.id+':goals'
-       g.catalog.records[key]=(g.catalog.records[key]||0)+1
-       g.book.save()
+       recordGoal(g)
     }else if(event==='save'||event==='post'||event==='out'){
        g.audio.noise(event==='post'?2670:520,.11,.46)
     }else if(event==='end')this.done=true

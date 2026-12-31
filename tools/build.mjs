@@ -1,4 +1,5 @@
 import { build } from 'esbuild'
+import { makeHandbook } from '../src/progress.js'
 import { joinBuild } from './join-build.mjs'
 import { readFile, writeFile, readdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -7,6 +8,7 @@ const read = p => readFile(p, 'utf8')
 const {outputFiles} = await build({
   entryPoints:['src/main.js'], charset:'utf8', target:['chrome105','edge105','firefox110','safari15.6'],
   bundle:true, format:'iife', minify:!process.argv.includes('--dev'), write:false,
+  define:{__BUU_PROGRESS_INDEX__:JSON.stringify(makeHandbook())},
   legalComments:'inline'
 })
 const data = {}, places = []
@@ -21,7 +23,7 @@ for(const name of (await readdir('assets')).sort()) {
 const js = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
 // CSS viewport units still follow the physical screen when a portrait-only
 // browser rotates the play surface. Measure them in game coordinates instead.
-const readCSS=(await Promise.all(['ui','sports','touch','quick-keys','robot','challenges','free-games','studio','friends'].map(n=>read('src/'+n+'.css')))).join('\n')
+const readCSS=(await Promise.all(['ui','sports','touch','quick-keys','robot','challenges','free-games','studio','friends','honors'].map(n=>read('src/'+n+'.css')))).join('\n')
   .replace(/(\d*\.?\d+)(vw|vh)\b/g,(_,n,u)=>'calc('+n+' * var(--g'+u+', 1'+u+'))')
 const notices=await read('docs/第三方许可.txt')
 const license=(await read('node_modules/three/LICENSE'))+'\n'+notices.slice(notices.indexOf('【Booster Robotics'))

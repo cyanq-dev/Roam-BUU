@@ -138,6 +138,7 @@ export function beginEvent(g,{kind,venue=0,mode=g.player.ride?.type||'foot',diff
 export function leaveEvent(g,finished=false){
  const a=g.sport
  if(!a)return
+ if(finished&&!g.duo?.match)g.honors?.solo(a)
  const result=finished?a.result():null
  const retry=a.retry
  g.sport=null

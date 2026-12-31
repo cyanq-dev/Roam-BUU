@@ -23,6 +23,8 @@ export function measure(){
  root.classList.toggle('short-screen',next.height<358)
  root.classList.toggle('compact-height',next.height<318)
  root.classList.toggle('narrow-screen',next.width<705)
+ root.classList.toggle('compact-toolbar',next.width<828)
+ root.classList.toggle('tiny-toolbar',next.width<665)
  root.style.setProperty('--game-w',next.width+'px')
  root.style.setProperty('--game-h',next.height+'px')
  root.style.setProperty('--gvw',next.width*.01+'px')
