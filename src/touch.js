@@ -267,7 +267,7 @@ export class TouchControls{
        this.prompt=hint
        prompt.hidden=!show
        if(show){
-          const icon=({sports:'flag',race:'timer',track:'timer',racket:'racket',football:'soccer',kick:'soccer',vehicle:'car',takeover:'car',talk:'talk',enter:'door',basket:'ball'})[q.type]||'hand'
+          const icon=({plant:'sprout',sports:'flag',race:'timer',track:'timer',racket:'racket',football:'soccer',kick:'soccer',vehicle:'car',takeover:'car',talk:'talk',enter:'door',basket:'ball'})[q.type]||'hand'
           prompt.innerHTML=control(code,icon,prm,'primary-pad')+(q.type==='kick'?control('strongShot','bolt','强射'):q.rideAlong?control('KeyE','friends',q.rideAlong.text,'primary-pad'):'')
        }
     }

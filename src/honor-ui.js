@@ -1,5 +1,5 @@
 import {ico as I,keycap as K} from './icons.js'
-import {honors,categories,honorById,grades,gradeColors,totalMedals,titleOf,targetOf,quantity,repeatStars} from './honor-list.js'
+import {honors,categories,honorById,grades,gradeColors,totalMedals,titleOf,targetOf,quantity,repeatStars,repeating} from './honor-list.js'
 import {medal,insignia,awardCard} from './honor-art.js'
 import {dist} from './math.js'
 
@@ -10,7 +10,7 @@ const tally=(value,target)=>target?value+' / '+target:'已满级'
 const pinLabel=on=>I('locate',16)+(on?'取消追踪':'追踪')
 const names={car:'地图找车',driver:'找驾驶员',bike:'叫自行车',roam:'返回漫游',campus:'换校区',stamps:'找地标',
    missions:'看委托',shard:'找星片',challenge:'开放挑战',battle:'骑行对抗',basket:'五点投篮',robot:'工体六楼',
-   camera:'打开相机',skills:'查看招式',today:'今日目标',friends:'好友联机',track:'操场竞速',shootout:'五球点射',badminton:'羽毛球'}
+   stump:'寻找树桩',grove:'树影寻拍',camera:'打开相机',skills:'查看招式',today:'今日目标',friends:'好友联机',track:'操场竞速',shootout:'五球点射',badminton:'羽毛球'}
 const arrow=I('next',15)
 function item(a,m){
  const n=a.value(m.id),rank=a.rank(m.id),next=targetOf(m,n),stars=repeatStars(m,n),pin=a.pin===m.id,active=a.worn===m.id
@@ -45,7 +45,7 @@ function profile(a){
 function detail(a,m){
  const n=a.value(m.id),rank=a.rank(m.id),next=targetOf(m,n),stars=repeatStars(m,n)
  const pos=m.levels.map((k,i)=>`<div class="${rank>i?'complete':''}" style="--coin:${gradeColors[i+1]}">
-    <i>${rank>i?I('check',15):i+1}</i><span>${grades[i+1]}</span><strong>${k}</strong>${m.id==='launch'?'<small>'+titleOf(m,i+1)+'</small>':''}</div>`).join('')
+    <i>${rank>i?I('check',15):i+1}</i><span>${grades[i+1]}</span><strong>${k}</strong>${repeating(m)?'<small>'+titleOf(m,i+1)+'</small>':''}</div>`).join('')
  const active=a.worn===m.id
  return `<section class="honorDialog" role="dialog" aria-modal="true" aria-label="${m.name}" style="--h:${gradeColors[rank||3]}">
    ${button('back',I('close',18),'class="honorX" aria-label="返回荣誉"')}
@@ -53,7 +53,7 @@ function detail(a,m){
    <h2>${m.name}</h2><p>${m.goal}　<b>${quantity(m,n)}</b></p></div></div>
    <div class="honorRanks">${pos}</div>
    <p class="honorTip">${m.tip}</p>
-   <div class="honorTarget">${next?'距'+(rank<5?grades[rank+1]:'下一星')+'还差 '+quantity(m,next-n):'已获全部五档奖章'}${m.id==='launch'?'　·　每满 100 人次添一星':''}</div>
+   <div class="honorTarget">${next?'距'+(rank<5?grades[rank+1]:'下一星')+'还差 '+quantity(m,next-n):'已获全部五档奖章'}${repeating(m)?'　·　每满 100 '+m.unit+'添一星':''}</div>
    <div class="honorFoot">${button('pin',pinLabel(a.pin===m.id),`aria-pressed="${a.pin===m.id}"`)}
    ${button('wear',active?'卸下称号':rank?'佩戴称号':'铜章解锁称号',rank?`aria-pressed="${active}"`:'disabled')}
    ${button('go',(names[m.link]||'去挑战')+arrow,'class="honorMain"')}</div>
@@ -78,7 +78,13 @@ function jump(ui,link){
  if(g.duo?.match||g.duo?.passenger?.aboard||g.duo?.opening||g.sport||g.hoops||g.race||g.job||g.push||g.takeover.locked){
     g.note('请先结束当前活动或下车','追踪目标会保留','info');return
  }
- if(link==='car'||link==='driver'){
+ if(link==='stump'){
+    const stump=g.world.crashes.plots.nearest(g.room?.prev||g.player)
+    if(!stump){g.note('本校区暂无树桩','树倒下后，可以步行靠近补栽','sprout');return}
+    g.setDestination({...stump,name:'待补栽的树桩',type:'stump'})
+    g.note('已标记最近的树桩','步行到树桩旁，按 E 或点补栽','sprout')
+ }else if(link==='grove')ui.handle('grove')
+ else if(link==='car'||link==='driver'){
     ui.open('map')
     if(link==='driver')ui.map.findDriver()
     else ui.map.findCar()
@@ -251,7 +257,7 @@ export class HonorHall{
     // Show a single, current count through a multi-person hit. Delay new
     // awards while the combo readout is active, keeping all controls clear.
     if(this.until>g.t){
-       const i=this.active?.id==='launch'?a.notices.findIndex(item=>item.id==='launch'):-1
+       const i=repeating(this.active)?a.notices.findIndex(item=>item.id===this.active.id):-1
        if(i<0){el.hidden=false;return}
        q=a.notices.splice(i,1)[0]
        q.upgraded||=this.active.upgraded
@@ -272,9 +278,9 @@ export class HonorHall{
        rank=a.rank(m.id);icon=m.icon
        const n=a.value(m.id),next=targetOf(m,n)
        const stars=repeatStars(m,n)
-       title=q.upgraded?titleOf(m,rank):'撞飞同学 · '+n+' 人次'
-       info=q.upgraded?grades[rank]+(stars?' '+stars+'★':'')+' · '+(m.id==='launch'?'累计 '+n+' 人次':'解锁荣誉'):
-          '下一档 '+next+' 人次'
+       title=q.upgraded?titleOf(m,rank):(m.id==='logger'?'撞倒树木':'撞飞同学')+' · '+quantity(m,n)
+       info=q.upgraded?grades[rank]+(stars?' '+stars+'★':'')+' · '+(repeating(m)?'累计 '+quantity(m,n):'解锁荣誉'):
+          '下一档 '+quantity(m,next)
     }
     this.until=g.t+(q.upgraded||!m?3.15:1.6)
     el.style.setProperty('--h',gradeColors[rank||3])

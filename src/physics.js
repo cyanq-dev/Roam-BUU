@@ -132,6 +132,11 @@ export class Collision{
    if(vehicles)for(const b of this.vehicles)if(fn(b))return true
    return false
  }
+ occupied(pt,r,ride){
+    const hit=b=>b&&adjust(pt,b,r,false)
+    return !!(hit(this.trolley)||hit(this.guest)||ride&&hit(vehicleBlock(ride))||
+        this.vehicles.some(hit)||this.traffic.some(hit))
+ }
  setTrolley(q){
     this.trolley=q?compileBlock({...q,w:.637,d:1.015,h:1.089,angle:-q.yaw,tag:'cart'}):null
  }

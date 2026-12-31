@@ -18,10 +18,10 @@ function fresh(data){
 const saved=()=>JSON.parse(localStorage.getItem(STORAGE_KEY))
 test('All honours have distinct ids, reachable five-tier awards and valid enamel artwork',()=>{
  assert.equal(honorById.size,honors.length)
- assert.equal(honors.length,30)
- assert.equal(totalMedals,150)
+ assert.equal(honors.length,33)
+ assert.equal(totalMedals,165)
  assert.equal(grades.length,6)
- for(const [i] of categories.entries())assert.equal(honors.filter(m=>m.group===i).length,6)
+ for(const [i] of categories.entries())assert.equal(honors.filter(m=>m.group===i).length,[7,7,6,6,7][i])
  for(const m of honors){
     assert.ok(m.tip&&m.link&&m.goal)
     assert.equal(m.levels.length,5)

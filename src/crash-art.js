@@ -256,11 +256,14 @@ export function treeStrike(world,block,dx,dz,power,fall){
  }
  const origin=world.p.planted[block.treeIndex]||block
  const petals=world.g.petals?.get(origin)
+ let restorePetals=null
  if(fall&&petals){
     // Petal drift is a separate instanced shader. Move only this tree's
     // emitters outside its visibility radius when the crown comes down.
     const m=world.g.petalMesh.instanceMatrix
-    for(const j of petals)m.array[j*16+12]+=20000
+    const before=Array.from(petals,j=>[j*16+12,m.array[j*16+12]])
+    for(const [i,x] of before)m.array[i]=x+20000
+    restorePetals=()=>{for(const [i,x] of before)m.array[i]=x;m.needsUpdate=true}
     m.needsUpdate=true
  }
  const axis=new T.Vector3().crossVectors(up,new T.Vector3(dx,0,dz)).normalize()
@@ -269,14 +272,16 @@ export function treeStrike(world,block,dx,dz,power,fall){
  const spin=new T.Matrix4(),offset=new T.Matrix4(),temp=new T.Matrix4()
  // The mobile renderer compacts matrices into visible cells. Change the
  // backing store and invalidate just the batches that contain this tree.
- const apply=(angle,sink)=>{
-    spin.makeRotationAxis(axis,angle)
+ const apply=(angle,sink,size=1)=>{
+    if(size===1)spin.makeRotationAxis(axis,angle)
+    else spin.makeScale(size,size,size)
     offset.copy(pivot).multiply(spin).multiply(center)
     offset.elements[13]-=sink
     for(let i=0;i<sources.length;i++){
        const buf=parts[i*2]
        if(buf.mesh.material===world.g.materials.blob){
           temp.copy(sources[i]);temp.elements[13]-=sink
+          if(size!==1){const a=temp.elements;for(const k of [0,1,2,4,5,6,8,9,10])a[k]*=size}
        }else temp.multiplyMatrices(offset,sources[i])
        temp.toArray(buf.array,parts[2*i+1])
        if(buf.batch)buf.batch.dirty=true
@@ -304,7 +309,11 @@ export function treeStrike(world,block,dx,dz,power,fall){
  const stump=group(world.moving,origin.x,0,origin.z,fall?'tree-stump':'bark-scar')
  bark.finish(stump)
  let t=0
- return {stump,reset:()=>apply(0,0),step(dt){
+ const reset=()=>{apply(0,0);restorePetals?.();restorePetals=null}
+ return {stump,reset,grow(u){
+    if(u>=1)reset()
+    else apply(0,0,.075+.925*smooth(0,1,u))
+ },step(dt){
     t+=dt
     if(fall){
        const u=clamp(t/1.29,0,1)
@@ -312,7 +321,8 @@ export function treeStrike(world,block,dx,dz,power,fall){
        apply(lean,32*smooth(1.48,2.23,t))
        return t>=2.23
     }
-    apply(.081*power*Math.sin(14*t)*Math.exp(-2.85*t)*(1-smooth(.8,1.23,t)),0)
+    if(t>=1.23)reset()
+    else apply(.081*power*Math.sin(14*t)*Math.exp(-2.85*t)*(1-smooth(.8,1.23,t)),0)
     return t>=1.23
  }}
 }

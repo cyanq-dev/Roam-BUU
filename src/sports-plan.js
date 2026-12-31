@@ -1,3 +1,4 @@
+import {groveKey,groveMax} from './grove-plan.js'
 import {HALF,PI,TAU,clamp,dist,local,rotate,aim} from './math.js'
 import {trackMetrics} from './mobility.js'
 import {racingBike,difficultyOf,startBattle,battleStep,requestKick} from './bike-battle.js'
@@ -112,7 +113,7 @@ export function competitionRecords(p){
     trackKey(p,i,t.id),...(racingBike(t.id)?['duel','expert'].map(d=>trackKey(p,i,t.id,d)):[])
  ]))
  for(const [i] of p.races.entries())for(const t of modes.slice(1))times.push(p.id+':race:'+i+':'+t.id)
- const scores=[[p.id+':badminton',5],[p.id+':rally',10000],[p.id+':shuttleWins',1000000]]
+ const scores=[[groveKey(p.id),groveMax],[p.id+':badminton',5],[p.id+':rally',10000],[p.id+':shuttleWins',1000000]]
  for(const m of freeModes)scores.push([freeRecord(p.id,m.kind),m.time*100])
  for(const m of challenges)scores.push([actionKey(p.id,m.kind,'stars'),3],[actionKey(p.id,m.kind,'best'),1000000])
  for(let i=0;i<5;i++)scores.push([shardKey(p.id,i),1])

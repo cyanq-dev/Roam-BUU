@@ -6,7 +6,7 @@ import {makePlan} from '../src/places.js'
 import {Collision,Routes,lengthOf} from '../src/physics.js'
 import {grounds} from '../src/grounds.js'
 import {architecture} from '../src/architecture.js'
-import {landscape,skyline} from '../src/landscape.js'
+import {landscape,skyline,canopy} from '../src/landscape.js'
 import {dist,aim,local,walk,rotate} from '../src/math.js'
 import {nearestEdge,pointInside} from '../src/outlines.js'
 const nil=()=>{}
@@ -16,7 +16,7 @@ const dummy=new Proxy({
  measureText:t=>({width:22*t.length}),getContext:()=>dummy,
  createImageData:(w,h)=>({data:new Uint8Array(w*h*4)})
 },{get:(obj,k)=>obj[k]??nil})
-export function layout(id){
+export function layout(id,{originalTrees=false}={}){
  const p=makePlan(id)
  const original=globalThis.document
  try{
@@ -27,6 +27,7 @@ export function layout(id){
    for(const fn of ['batch','simple','sign','mark','light','box','beam','pole','shape','tile'])g[fn]=nil
    g.sign=g.simple=()=>new T.Object3D()
    grounds(g);architecture(g);landscape(g);skyline(g)
+   if(!originalTrees)canopy(g)
    const space=new Collision(p,g.blocks)
    space.setVehicles(p.vehicles)
    const routes=new Routes(space)

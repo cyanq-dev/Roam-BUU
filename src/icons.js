@@ -1,4 +1,7 @@
 const art={
+ timber:'<path d="M11 16H3l4-5H4l4-5H6l4-5 4 5h-2l3 4M9 16v5m3-5v5M4 21h9"/><path d="m14 20 5-9m-4-2 3 2 2-1 2 4-4 1-4-3Z"/>',
+ sprout:'<path d="M12 21v-6C12 9 7 7 2 7c.2 5.1 3.4 8 10 8ZM12 13C12 6 15 3 22 3c0 6-2.6 10-10 10ZM5 21c3-2 10-2 14 0"/>',
+ focus:'<path d="M3 8V4a1 1 0 0 1 1-1h4m8 0h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m8 0h4a1 1 0 0 0 1-1v-4M7 16c-1-6 2-8 10-9 0 8-4 12-10 9Zm0 0 6-5"/>',
  repeat:'<path d="M4 10a8.2 8.2 0 1 1 .5 6M4 4v6h6" />',
  more:'<circle cx="5" cy="12" r="1.35" fill="currentColor"/><circle cx="12" cy="12" r="1.35" fill="currentColor"/><circle cx="19" cy="12" r="1.35" fill="currentColor"/>',
  racket:'<ellipse cx="14.8" cy="8.7" rx="5.7" ry="7.5" transform="rotate(42 14.8 8.7)"/><path d="m10.5 5.5 7 7m-9-4 6 6M14 4l6 6m-10 4-7 7m2-1-1-1m8-11 2-2m-2 6 5-5"/>',

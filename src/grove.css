@@ -1,0 +1,122 @@
+/* Leave the screen centre clear for the avatar, stump, and new shoot. */
+#soil{position:absolute;pointer-events:none;left:50%;transform:translateX(-50%);top:clamp(88px,13%,151px);width:clamp(254px,21vw,342px);padding:11px 16px 10px;background:linear-gradient(130deg,#0a302dee,#0d252be8);box-shadow:0 5px 21px #062a2336;color:#eafff6;border:1px solid #cfefda49;border-radius:15px;font-size:15px;line-height:1.22}
+#soil .soilName{display:flex;align-items:center;gap:7px;height:18px}
+#soil svg{color:#9deeaf}
+#soil span{margin-left:auto;color:#b8d7ce;font-size:12px;font-weight:650}
+#soil .soilBar{position:relative;height:8px;margin:11px 2px 8px;background:#b6c7c74a;border-radius:5px}
+#soil i{position:absolute;left:var(--band);width:var(--reach);height:100%;background:#64d985;border-radius:4px}
+#soil b{position:absolute;left:var(--needle);top:50%;transform:translate(-50%,-50%);width:5px;height:20px;border-radius:4px;background:#fff;box-shadow:0 1px 4px #071f2b55}
+#soil.on i{background:#a2f6a2;box-shadow:0 0 15px #78fd94ad}
+#soil small{display:block;font-size:12px;font-weight:600;color:#dcf5e7}
+#notes.plantNote,.touch-play #notes.plantNote{top:auto;bottom:18%;left:50%;max-width:44vw}
+.touch-play #soil,.compact-height #soil{top:calc(var(--top,0px) + 53px);max-width:42vw;width:242px;padding:7px 12px;font-size:13px;border-radius:12px}
+.touch-play #soil .soilBar,.compact-height #soil .soilBar{height:7px;margin:7px 0}
+.touch-play #soil small,.compact-height #soil small{font-size:11px}
+
+/* A landscape viewfinder also works when the phone is rotated by CSS. */
+#panels.grove,#groveHUD{--mint:#baffb2;--glass:#0e302ce8;--cream:#fffef0;--film:clamp(14px,2.8vw,56px);color:var(--cream);font-variant-numeric:tabular-nums}
+#panels.grove{background:linear-gradient(90deg,#062620b0 0%,#0d27251a 83%);backdrop-filter:none}
+#panels.grove:has(.groveResult){background:#081e1bd9}
+.groveStart,#groveHUD{position:absolute;inset:0}
+.groveStart{display:flex;align-items:center;padding:var(--film) 5vw}
+.groveStart article,.groveResult{border-radius:24px;border:1px solid #c0f0cd4f;box-shadow:0 18px 50px #14231d36;background:linear-gradient(139deg,#0b2d28fa,#123831f5);padding:clamp(23px,4.4vh,54px) clamp(28px,3vw,56px)}
+.groveStart article{max-height:93vh;max-width:calc(100% - 25px);overflow:auto}
+.groveStart h1,.groveResult h1{color:var(--cream);font-size:clamp(30px,6.6vh,76px);font-weight:850;letter-spacing:.045em;margin:2.1vh 0 .5vh;line-height:1.18}
+.groveStart strong{display:block;color:#ddede5;font-size:clamp(14px,2.12vh,24px);font-weight:500}
+.groveKicker,.groveHead span,.groveStart aside span,.groveTime,#panels .groveStart button,#panels .groveResult button,.groveStartRow,.groveResult footer,.groveResult header,.groveHead,.groveLens,.groveLens>div{display:flex;align-items:center;gap:10px}
+.groveKicker{font-size:clamp(13px,1.94vh,20px);letter-spacing:.1em;font-weight:650;color:var(--mint)}
+.groveKicker em,.groveHead i{opacity:.42;font-weight:400}
+.groveStart ol{list-style:none;border-top:1px solid #f4fffd24;padding:clamp(8px,2.2vh,32px) 0 0;margin:clamp(12px,3vh,36px) 0;font-size:clamp(14px,1.9vh,22px)}
+.groveStart li{display:flex;align-items:center;gap:10px;line-height:1.7;margin:.9vh 0;color:#f9fffa}
+.groveStart li b{font:700 .9em/1.7 Arial;text-align:center;border-radius:50%;width:1.7em;color:var(--mint);background:#d9ffed19}
+#panels .grovePrimary,#panels .groveKeep{flex:none;justify-content:center;min-height:46px;background:var(--mint);color:#0c352a;font-size:15px;font-weight:800;padding:0 22px;border-radius:14px;transition:background .16s}
+#panels .groveKeep{background:#f9fff619;color:var(--cream)}
+#panels .grovePrimary:hover{background:#edffdb}
+#panels .groveKeep:hover,#panels .groveExit:hover{background:#356959}
+.groveStartRow span,.groveResult footer span{color:#b9cec5;font-size:clamp(12px,1.7vh,17px);margin-left:5px}
+.groveStart aside{position:absolute;bottom:var(--film);right:var(--film);text-align:right;text-shadow:0 2px 5px #001d16;font-size:15px}
+.groveStart aside span{margin-bottom:6px;font-weight:650}
+.groveStart aside b{font-size:13px}
+#panels .groveExit,#groveHUD .groveExit{position:absolute;top:var(--film);right:var(--film);display:grid;place-items:center;background:var(--glass);border:1px solid #e8fff338;border-radius:50%;width:44px;height:44px;padding:0;color:#fff}
+#groveHUD{pointer-events:none;--film:clamp(12px,3.45vh,38px);background:linear-gradient(#051e2429,transparent 22%,transparent 76%,#051b2059)}
+.groveHead,.groveTime{position:absolute;top:var(--film);background:var(--glass);height:44px;padding:0 18px;border-radius:22px;font-size:15px}
+.groveHead{left:var(--film)}
+.groveHead span{font-weight:700}
+.groveHead span svg{color:var(--mint)}
+.groveHead em{font-style:normal;font-size:14px;color:#d9f6e2;padding-left:11px;border-left:1px solid #ffffff42}
+.groveTime{right:calc(var(--film) + 54px);font-size:18px;font-weight:750}
+.urgent .groveTime{background:#962d1f}
+#groveBox,#groveLeaf{position:absolute;transform:translate(-50%,-50%)}
+#groveBox{top:50%;width:17.4vh;height:17.4vh;color:#fff;filter:drop-shadow(0 1px 3px #0618119c)}
+#groveBox i{position:absolute;width:24%;height:24%;border:solid currentColor;border-width:3px 0 0 3px;border-radius:8px 0 0}
+#groveBox i:nth-child(2){right:0;transform:rotate(90deg)}
+#groveBox i:nth-child(3){right:0;bottom:0;transform:rotate(180deg)}
+#groveBox i:nth-child(4){bottom:0;transform:rotate(270deg)}
+#groveBox b{width:7px;height:7px;border-radius:50%;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:currentColor}
+#groveLeaf{width:39px;height:39px;border-radius:100%;border:2px solid #fff4d2;background:#ffda6b;box-shadow:0 2px 9px #031f1a55;display:grid;place-items:center;color:#264d30}
+#groveLeaf.off i{position:absolute;left:calc(100% + 4px);top:calc(50% - 7px);border-style:solid;border-width:7px 0 7px 9px;border-color:transparent transparent transparent #ffda6b;transform-origin:-23px center;transform:rotate(var(--bearing))}
+.focused #groveBox{color:#aaff9d}
+.focused #groveLeaf,.focused .groveShutter{background:var(--mint)}
+#groveFilm,.groveHint,.groveLens{position:absolute;bottom:var(--film)}
+#groveFilm{left:var(--film);display:flex;gap:5px}
+#groveFilm div{width:clamp(40px,5.1vw,80px);aspect-ratio:640/668;background:#0d26249e;border:1px solid #f4ffef8a;border-radius:6px;overflow:hidden;display:grid;place-items:center;font:bold 15px Arial}
+#groveFilm canvas{width:100%;height:auto}
+#groveFilm[data-frame="0"] div:first-child,#groveFilm[data-frame="1"] div:nth-child(2),#groveFilm[data-frame="2"] div:nth-child(3){border:2px solid var(--mint);color:var(--mint);background:var(--glass)}
+.groveHint{left:50%;transform:translateX(-50%);border-radius:15px;background:var(--glass);text-align:center;padding:10px 20px;min-width:214px}
+.groveHint span{display:block;font-size:17px;font-weight:700}
+.focused .groveHint span{color:var(--mint)}
+.groveHint small{color:#e1ebde;font-size:13px;display:block;margin-top:3px}
+.groveLens{right:var(--film);gap:16px}
+.groveLens>div{gap:2px;background:var(--glass);border-radius:30px;padding:2px}
+.groveLens button{touch-action:none;user-select:none;-webkit-user-select:none;padding:0;width:46px;height:46px;font-size:23px;display:grid;place-items:center;border-radius:50%;color:var(--cream)}
+.groveLens button:active{background:#489577}
+.groveLens small{text-align:center;min-width:62px;font-size:13px}
+.groveLens i{display:block;position:relative;width:100%;height:5px;background:#b9ddd053;margin:6px 0 4px;border-radius:3px}
+.groveLens em,.groveLens u{display:block;position:absolute;border-radius:3px}
+.groveLens em{left:var(--wanted);width:12.698%;background:#77fa8d;height:100%;transform:translateX(-50%)}
+.groveLens u{left:var(--scale);width:3px;background:#fff;height:13px;top:-4px;transform:translateX(-50%)}
+.groveLens .groveShutter{background:#fffff6;color:#12352c;width:62px;height:62px;outline:3px solid #fffeeeec;outline-offset:4px;margin:7px;box-shadow:0 1px 15px #14232661}
+.groveResult{width:min(92vw,160vh,1260px);padding:clamp(14px,2.65vh,33px);margin:auto;max-height:94vh;overflow:auto}
+.groveResult header,.groveResult footer{gap:16px}
+.groveResult header{padding-right:56px}
+.groveResult h1{font-size:clamp(21px,3.4vh,40px);margin:0}
+.groveResult header strong{font-size:clamp(17px,2.8vh,32px);color:var(--mint)}
+.groveResult header b{font-size:14px;color:#ffd594}
+.groveResult footer span{margin:0 auto 0 0}
+#grovePrint{display:flex;align-items:center;justify-content:center;margin:clamp(10px,2.7vh,25px) 0}
+#grovePrint canvas{display:block;max-height:54vh;max-width:100%;aspect-ratio:1800/828;border-radius:3px;box-shadow:0 4px 10px #1014173a}
+.groveResult.late{width:fit-content}
+.groveResult.late p{font-size:16px;line-height:1.8;margin:28px 0;color:#d0e4da}
+.groveResult .groveExit{z-index:1}
+
+:is(.touch-play,.compact-toolbar) .groveStart article{padding:clamp(13px,3vh,28px) clamp(18px,3vw,36px);border-radius:17px}
+:is(.touch-play,.compact-toolbar) .groveStart h1{font-size:clamp(23px,7vh,50px);margin:1vh 0}
+:is(.touch-play,.compact-toolbar) .groveStart ol{margin:2vh 0;padding-top:1vh;font-size:clamp(12px,3.5vh,16px)}
+:is(.touch-play,.compact-toolbar) .groveStart strong{font-size:14px}
+:is(.touch-play,.compact-toolbar) .groveStart li{margin:.7vh 0}
+:is(.touch-play,.compact-toolbar) #panels.grove button:not(.groveExit){min-height:38px;font-size:13px;padding:0 13px;gap:5px}
+:is(.touch-play,.compact-toolbar) .groveHead{padding:0 14px;gap:8px;font-size:14px}
+:is(.touch-play,.compact-toolbar) .groveHead em{font-size:12px;padding-left:8px}
+:is(.touch-play,.compact-toolbar) .groveTime{font-size:15px;gap:6px;padding:0 12px}
+:is(.touch-play,.compact-toolbar) .groveLens{gap:10px}
+:is(.touch-play,.compact-toolbar) .groveLens small{min-width:44px;font-size:11px}
+:is(.touch-play,.compact-toolbar) .groveLens button:not(.groveShutter){width:41px;height:41px}
+:is(.touch-play,.compact-toolbar) .groveHint{min-width:152px;padding:7px 10px}
+:is(.touch-play,.compact-toolbar) .groveHint span{font-size:14px}
+:is(.touch-play,.compact-toolbar) .groveHint small{font-size:11px}
+:is(.touch-play,.compact-toolbar) #groveLeaf{width:33px;height:33px}
+:is(.touch-play,.compact-toolbar) .groveLens .groveShutter{width:53px;height:53px}
+:is(.touch-play,.compact-toolbar) .groveResult footer{gap:8px}
+:is(.compact-toolbar,.short-screen) .groveResult footer span{font-size:11px}
+.narrow-screen .groveLens{flex-direction:column-reverse;gap:6px}
+.narrow-screen .groveHead b,.narrow-screen .groveHead i,.narrow-screen .groveStart aside{display:none}
+.narrow-screen .groveResult footer span{max-width:36%}
+.narrow-screen #groveFilm div{width:34px}
+.narrow-screen .groveStart{padding:0 4vw}
+.short-screen .groveKicker{font-size:12px}
+.short-screen #grovePrint canvas{max-height:47vh}
+.short-screen .groveStart li{line-height:1.45}
+.short-screen .groveStart li b{line-height:1.5}
+.compact-height .groveStart strong{display:none}
+.compact-height #grovePrint canvas{max-height:41vh}
+.touch-play #positionBtn{max-width:36vw;justify-content:flex-end}

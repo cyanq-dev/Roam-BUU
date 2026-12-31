@@ -1,4 +1,5 @@
 import {context} from './context.js'
+import peaks from './survey-canopy.js'
 import {mass,obstacle} from './surface.js'
 import {pointInside} from './outlines.js'
 import * as T from 'three'
@@ -210,8 +211,8 @@ function mottledTrunk(g){
 }
 function tree(g,t,small=false){
  const {x,z,kind}=t
- const r=g.rand,isPink=kind==='pink'||kind==='bloom',pine=kind==='pine'
- const sz=(t.scale||1)*r(.85,1.16)
+ const mapped=!!t.canopy,r=mapped?random(t.canopy):g.rand,isPink=kind==='pink'||kind==='bloom',pine=kind==='pine'
+ const sz=mapped?clamp(t.referenceH/10,.54,1.24):(t.scale||1)*r(.85,1.16)
  const height=t.referenceH??(pine?10.1:isPink?(t.photo==='gallery0'?5.96:7.12):kind==='plane'?11.45:9.12)*sz
  const radius=t.radius??(pine?2.5:isPink?3.58:kind==='plane'?4.39:3.31)*sz
  t.actual={height:t.referenceH||height,radius:t.radius||radius}
@@ -220,7 +221,7 @@ function tree(g,t,small=false){
  const bark=pick([0x665445,0x6f5b46,0x52483a,0x534336],r)
  if(t.willow&&!small){willow(g,t,trunk,bark);return}
  if(pine&&t.layered&&!small){cedar(g,t,trunk,bark);return}
- const skew=r(-.4,.43),skewZ=r(-.27,.25)
+ const skew=r(-.4,.43)*(mapped?.51:1),skewZ=r(-.27,.25)*(mapped?.51:1)
  const leaf=t.ginkgo?'ginkgo':isPink?kind:pine?'pine':'green'
  const hue=t.maroon?0xcf4d4d:t.ginkgo?0xffe8b4:isPink?0xffffff:pine?0x85afa0:kind==='plane'?pick([0xcdd68f,0xdfd9a7,0xacd4a1,0xc8d4ab],r):pick([0x98b881,0x9ac99a,0xb6cd95,0xa9c581],r)
  g.at(x,z,0,()=>{
@@ -258,22 +259,23 @@ function tree(g,t,small=false){
     g.beam(0,0,0,skew,low,skewZ,trunk*1.28,t.whiteBark?0xf9f8f8:bark,t.whiteBark?mottledTrunk(g):'solid',true,!small)
     if(!small&&!isPink&&g.plan.index!==5)g.beam(0,0,0,skew*base/low,base,skewZ*base/low,trunk*1.314,0xeae5d5,'solid',false,false)
     g.beam(skew,low-.06,skewZ,skew*.5,height*.89,skewZ*.53,trunk*.72,t.whiteBark?0xcdcabe:bark,'solid',true,!small)
-    const count=small?7:pine?16:13
+    const count=mapped?9:small?7:pine?16:13
     for(let i=0;i<count;i++){
        const theta=i*2.4+r(-.29,.29),f=i/count
        const dist=radius*(pine?(1-f*.72):Math.sqrt(1-f*f))*r(.48,.99)
-       const tx=Math.cos(theta)*dist+skew,tz=Math.sin(theta)*dist+skewZ,ty=low+(height-low)*(f*.73+(pine?.026:.231)+r(-.124,.129))
+       const tx=Math.cos(theta)*dist+skew,tz=Math.sin(theta)*dist+skewZ
+       const ty=mapped?low+(height-low)*(.195+f*.67+r(-.047,.047)):low+(height-low)*(f*.73+(pine?.026:.231)+r(-.124,.129))
        const my=low+(ty-low)*.46
        const mx=skew+(tx-skew)*.47,mz=skewZ+(tz-skewZ)*.47
        if(!small){
           g.beam(skew,low+(ty-low)*.14,skewZ,mx,my,mz,trunk*.399,bark,'solid',true,true)
           g.beam(mx,my-.03,mz,tx,ty,tz,trunk*.28,bark,'solid',true,true)
-          if(!pine)g.beam(mx,my,mz,tx*.69-.52*Math.sin(theta),ty+.46,tz*.69+.52*Math.cos(theta),trunk*.18,bark,'solid',true,false)
+          if(!pine&&!mapped)g.beam(mx,my,mz,tx*.69-.52*Math.sin(theta),ty+.46,tz*.69+.52*Math.cos(theta),trunk*.18,bark,'solid',true,false)
        }
-       const num=small?3:pine?8:5
+       const num=mapped?4:small?3:pine?8:5
        for(let j=0;j<num;j++){
           const a=theta+j*TAU/num+r(-.3,.3)
-          const dw=radius*(small?1.39:isPink?.726:.869)*r(.76,1.18)*(pine?1.47-f*.81:1.)
+          const dw=radius*(mapped?1.04:small?1.39:isPink?.726:.869)*r(.76,1.18)*(pine?1.47-f*.81:1.)
           const shift=j===0?0:radius*r(.08,.31)
           const dark=r(.66,1.08)*(.74+f*.31)
           color.set(hue).multiplyScalar(dark)
@@ -357,6 +359,21 @@ export function landscape(g){
    g.treeIndex=-1
  }
  blossomDrift(g,placed.filter(t=>t.kind==='bloom'||t.kind==='pink'))
+}
+
+// Add only measured crown peaks after the existing collision list. Stable
+// indices and an independent twig seed keep old trees and scenery intact.
+export function canopy(g){
+ const p=g.plan
+ for(const [east,south,height,radius] of peaks[p.id]||[]){
+    const x=p.offset.x+east,z=p.offset.z+south
+    const t={x,z,kind:'green',referenceH:height,radius,canopy:1+Math.round(x*10)*8192+Math.round(z*10)}
+    g.treeIndex=g.grove.length
+    g.grove.push([])
+    tree(g,t)
+    p.planted.push(t)
+    g.treeIndex=-1
+ }
 }
 
 // Surrounding blocks are deliberately low-detail contextual scenery.

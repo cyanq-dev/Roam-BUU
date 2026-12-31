@@ -78,7 +78,7 @@ export class SharedRides{
     if(!Number.isSafeInteger(p.n)||p.n<=this.seen||p.c!==g.plan.index||g.busy)return
     this.seen=p.n
     const {op,id,k}=p
-    if(op==='bump'||op==='shift'||op==='scene'){this.impacts.receive(p);return}
+    if(op==='bump'||op==='shift'||op==='scene'||op==='regrow'){this.impacts.receive(p);return}
     if(!Number.isSafeInteger(id)||id<=0||!Number.isSafeInteger(k)||k<=0)return
     if(op==='ask'){this.grant(p);return}
     const t=this.ticket

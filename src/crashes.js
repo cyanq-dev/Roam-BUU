@@ -4,6 +4,7 @@ import {refreshVehicle} from './vehicles.js'
 import {response,closingImpact,deflect,startDrift,advanceDrift,driftPose,damage,wear} from './crash-physics.js'
 import {dent,treeStrike,spall,Fragments,damageSurface} from './crash-art.js'
 import {discard} from './sculpt.js'
+import {TreePlots} from './planting.js'
 
 export function wallPoint(b,h){
  let best=null,cost=Infinity
@@ -30,6 +31,7 @@ export class CrashWorld{
     this.service=null
     this.drifts=new Set()
     this.trees=new Map()
+    this.plots=new TreePlots(w)
     this.marks=[]
  }
  spray(at,nx,nz,kind,scale){
@@ -40,6 +42,7 @@ export class CrashWorld{
     const {normalX:nx,normalZ:nz,impact}=h
     const power=clamp(impact/23,.11,1)
     if(b.tag==='tree'&&!b.broken){
+       this.plots.finish(b)
        const prev=this.trees.get(b)
        prev?.reset?.()
        if(prev?.stump)discard(prev.stump)
@@ -48,7 +51,11 @@ export class CrashWorld{
        if(fall)b.broken=true
        const effect=treeStrike(this.w,b,-nx,-nz,power,fall)
        this.trees.set(b,effect)
-       if(fall)this.spray(b,-nx,-nz,'tree',1)
+       if(fall){
+          this.plots.fell(b,effect)
+          this.spray(b,-nx,-nz,'tree',1)
+       }
+       return fall
     }else if(b.tag==='building'&&impact>=3.1){
        const hit=wallPoint(b,h)
        if(!hit)return
@@ -107,7 +114,8 @@ export class CrashWorld{
        else if(this.push(g,target,event,nx,nz,twist))g.takeover.link?.impacts.shift(target,h)
     }
     if(b.tag==='tree'||b.tag==='building'){
-       this.scenery(b,h)
+       const fallen=this.scenery(b,h)
+       if(fallen&&v===g.player.ride)g.honors?.add('logger')
        g.takeover.link?.impacts.scenery(b,h)
     }
     if(v.type!=='car')g.audio.noise(348,.14,.24+power*.184)
@@ -122,9 +130,10 @@ export class CrashWorld{
     this.fx?.update(dt)
     for(const [block,fx] of this.trees){
        if(!fx.step||!fx.step(dt))continue
-       if(block.broken)this.trees.delete(block)
+       if(block.broken){this.trees.delete(block);this.plots.settle(block)}
        else this.trees.set(block,{stump:fx.stump})
     }
+    if(this.plots.stumps.size||this.plots.growing.size)this.plots.update(g,dt)
     for(const v of this.drifts){
        const driver=g.player.ride
        if(!v.drift){this.drifts.delete(v);continue}

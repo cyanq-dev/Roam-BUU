@@ -96,6 +96,16 @@ QRCoder.dll 的 SHA-256 为 5ae2792c76262943a4e34140bbd64b2aa7d9ed5c5822680c00d9
 Copyright (c) 2013-2018 Raffael Herrmann。MIT 许可全文随 Windows 包保存在 desktop/phone/LICENSE.txt，也嵌入「手机试玩.exe」。
 手机和电脑浏览器中的游戏网页本身不使用 QRCoder。
 
+【校园树影 · 新增树冠点位】
+Meta and World Resources Institute (WRI), 2026. Version 2 High Resolution Canopy Height Maps (CHMv2).
+Source imagery for CHM © 2016 Vantor. Accessed 31 December 2026.
+https://registry.opendata.aws/dataforgood-fb-forestsv2/
+CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
+从树冠高度栅格抽取局部峰值，经平滑、筛选和坐标转换用于游戏。未打包影像或原始高度栅格。
+Contains modified Copernicus Sentinel data (2026).
+https://registry.opendata.aws/sentinel-2-l2a-cogs/
+使用 Sentinel-2 L2A 的 B04、B08 与 SCL 做植被筛选，处理与应用说明见 docs/树木数据.md。
+
 【Booster Robotics · 机器人足球】
 
 Booster Assets   https://github.com/BoosterRobotics/booster_assets/tree/12a97516f57469078707afb587a5f84c1cb110d1

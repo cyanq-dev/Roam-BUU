@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 from duo import ROOT, play, js, wait
 from drive import PROBES
+from planting import POSITION
 
 def game(page,code):
     return js(page,'const q=g.takeover,l=q.link,p=g.player,v=p.ride,w=g.world,a=d.actor;'+code)
@@ -152,6 +153,29 @@ def contacts(a,b):
         else:
             wait(b,'g.world.crashes.marks.length===1',5500)
     print('Player impacts, damage sync, repairs, wall and tree updates passed',flush=True)
+    # The driver gets the fall, the guest gets the planting. Both clients
+    # must recover the same collider without earning each other's badges.
+    stage(a,'car',0)
+    game(a,'g.offVehicle(true);g.teleport(g.plan.spawn);g.syncPlayer(0);d.sendPose(true)')
+    wait(b,'!d.peer?.type&&!g.space.guest')
+    for page,credit in [(a,1),(b,0)]:
+        game(page,'for(let i=0;i<160;i++)w.crashes.update(g,1/60)')
+        assert game(page,"return [g.honors.value('logger'),w.crashes.plots.stumps.size]")==[credit,1]
+    pos=b.evaluate(POSITION)
+    assert pos
+    wait(a,f'Math.hypot(d.peer.x-({pos[1]}),d.peer.z-({pos[2]}))<3.3',6000)
+    assert game(b,"""const z=w.crashes.plots
+        g.key('KeyE')
+        for(const duration of [.46,.67,.46]){
+            if(!z.task)return false
+            for(let t=duration;t>1e-9;t-=1/60)z.update(g,Math.min(1/60,t))
+            g.key('KeyE')
+        }
+        return !dev.stump.broken&&!z.task""")
+    for page,credit in [(a,1),(b,0)]:
+        wait(page,'!g.world.crashes.plots.stumps.size&&!g.world.crashes.plots.growing.size',12000)
+        assert game(page,"return [g.honors.value('logger'),g.honors.value('plant'),w.space.blocks.some(o=>o.tag==='tree'&&o.broken)]")==[credit,1-credit,False]
+    print('Shared replanting, restored tree and independent awards passed',flush=True)
 
 def interrupted(a,b):
     stage(a,'car',0)

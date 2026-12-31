@@ -322,7 +322,8 @@ export function honglingjin({p,raw,at,spawn,building,path,zone,area,sport,yard,p
  spawn(cx-.68,-159.56,PI+.08)
  ride('car',-24.93,-106.61,PI,0xbe482f)
  ride('scooter',2.7,-7.17,0,0x63bea9)
- const turn=[59.31,-86.81],northEast=[59.31,-113.59],southEast=[55.53,-77.13]
+ // Clear the existing tree at the bend with the walk and race lines.
+ const turn=[59.31,-84.24],northEast=[59.31,-113.59],southEast=[55.53,-77.13]
  loop([south,-4],[south,-34.98],[passage,-43.5],[passage,-76.73],[-29.46,-76.68],[-27.2,-34.65],[south,-34.98])
  loop([cx,-151],[cx,-113.45],northEast,turn,southEast,[-29.46,-76.86],[-30.83,-113.52],[cx,-113.45])
  loop([51.75,-35.06],[55.43,-35.16],southEast,[passage,-76.76],[passage,-43.4],[south,-34.99])

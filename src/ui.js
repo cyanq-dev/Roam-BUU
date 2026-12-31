@@ -6,6 +6,9 @@ import {TouchControls} from './touch.js'
 import {screenBox,surfacePoint} from './viewport.js'
 import {openSports,pickSport,sportsKey,launchSport,eventHUD} from './sports-ui.js'
 import {openFree,chooseFree,freeKey} from './free-ui.js'
+import {groveEntry} from './grove.js'
+import {groveKey} from './grove-plan.js'
+import {showPlant} from './planting.js'
 import {HonorHall} from './honor-ui.js'
 import {openChallenges,challengeKey,chooseAction} from './challenge-ui.js'
 import {definition} from './challenge-plan.js'
@@ -304,6 +307,7 @@ export class UI{
    const i=Number(id)
    if(pages[a]){this.open(a);return}
    switch(a){
+    case 'grove':if(id)g.grove?.control(id);else groveEntry(this);break
     case 'honors':this.hall.open();break
     case 'award':this.hall.act(id);break
     case 'studio':openStudio(this);break
@@ -412,6 +416,7 @@ export class UI{
  floors(j){lifeUI.floors(this,j)}
  panelKey(code){
    const g=this.G
+   if(g.panel==='grove'){g.grove?.key(code);return}
    if(g.panel==='honors'){this.hall.key(code);return}
    if(g.panel==='friends'){roomKeys(g.duo,code);return}
    if(g.panel==='robotSetup'||g.panel==='robotPause'){robotPanelKey(g,code);return}
@@ -467,21 +472,24 @@ export class UI{
    const g=this.G
    this.look.sync()
    displayCursor(g)
-   $('viewfinder').hidden=!g.inPhoto
+   $('viewfinder').hidden=!g.inPhoto||!!g.grove
    $('inGame').hidden=g.inPhoto||g.noHud
  }
  tick(){
    const g=this.G,p=g.plan,player=g.player,ride=g.seatedRide
    if(g.takeover.scene)return
    this.hall.hud()
+   showPlant(this)
    this.photoUI()
    if(robotHUD(this))return
+   if(g.grove){g.grove.paint();return}
    if(g.inPhoto){
       const dest=g.photoSpot()
       const title=g.postcard?.buildingTitle?g.postcard.buildingTitle+' · 建筑取景':dest?dest.name+' · '+(g.catalog.stamps[dest.id]?'已收集':'可收集印章'):g.flying?'校园航拍':g.room?'室内取景':'自由取景'
       html($('positionBtn'),(g.availableFrame?btn('key:KeyV','切换取景位置',K('V')+(g.postcard?' 人物视角':' 推荐机位'),'frameToggle'):'')+
         (g.life.allowed?btn('key:KeyX','切换自拍',K('X')+(g.selfie?' 切回风景':' 自拍'),'frameToggle'):'')+
-        (g.selfie?btn('key:KeyQ','选择姿势',K('Q')+' 姿势','frameToggle'):''))
+        (g.selfie?btn('key:KeyQ','选择姿势',K('Q')+' 姿势','frameToggle'):'')+
+        (!g.room&&!g.player.ride&&!g.flying&&!g.job&&!g.push&&!g.duo?.connected&&!g.selfie?btn('grove','树影寻拍',K('J')+' 树影寻拍','frameToggle'):''))
       $('viewfinder').classList.toggle('portrait',g.selfie)
       setText(document.querySelector('.photoHelp'),g.selfie?'A / D 左右构图　 移动鼠标取景　 Alt 光标':'移动鼠标取景　 Alt 光标　 滚轮变焦　 T 时段')
       html($('photoMeta'),I('camera',22)+'<div>'+p.name+'校区　'+title+'</div><b>'+Math.round(g.photoFov)+'°</b>')
@@ -852,6 +860,8 @@ export class UI{
     s+=mission('flag','校园运动场','操场竞速 · 五球点射 · 羽毛球单打','选择运动项目，徒步、骑车或开车参赛。',button('sports','选择比赛','trophy',true))
     s+=mission('friends','自由对抗','追逐战 · 躲猫猫 · 车辆生存赛','单人对战或邀请好友一起玩。',button('freeGames','选择玩法','friends',true))
    s+=mission('bolt','开放挑战','夺旗 · 切磋 · 穿环 · 追光','八个校区各有挑战星，集星解锁光轨。',button('challenges','选择挑战','bolt',true))
+    const groveBest=g.catalog.records[groveKey(p.id)]
+    s+=mission('focus','校园摄影　/　'+(groveBest?'本校最佳 '+groveBest+' 分':'单人 · 75 秒'),'树影寻拍','转动镜头，变焦取景。拍齐三处树影，制作一张校园明信片。',button('grove','开始寻拍','camera',true))
     this.sites=experiences(g)
     const n=this.sites.length
     if(n)s+='<section class="visitShelf" aria-label="本校区体验"><div class="sites">'+this.sites.map((e,i)=>btn('sitePick:'+i,e.title+' · '+e.label,
@@ -981,7 +991,7 @@ export class UI{
     $('sensitivity').oninput=e=>{s.sensitivity=+e.target.value;g.book.save()}
  }
  about(){
-   this.dialog({icon:'brand',caption:'ROAM BUU  /  2.1',title:'联大漫游 · 校园荣誉版',text:'八个校区的非官方探索游戏。建筑位置依据公开楼廓、校方平面图与影像配准。按 M 搜索楼号或点楼查看位置和高度来源，也可在航拍时对准建筑按 I。楼高存在遥感误差，部分立面、室内动线和绿植仅作示意。人物和活动为虚构，请勿用于实地导航。\n\n地理数据 © OpenStreetMap contributors（ODbL），另用 GBA、CMAB 与 CBMF。渲染使用 Three.js 和 Poly Haven 的 CC0 素材。资料与许可见随包文档。进度和照片只保存在本机。独立窗口与浏览器各自存档。',ok:'返回设置',done:()=>this.open('settings')})
+   this.dialog({icon:'brand',caption:'ROAM BUU  /  2.2',title:'联大漫游 · 校园树影版',text:'八个校区的非官方探索游戏。建筑位置依据公开楼廓、校方平面图与影像配准。按 M 搜索楼号或点楼查看位置和高度来源，也可在航拍时对准建筑按 I。楼高存在遥感误差，部分立面、室内动线和绿植仅作示意。人物和活动为虚构，请勿用于实地导航。\n\n地理数据 © OpenStreetMap contributors（ODbL），另用 GBA、CMAB 与 CBMF。新增树冠参考 Meta 与 WRI 的 CHMv2 和 2026 年 Copernicus Sentinel 数据。渲染使用 Three.js 和 Poly Haven 的 CC0 素材。资料与许可见随包文档。进度和照片只保存在本机。独立窗口与浏览器各自存档。',ok:'返回设置',done:()=>this.open('settings')})
    this.G.panel='about'
  }
  dialog({icon='talk',caption,title,text,ok='确定',cancel='',done}){

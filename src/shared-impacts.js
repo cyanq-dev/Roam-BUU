@@ -41,8 +41,24 @@ export class SharedImpacts{
     const i=this.link.g.space.blocks.indexOf(block)
     if(i>=0)this.send('scene',h,{i,kind:block.tag})
  }
+ replant(block){
+    const {g,d}=this.link
+    if(!d?.connected)return
+    const i=g.space.blocks.indexOf(block)
+    if(i<0)return
+    d.sendPose(true)
+    this.link.post('regrow',{i,x:number(block.x),z:number(block.z)})
+ }
  receive(p){
     const link=this.link,{g,d}=link,peer=d.peer
+    if(p.op==='regrow'){
+       if(!link.near()||peer.type||g.room||g.busy||d.match||d.opening||
+          !Number.isSafeInteger(p.i)||![p.x,p.z,peer.x,peer.z].every(Number.isFinite))return
+       const b=g.world.space.blocks[p.i]
+       if(!b?.broken||b.tag!=='tree'||b.treeIndex<0||dist(b,p)>.003||dist(b,peer)>3.86)return
+       g.world.crashes.plots.receive(g,b)
+       return
+    }
     if(!link.near()||g.room||g.inPhoto||g.sport||g.hoops||g.race||g.flying||g.busy||
         g.takeover.locked||d.match||d.opening||d.pending||!checkImpact(p,peer))return
     const now=performance.now()

@@ -11,7 +11,7 @@ import {usePress} from './maker.js'
 import {desk} from './theatre.js'
 import {PI,TAU,HALF,walk,aim,dist,wrap,clamp} from './math.js'
 import {pose} from './people.js'
-import {perform,waveNPC} from './poses.js'
+import {perform,waveNPC,reach} from './poses.js'
 
 // Duration is simulation time. Sitting and reading stay active until the
 // player makes another choice, stands up or starts walking.
@@ -202,6 +202,18 @@ export class CampusLife {
        a.tap.scale.x=a.tap.scale.z=1+.129*Math.cos(t*22)
     }
     perform(g.hero,kind,t,duration,this.seat,g.player,!!g.world?.g.cloakroom?.stored,!g.player.ride&&!g.hoops&&!g.flying&&(this.tray?.carry?'meal':this.tray?.toGo))
+    const soil=g.world?.crashes?.plots?.task
+    if(soil&&kind==='squat'&&!g.inPhoto){
+       const cycle=soil.clock*5.5,k=Math.min(1,t*3.2)
+       g.hero.head.rotation.x-=.30*k
+       g.hero.chest.rotation.x-=(.133+.041*Math.sin(cycle))*k
+       for(const limb of g.hero.limbs){
+          const s=limb.s,stroke=Math.sin(cycle+(soil.step===0?s*1.57:0))
+          const x=soil.step===0?.24:soil.step===1?.12:.16+s*.094*stroke
+          const y=soil.step===2?.31+.058*stroke:.126+.085*stroke
+          reach(limb,s*x,y,-.48-.04*Math.cos(cycle+s),k,.53)
+       }
+    }
  }
  chair(){
     const g=this.g,p=g.player,room=g.room

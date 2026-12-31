@@ -52,7 +52,7 @@ def run(browser,root,mobile=False,webkit=False):
         finally:
             session.detach()
     def check():
-        assert js("""return g.panel==='honors'&&document.querySelectorAll('#honorList .honorItem').length===30
+        assert js("""return g.panel==='honors'&&document.querySelectorAll('#honorList .honorItem').length===33
           &&document.querySelectorAll('.todayTask').length===3&&document.querySelectorAll('.honorTabs button').length===7
           &&[...document.querySelectorAll('.hallBody,.todayBox,.medalProfile,.honorTabs,.hallTop')].every(x=>x.scrollWidth<=x.clientWidth+1&&x.scrollHeight<=x.clientHeight+1)""")
     try:
@@ -69,8 +69,9 @@ def run(browser,root,mobile=False,webkit=False):
             assert js("return document.activeElement.dataset.do==='award:pin'")
             page.keyboard.press('Escape')
             assert js("return document.activeElement.dataset.honor==='launch'")
-            page.keyboard.press('ArrowRight')
-            assert page.locator('.honorItem').count()==6
+            for size in (7,7,6,6,7):
+                page.keyboard.press('ArrowRight')
+                assert page.locator('.honorItem').count()==size
             page.keyboard.press('0')
         else:act('back')
         act('only')
@@ -175,7 +176,7 @@ def verify_routes(page):
            if(!target)throw Error('missing '+name)
            target.click()
         }
-        const all=['launch','drive','drift','repair','take','sites','walk','stamps','jobs','shards','stars',
+        const all=['logger','plant','grove','launch','drive','drift','repair','take','sites','walk','stamps','jobs','shards','stars',
           'race','bikeWin','goals','badminton','chase','hide','derby','spar','flag','strikes','days','air','lights','pillion','duo','photos','ride','baskets']
         for(const id of all){
            h.open();click('item-'+id);click('go')
@@ -190,7 +191,7 @@ def verify_routes(page):
               else if(g.plan.stops.includes(s)&&!g.catalog.stamps[s.id])where='stamp'
            }
            if(g.hoops){where='hoops';g.stopHoops()}
-           if(g.inPhoto){where='photo';g.stopPhoto()}
+           if(g.inPhoto){where=g.grove?'grove':'photo';g.stopPhoto()}
            if(id==='shards'&&g.guide?.type==='shard'){where='shard';g.cancelActivity()}
            if(id==='ride'&&g.world.called?.v?.type==='bicycle')where='summoned'
            out[id]=where
@@ -198,7 +199,7 @@ def verify_routes(page):
         }
         return out
     }""")
-    expected=dict(launch='car',drive='car',drift='car',repair='car',take='driver',sites='campus',
+    expected=dict(logger='car',plant='honors',grove='grove',launch='car',drive='car',drift='car',repair='car',take='driver',sites='campus',
         walk='roam',stamps='stamp',jobs='missions',shards='shard',stars='challenges',race='track',
         bikeWin='track:bicycle:duel',goals='shootout',badminton='badminton',chase='chase',hide='hide',
         derby='derby',spar='spar',flag='flag',strikes='skills',days='honors',air='air',lights='lights',
@@ -206,7 +207,7 @@ def verify_routes(page):
     assert outcome==expected,{k:(v,outcome.get(k)) for k,v in expected.items() if outcome.get(k)!=v}
     page.evaluate("""()=>{dev.ui.hall.open();dev.ui.hall.act('item-robot');dev.ui.hall.act('go')}""")
     page.wait_for_function("dev.game.plan.index===5&&dev.game.panel==='robotSetup'&&dev.game.room?.g.match",timeout=60000)
-    print('PASS all 30 shortcuts including actual travel to Gongti 6F',flush=True)
+    print('PASS all 33 shortcuts including actual travel to Gongti 6F',flush=True)
 
 if __name__=='__main__':
     ap=argparse.ArgumentParser()

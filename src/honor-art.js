@@ -70,7 +70,7 @@ export async function awardCard(a){
     const x=91+i*18
     polygon(c,[[x,84],[x+11,84],[x+1,106],[x-10,106]],i<5?color:'#f2fbff40')
  }
- label(c,'ROAM BUU   /   2.1',326,106,30,'#effbff','left',650,700,true)
+ label(c,'ROAM BUU   /   2.2',326,106,30,'#effbff','left',650,700,true)
  label(c,'联大漫游    /    校园荣誉卡',84,193,35,'#d1e9f2')
  label(c,title,79,340,102,'#ffffff','left',770,900)
  const worn=honorById.get(a.worn)

@@ -11,8 +11,8 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly:AssemblyTitle("联大漫游")]
 [assembly:AssemblyProduct("联大漫游 · 八校区")]
-[assembly:AssemblyDescription("校园荣誉版 · 成就、称号、每日目标和双人漫游")]
-[assembly:AssemblyVersion("2.1.0.0")]
+[assembly:AssemblyDescription("校园树影版 · 树影寻拍、树桩补栽、校园荣誉和双人漫游")]
+[assembly:AssemblyVersion("2.2.0.0")]
 
 internal static class Launcher {
     internal static readonly string Home = AppDomain.CurrentDomain.BaseDirectory;
@@ -249,10 +249,14 @@ internal sealed class CampusWindow : Form {
         await Task.Delay(245);
         using(var file=File.Create(Path.Combine(Launcher.QA,"window-skills.jpg")))await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg,file);
         await view.ExecuteScriptAsync("dev.game.key('F1')");
-        await AwaitJS("dev.game.panel==='honors'&&!menuPointer.hidden&&document.querySelectorAll('#honorList .honorItem').length===30",4500);
+        await AwaitJS("dev.game.panel==='honors'&&!menuPointer.hidden&&document.querySelectorAll('#honorList .honorItem').length===33&&document.querySelector('[data-honor=logger]')!==null",4500);
         await view.ExecuteScriptAsync("dev.ui.handle('award:item-strikes');dev.ui.handle('award:wear');dev.ui.handle('award:back');dev.ui.handle('award:card')");
         await AwaitJS("dev.game.honors.worn==='strikes'&&document.querySelector('.honorPoster img')?.naturalWidth===1440",9500);
-        await view.ExecuteScriptAsync("dev.game.key('Escape');dev.game.key('F1');dev.freeze=false;dev.game.reset();dev.game.key('KeyV');dev.game.cam.pitch=1.2");
+        await view.ExecuteScriptAsync("dev.game.key('Escape');dev.game.key('F1');dev.freeze=false;dev.game.reset();dev.ui.handle('grove')");
+        await AwaitJS("dev.game.panel==='grove'&&dev.game.grove?.places.length>=3",4500);
+        await view.ExecuteScriptAsync("dev.game.key('Enter')");
+        await AwaitJS("dev.game.grove?.stage==='aim'&&document.getElementById('groveBox')?.offsetWidth>0",4500);
+        await view.ExecuteScriptAsync("dev.game.key('Escape');dev.game.key('KeyV');dev.game.cam.pitch=1.2");
         await AwaitJS("menuPointer.hidden&&dev.game.active&&dev.game.fp&&getComputedStyle(scene).cursor==='none'",3600);
         await Task.Delay(5400);
         var report=await view.ExecuteScriptAsync("(()=>{const gl=dev.stage.renderer.getContext(),e=gl.getExtension('WEBGL_debug_renderer_info');return {honors:dev.game.honors.value('strikes'),skills:"+checks+",startupMs:"+loaded+",gpu:e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):'',canvas:[scene.width,scene.height],css:[innerWidth,innerHeight],full:buuDesktop.full,frames:dev.game.frame,quality:dev.stage.level,fps:dev.stage.budget.fps,campus:dev.p.name,local:dev.game.book.local}})()");

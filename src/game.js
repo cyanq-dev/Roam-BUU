@@ -32,7 +32,7 @@ import {buildHeightField,useHeightField} from './shading.js'
 import {Brush} from './geometry.js'
 import {grounds} from './grounds.js'
 import {architecture} from './architecture.js'
-import {landscape,skyline} from './landscape.js'
+import {landscape,skyline,canopy} from './landscape.js'
 import {student,pose,pedestrians,shadowShape} from './people.js'
 import {styleOf,loadStyle,storeStyle,portraitData} from './style-book.js'
 import {spawnVehicle,refreshVehicle,traffic,equipRide} from './vehicles.js'
@@ -61,7 +61,7 @@ function releaseWorld(w){
 }
 function createWorld(stage,index){
  const p=makePlan(index),g=new Brush(stage,p)
- grounds(g);architecture(g);landscape(g);skyline(g)
+ grounds(g);architecture(g);landscape(g);skyline(g);canopy(g)
  buildHeightField(g)
  g.flush()
  const moving=new T.Group()
@@ -191,6 +191,8 @@ export class Game{
    this.duo?.passenger?.leave()
    this.takeover.abort()
    this.world.crowd.recoil=0
+   this.world.crashes.plots.cancel(this)
+   this.world.crashes.plots.view=null
    if(this.push)returnBags(this)
    if(this.inPhoto)this.stopPhoto()
    this.life.cancel(true)
@@ -315,7 +317,7 @@ export class Game{
    const {stage,player:p,cam:c}=this
    const camera=stage.camera
    const riding=this.seatedRide,car=riding?.type==='car'
-   let pos,fov=56,viewYaw=c.yaw
+   let pos,fov=56,viewYaw=c.yaw,framing
    if(this.room?.cupping){
       const {x,z}=this.room.g.samples
       pos={x,y:1.647,z:z+.407}
@@ -348,7 +350,9 @@ export class Game{
          base.x=lerp(p.x,center.x,clear);base.z=lerp(p.z,center.z,clear)
          viewYaw-=.696*mix
       }
-      const pitch=clamp(c.pitch+(car?.26:act&&!this.life.low?-.052:.127),-.127,1.485)
+      framing=this.world.crashes.plots.frame(this,base,dt)
+      if(framing)viewYaw=framing.yaw
+      const pitch=clamp((framing?.pitch??c.pitch)+(car?.26:act&&!this.life.low?-.052:.127),-.127,1.485)
       let len=(this.life.third?Math.min(seat?2.729:3.24,c.dist):c.dist)+(riding?(car?2.65:1.06)+Math.abs(riding.speed)*.04:0)
       if(this.sport?.kind==='flag'||this.sport?.kind==='hide')len+=1.12
       len=lerp(len,Math.min(len,4.01),mix)
@@ -382,7 +386,7 @@ export class Game{
       tilt=(low?.37:attack.m.part==='foot'?.186:.081)*w*clamp(1-c.pitch/.96,0,1)
    }
    camera.position.set(pos.x,pos.y,pos.z)
-   camera.rotation.set(-c.pitch-tilt,-viewYaw,0,'YXZ')
+   camera.rotation.set(-(framing?.pitch??c.pitch)-tilt,-viewYaw,0,'YXZ')
    if(Math.abs(camera.fov-fov)>.01){camera.fov=fov;camera.updateProjectionMatrix()}
    camera.updateMatrixWorld()
    const show=first||this.room?.show||this.selfie||this.flying||(!this.inPhoto&&!this.fp&&c.pull>.86)
@@ -802,6 +806,8 @@ export class Game{
    const driver=this.takeover.prompt(),rideAlong=this.duo?.passenger?.prompt()
    if(driver)return rideAlong?{...driver,rideAlong}:driver
    if(rideAlong)return rideAlong
+   const plant=this.world.crashes.plots.prompt(this)
+   if(plant)return plant
    const entry=sportEntry(this)
    if(entry)return entry
    const challenge=this.world.street.entry(this)
@@ -837,6 +843,7 @@ export class Game{
  action(){
    const q=this.context()
    if(q?.type==='rideAlong'||q?.rideAlong){this.duo.passenger.request();return}
+   if(q?.type==='plant'){this.world.crashes.plots.press(this,q.block);return}
    if(q?.type==='kick'&&!this.ui.touch)return
    if(q&&this.life.use(q))return
    if(q&&q.type!=='camera')this.life.stop()
@@ -868,6 +875,7 @@ export class Game{
  }
  photo(portrait=false,elevation=null){
    if(this.hoops||this.race||this.inPhoto)return
+   this.world.crashes.plots.cancel(this)
    if(this.player.ride&&Math.abs(this.player.ride.speed)>1){this.note('停稳后再拍照');return}
    if(this.player.ride)this.player.ride.speed=0
    if(portrait&&!this.life.available())return
@@ -902,6 +910,7 @@ export class Game{
  }
  stopPhoto(){
    if(!this.inPhoto)return
+   if(this.grove){this.grove.dispose();this.grove=null}
    this.life.portrait(false)
    this.selfie=false;this.inPhoto=false
    this.syncPlayer(0)
@@ -921,6 +930,7 @@ export class Game{
  }
  async capture(){
    if(!this.inPhoto||this.taking)return
+   if(this.grove){this.grove.snap();return}
    this.taking=true
    const spot=this.photoSpot(),id=this.plan.index,name=this.postcard?.buildingTitle||spot?.name||this.room?.title||this.room?.door.name||(this.flying?'校园航拍':'自由取景')
    try{
@@ -953,6 +963,7 @@ export class Game{
    if(this.duo?.net?.returning&&!this.panel&&code!=='F2'&&code!=='Escape')return
    this.audio.start()
    if(this.panel){this.ui.panelKey(code);return}
+   if(this.grove){this.grove.key(code);return}
    if(this.takeover.locked){
       if(code==='Escape'||code==='KeyH'){this.takeover.abort();this.ui.open('settings')}
       return
@@ -977,6 +988,7 @@ export class Game{
    if(this.room?.show){performKey(this,code);return}
    if(this.inPhoto){
       if(code==='Escape')this.stopPhoto()
+      else if(code==='KeyJ')this.ui.handle('grove')
       else if(['Space','Enter','KeyP'].includes(code))void this.capture()
       else if(this.selfie&&(code==='KeyA'||code==='KeyD'))this.life.composition=clamp(this.life.composition+(code==='KeyA'?1:-1),-1,1)
       else if(code==='KeyX'&&this.life.allowed)this.framePhoto(false,!this.selfie)
@@ -1024,6 +1036,7 @@ export class Game{
    if(this.skills.current&&['KeyE','KeyX','KeyZ','KeyQ','KeyY','KeyP','KeyC','KeyF','KeyG','Space','Backspace'].includes(code))this.skills.reset()
    switch(code){
      case 'Escape':
+       if(this.world.crashes.plots.cancel(this))break
        if(this.noHud)this.noHud=false
        else if(this.race)this.cancelActivity(true)
        else if(this.life.third)this.life.cancel()
@@ -1091,6 +1104,11 @@ export class Game{
    const dx=clamp(down('KeyD')-down('KeyA')+(pad?.x||0),-1,1),forward=clamp(down('KeyW')-down('KeyS')+(pad?.forward||0),-1,1)
    const fast=down('ShiftLeft')||down('ShiftRight')||pad?.fast
    const xAngle=down('ArrowRight')-down('ArrowLeft'),yAngle=down('ArrowDown')-down('ArrowUp')
+   if(this.grove){
+      const speed=fast?174:342
+      if(dx||forward||xAngle||yAngle)this.rotate((xAngle+dx)*dt*speed,(yAngle-forward)*dt*speed)
+      return
+   }
    if(xAngle||yAngle)this.rotate(xAngle*dt*505,yAngle*dt*342)
    if(this.inPhoto)return
    if(this.sport){
@@ -1183,6 +1201,7 @@ export class Game{
     if(bodyView(this))bodyPose(this)
     if(this.skills.current)skillPose(this,this.skills.current)
     this.world.crowd.posePlayer(this)
+    if(this.world.crashes.plots.task)this.world.crashes.plots.hands(this)
     this.shadow.position.set(p.x,this.space.floor(p.x,p.z,p.y)+.024,p.z)
     this.shadow.material.opacity=.71-clamp((p.y-this.shadow.position.y)*.42,0,.52)
     this.sport?.pose?.()
@@ -1270,6 +1289,7 @@ export class Game{
       // Physics caps work on slow frames. A stationary repair still takes
       // five seconds in the foreground, even below eight frames per second.
       if(elapsed>.135&&this.world.crashes.service)this.world.crashes.advanceRepair(this,elapsed-.135)
+      this.grove?.update(elapsed)
       this.draw(Math.min(.08,elapsed))
       this.ui.tick()
     }else if(this.panelDirty){

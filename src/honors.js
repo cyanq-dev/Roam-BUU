@@ -1,4 +1,4 @@
-import {honors,honorById,gradeOf,repeatStars,localDay,todayGoals} from './honor-list.js'
+import {honors,honorById,gradeOf,repeatStars,repeating,localDay,todayGoals} from './honor-list.js'
 
 // Only known numeric counters cross the passport boundary. Totals that can
 // be reconstructed from actual stamps and records have no import override.
@@ -53,7 +53,7 @@ export class Honors{
     this.fractions={}
     this.goals=todayGoals(day)
     this.today={day,steps:tasksFor(saved,day,this.goals)}
-    this.recent=Array.isArray(saved?.recent)?[...new Set(saved.recent.slice(0,30).filter(id=>this.rank(id)))]:[]
+    this.recent=Array.isArray(saved?.recent)?[...new Set(saved.recent.slice(0,honors.length).filter(id=>this.rank(id)))]:[]
     this.worn=this.rank(saved?.worn)?saved.worn:''
     this.pin=honorById.has(saved?.pin)||saved?.pin==='today'?saved.pin:''
     this.notices=[]
@@ -119,8 +119,8 @@ export class Honors{
  show(id,previous){
     const m=honorById.get(id),value=this.value(id),rank=gradeOf(m,value)
     const upgraded=rank>gradeOf(m,previous)||repeatStars(m,value)>repeatStars(m,previous)
-    if(upgraded)this.recent=[id,...this.recent.filter(k=>k!==id)].slice(0,30)
-    if(!upgraded&&id!=='launch')return false
+    if(upgraded)this.recent=[id,...this.recent.filter(k=>k!==id)].slice(0,honors.length)
+    if(!upgraded&&!repeating(m))return false
     const current=this.notices.find(q=>q.id===id)
     if(current){current.value=value;current.upgraded||=upgraded}
     else this.notices.push({id,value,upgraded})
