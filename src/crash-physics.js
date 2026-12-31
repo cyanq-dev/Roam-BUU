@@ -18,14 +18,37 @@ export function response(type,target,speed){
  return {self,other,shift,lift}
 }
 
+// The contact normal points back at the striking vehicle. A car rolling
+// away softens a rear-end impact. A head-on impact has the opposite effect.
+// Retain the existing bounds for both local and network contact packets.
+export function closingImpact(type,hit,other){
+ const cap=type==='car'?CAR_LIMIT:type==='scooter'?13.6:8.2
+ if(!other)return hit.impact
+ const yaw=(other.yaw||0)+(other.slip||0)
+ const speed=other.signedSpeed??other.speed??0
+ const normal=other.drift?(other.drift.x*hit.normalX+other.drift.z*hit.normalZ)*other.drift.speed:
+    speed*(Math.sin(yaw)*hit.normalX-Math.cos(yaw)*hit.normalZ)
+ return clamp(hit.impact+normal,0,cap)
+}
+export function deflect(v,hit){
+ if(v.type!=='car'||v.speed<2||hit.impact<1.24)return
+ // Leave angular response for the next swept step. Do not rotate a chassis
+ // after collision resolution, where its far corner could cross a wall.
+ const side=Math.cos(v.yaw)*hit.normalX+Math.sin(v.yaw)*hit.normalZ
+ v.slip=clamp((v.slip||0)+side*Math.min(.39,hit.impact*.031),-.86,.86)
+}
 export function startDrift(v,impulse,dx,dz,offset=0){
  const len=Math.hypot(dx,dz)
  if(!v||v.held||!Number.isFinite(len)||len<.01||!Number.isFinite(impulse.shift)||impulse.shift<.1)return null
- const car=v.type==='car',speed=clamp(impulse.shift,0,car?10.4:14.5)
+ const car=v.type==='car',limit=car?10.4:14.5
+ const nx=dx/len,nz=dz/len,angle=(v.yaw||0)+(v.slip||0)
+ const along=clamp((v.speed||0)*(Math.sin(angle)*nz+Math.cos(angle)*nx)*.62,-limit*.69,limit*.69)
+ const kick=clamp(impulse.shift,0,limit)
+ const x=nx*kick+nz*along,z=nz*kick-nx*along,mag=Math.hypot(x,z),speed=Math.min(mag,limit)
  const lift=car?0:clamp(impulse.lift||0,0,7.24)
- v.speed=0;v.steer=0;v.braking=true;v.contact=null
+ v.speed=0;v.steer=0;v.slip=0;v.braking=true;v.contact=null
  const spin=clamp(offset,-1,1)
- return v.drift={time:0,age:0,x:dx/len,z:dz/len,speed,lift,vy:lift,height:0,
+ return v.drift={time:0,age:0,x:x/mag,z:z/mag,speed,lift,vy:lift,height:0,
     omega:spin*speed*(car?.13:.41),bounce:0,angle:0,pitch:0,roll:0,sign:spin<0?-1:1}
 }
 // Resolve motion against scenery and parked/traffic vehicles four times per

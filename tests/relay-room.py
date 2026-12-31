@@ -2,6 +2,7 @@
 The harness uses a new loopback port and a throwaway in-memory room code.
 No relay process, internet requests or personal profile is needed.
 """
+import argparse
 import base64
 import os
 from pathlib import Path
@@ -25,6 +26,40 @@ class PhoneLauncher {
 }
 """
 
+# Optional integration test with each packaged Windows executable. Supply a
+# loopback-only RemoteRoom, but run the real window's timer callback, including
+# the branch that closes an already-used public tunnel when a player leaves.
+WINDOW=r"""
+using System;
+using System.Reflection;
+using System.Windows.Forms;
+class WindowCheck {
+    const BindingFlags flags=BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance;
+    [STAThread] static void Main(string[] args) {
+        var app=Assembly.LoadFrom(args[0]);
+        app.GetType("PhoneLauncher").GetMethod("QrResolver",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,null);
+        var window=app.GetType("PlayWindow");
+        var room=app.GetType("RemoteRoom");
+        using(var w=(Form)Activator.CreateInstance(window,flags,null,new object[]{true,null,true},null))
+        using(var r=(IDisposable)Activator.CreateInstance(room,flags,null,new object[]{null,true,args.Length>1},null)){
+            var handle=window.GetField("remote",flags);
+            handle.SetValue(w,r);
+            var tick=window.GetMethod("RelayTick",flags);
+            var status=(Label)window.GetField("status",flags).GetValue(w);
+            Console.WriteLine(room.GetProperty("Port",flags).GetValue(r,null)+" "+room.GetProperty("Invite",flags).GetValue(r,null));
+            Console.Out.Flush();
+            while(Console.ReadLine()=="tick"){
+                tick.Invoke(w,null);
+                Console.WriteLine(handle.GetValue(w)==null?"closed":
+                    status.Text.StartsWith("正在重连")?"recovering":
+                    status.Text.StartsWith("已联机")?"connected":"waiting");
+                Console.Out.Flush();
+            }
+        }
+    }
+}
+"""
+
 def read(stream,op=1):
     header=stream.read(2)
     assert len(header)==2 and header[0]==128+op
@@ -40,10 +75,15 @@ def frame(body,op=1,end=True):
     length=bytes([size|128]) if size<126 else bytes([254])+struct.pack('!H',size)
     return bytes([op+(128 if end else 0)])+length+key+bytes(ch^key[i%4] for i,ch in enumerate(body))
 
-def verify(exe,alt):
-    flags=['alternate'] if alt else []
+def verify(exe,alt,window=None):
+    flags=([str(window)] if window else [])+(['alternate'] if alt else [])
     proc=subprocess.Popen([str(exe),*flags],stdin=subprocess.PIPE,stdout=subprocess.PIPE,creationflags=subprocess.CREATE_NO_WINDOW)
     files=[]
+    def tick(expected):
+        if window:
+            proc.stdin.write(b'tick\n')
+            proc.stdin.flush()
+            assert proc.stdout.readline().strip()==expected
     try:
         port,invite=proc.stdout.readline().decode('utf-8-sig').strip().split()
         port=int(port)
@@ -94,6 +134,47 @@ def verify(exe,alt):
             assert read(other)==b'{"t":"message"}'
         a.sendall(frame(b'{'*11000,end=False)+frame(b'}'*6000,op=0))
         assert read(fb)==b'#LEFT'
+        # Two dropped connections must be able to return in reverse order.
+        # An ordinary fresh join cannot take a seat which is still reserved.
+        a,fa=connect()
+        b,fb=connect()
+        assert (read(fa),read(fb),read(fa),read(fb))==(b'#A',b'#B',b'#GO',b'#GO')
+        tickets=[]
+        for sock,stream in ((a,fa),(b,fb)):
+            sock.sendall(frame(b'#KEEP'))
+            entry=read(stream)
+            assert entry.startswith(b'#PASS:') and len(entry)==38
+            tickets.append(entry[6:])
+        assert tickets[0]!=tickets[1]
+        tick(b'connected')
+        fa.close()
+        a.close()
+        assert read(fb)==b'#WAIT'
+        tick(b'recovering')
+        fresh,fresh_stream=connect()
+        assert read(fresh_stream)==b'#RESUME?'
+        fresh.sendall(frame(b'#KEEP')+frame(b'{"t":"ping"}')+frame(b'#BACK:'+tickets[1]))
+        assert read(fresh_stream)==b'#FULL'
+        fresh_stream.close()
+        fresh.close()
+        fb.close()
+        b.close()
+        b,fb=connect()
+        assert read(fb)==b'#RESUME?'
+        b.sendall(frame(b'#BACK:'+tickets[1]))
+        assert read(fb)==b'#WAIT'
+        tick(b'recovering')
+        a,fa=connect()
+        a.sendall(frame(b'#BACK:'+tickets[0]))
+        assert read(fa)==b'#RESUME?'
+        assert read(fa)==read(fb)==b'#RESTORED'
+        tick(b'connected')
+        b.sendall(frame(b'{"t":"resumed"}'))
+        assert read(fa)==b'{"t":"resumed"}'
+        a.sendall(frame(b'#QUIT')+frame(b'',op=8))
+        assert read(fa,8)==bytes((3,232))
+        assert read(fb)==b'#LEFT'
+        tick(b'closed')
     finally:
         for stream in files:stream.close()
         if proc.poll() is None:
@@ -102,7 +183,7 @@ def verify(exe,alt):
     with socket.socket() as verify_closed:
         verify_closed.settimeout(1)
         assert verify_closed.connect_ex(('127.0.0.1',port))!=0
-    print('OK', 'alternate' if alt else 'primary', '11 rejected, two seats, UTF-8 fragments, ping, size limit, shutdown')
+    print('OK', window.name if window else 'bridge', 'alternate' if alt else 'primary', '11 rejected, two seats, UTF-8 fragments, ping, size limit, reservation and reverse recovery, shutdown')
 
 if __name__=='__main__':
     QA.mkdir(exist_ok=True)
@@ -113,3 +194,15 @@ if __name__=='__main__':
     subprocess.run([str(compiler),'/nologo','/target:exe','/platform:x64','/codepage:65001','/out:'+str(exe),
                     str(probe),str(ROOT/'desktop'/'RemoteRoom.cs'),str(ROOT/'desktop'/'RoomBridge.cs')],check=True,cwd=ROOT)
     for alt in [False,True]:verify(exe,alt)
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--root',type=Path,default=ROOT)
+    parser.add_argument('--window',action='store_true')
+    args=parser.parse_args()
+    if args.window:
+        probe=QA/'room-window.cs'
+        exe=probe.with_suffix('.exe')
+        probe.write_text(WINDOW,encoding='utf-8')
+        subprocess.run([str(compiler),'/nologo','/target:exe','/platform:x64','/codepage:65001',
+                        '/reference:System.Windows.Forms.dll','/out:'+str(exe),str(probe)],check=True,cwd=ROOT)
+        for app in ['手机试玩.exe','联大漫游.exe']:
+            for alt in [False,True]:verify(exe,alt,args.root.resolve()/app)

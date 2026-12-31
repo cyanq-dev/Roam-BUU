@@ -129,6 +129,7 @@ const domeFunctions=`
   uniform vec3 sol;
   uniform vec3 haze;
   uniform float night;
+  uniform float cover;
   uniform float warm;
   uniform float phase;
   float skyHash(vec2 co) {return fract(52.982*fract(dot(co,vec2(0.06711,0.00584))));}
@@ -155,7 +156,9 @@ const domeFunctions=`
     dusk+=vec3(stars+cloud*.018)+vec3(.7,.82,1.)*(.11*pow(along,45.)+2.*smoothstep(.99989,.99996,along));
     base=mix(base,dusk,night);
     base+=(1.-night)*vec3(1.,.82,.56)*(.46*pow(along,16.)+2.*pow(along,300.)+20.*pow(along,4500.));
-    return base;
+    float gray=dot(base,vec3(.2126,.7152,.0722));
+    vec3 overcast=mix(vec3(.263,.325,.412),vec3(.54,.613,.674),cloud)*(.81+.2*smoothstep(.18,.9,gray));
+    return mix(base,mix(overcast,dusk*.83,night),cover*.94);
   }
 `
 function patch(m,cachekey,fn){
@@ -209,7 +212,7 @@ export class Stage{
    })
    this.shared={
      atlas:{value:maps.sunflowers_puresky},sol:{value:new V()},haze:{value:scene.fog.color},phase:{value:0},
-     night:{value:0},warm:{value:0},nearby:{value:null},localBounds:{value:new T.Vector4()},detail:{value:level}
+     night:{value:0},warm:{value:0},cover:{value:0},wet:{value:0},frost:{value:0},nearby:{value:null},localBounds:{value:new T.Vector4()},detail:{value:level}
    }
    this.dome=new T.Mesh(new T.SphereGeometry(1050,48,24),new T.ShaderMaterial({
      side:T.BackSide,depthWrite:false,uniforms:this.shared,
@@ -288,6 +291,19 @@ export class Stage{
          #include <map_fragment>
          diffuseColor.rgb*=vec3(`+gain+`);
        `+(groundShaders[key]||''))
+       if(['road','pave','base','grass','rubber','stone'].includes(key)){
+         sh.uniforms.wet=this.shared.wet
+         sh.uniforms.frost=this.shared.frost
+         sh.fragmentShader='uniform float wet,frost;\n'+sh.fragmentShader.replace('#include <roughnessmap_fragment>',`
+           #include <roughnessmap_fragment>
+           if((wet+frost)>.01 && vN.y>.78){
+             float pattern=yardNoise(vP.xz*.74);
+             float dampness=wet*(.48+.51*smoothstep(.29,.61,pattern));
+             diffuseColor.rgb*=1.-dampness*.42;
+             roughnessFactor=mix(roughnessFactor,.18,dampness);
+             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.65,.74,.81),frost*(.20+.50*pattern));
+           }`)
+       }
      })
    }
    tiling('pave','grey_tiles',4.35,'2.47,2.82,3.5',.34,.77)
@@ -339,6 +355,8 @@ export class Stage{
    this.scene.fog.color.lerp(new C(k.haze),f)
    this.groundDensity=lerp(this.groundDensity??k.density,k.density,f)
    this.scene.fog.density=this.groundDensity
+   const light=this.currentLight??={}
+   light.time=k.time;light.label=k.label;light.density=this.groundDensity
    this.nightMats.forEach(m=>m.emissiveIntensity=.025+s.night.value*2.7)
  }
  beam(v){

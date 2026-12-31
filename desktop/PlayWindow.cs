@@ -50,7 +50,7 @@ internal sealed class PlayWindow : Form {
         FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         AutoScroll=true;
-        Note("ROAM  BUU     /     好友联机版",24,14,W-48,24,13,gold,true);
+        Note("ROAM  BUU  2.0     /     校园自由生活版",24,14,W-48,24,13,gold,true);
         title=Note(native!=null?"好友扫码加入":"同网双人 / 试玩",23,39,268,42,27,Color.White,true);
         status=Note("未开启",288,47,195,30,14,cyan,true);
         status.TextAlign=ContentAlignment.MiddleRight;
@@ -100,7 +100,9 @@ internal sealed class PlayWindow : Form {
         timer.Tick+=(o,e)=>{
             if(remote!=null){RelayTick();return;}
             if(session==null)return;
-            if(isRoom&&session.Room.Count==2){
+            var state=isRoom?session.Room.Status:RoomBridge.RoomStatus.Open;
+            if(state==RoomBridge.RoomStatus.Recovering){Recovering(false);return;}
+            if(state==RoomBridge.RoomStatus.Together){
                until=DateTime.UtcNow.AddMinutes(15);
                status.Text="已联机    2 / 2";
                tip.Text="双人房间已连接，请保持此窗口开启。\r\n结束后关闭窗口或点「停止分享」即可断开。";
@@ -182,6 +184,10 @@ internal sealed class PlayWindow : Form {
             tip.Text="无法建立本机中转。可关闭窗口改用异地直连。";
         }
     }
+    void Recovering(bool relay){
+        status.Text="正在重连";
+        tip.Text="正在为原来的玩家保留座位，最多 "+(relay?"32":"16")+" 秒。\r\n请保持开房窗口和游戏页面开启，无需重新扫码。";
+    }
     void RelayTick(){
         if(remote.Problem!=null){
             var why=remote.Problem;
@@ -208,7 +214,9 @@ internal sealed class PlayWindow : Form {
             tip.Text=local==null?"两人分别扫码或用手机和电脑打开链接。先连接者为房主。\r\n请勿公开链接。双方就位前等待 15 分钟，关闭窗口即断开。":"将链接私发给一位好友，或请好友扫码加入。\r\n请勿公开链接。等待 15 分钟，好友加入后自动回到游戏。";
             until=DateTime.UtcNow.AddMinutes(15);
         }
-        if(remote.Room.Count==2){
+        var state=remote.Room.Status;
+        if(state==RoomBridge.RoomStatus.Recovering){Recovering(true);return;}
+        if(state==RoomBridge.RoomStatus.Together){
             status.Text="已联机    2 / 2";until=DateTime.UtcNow.AddMinutes(15);hadPair=true;
             tip.Text="正在转发本场双人游戏。请保持窗口开启。\r\n结束本次联机请点「关闭房间」。";
             return;

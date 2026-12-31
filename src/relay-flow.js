@@ -29,22 +29,23 @@ export class RelayFlow{
     const budget=lag>5000?560:lag>1150?860:lag>480?1350:lag>260?2650:6200
     const room=pose?data.r:data.id??data.campus
     let signature
-    if(kind==='pad'){
-       signature=data.a.join(',')
+    if(kind==='pad'||kind==='wheel'){
+       signature=(kind==='pad'?data.a:data.u).join(',')
        // Never suppress an input transition, especially the release.
        if(prev?.room===room&&signature===prev.signature&&age<Math.min(305,200000/budget))return false
     }else{
        if(field)signature=data.v?.join(',')
-       if(pose)signature=data.p.slice(0,7).join(',')
+       if(pose)signature=data.p.slice(0,7).join(',')+'|'+(data.ride?.slice(0,2).join(',')||'')
        if(prev?.room===room){
           const idle=signature!==undefined&&signature===prev.signature
           const step=(prev.size+14)*1000/budget
           const interval=idle?(field?2250:Math.min(790,step*3.1)):
              field?Math.min(300,step*1.9):Math.min(1190,step)
-          if(age<interval)return false
+          const change=pose&&((data.p[4]===0)!==prev.stopped||prev.seat!==data.ride?.[0])
+          if(!change&&age<interval)return false
        }
     }
-    this.last.set(kind,{at:now,size,room,signature})
+    this.last.set(kind,{at:now,size,room,signature,stopped:pose&&data.p[4]===0,seat:pose?data.ride?.[0]:null})
     return true
  }
 }

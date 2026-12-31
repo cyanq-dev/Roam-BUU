@@ -4,7 +4,7 @@ import {pad,clamp} from './math.js'
 import {defaultKeys,readKeys} from './quick-layout.js'
 
 export const STORAGE_KEY='buu-open-campus-v1'
-const defaults=()=>({v:1,campus:0,visited:[],stamps:{},jobs:{},records:{},positions:{},settings:{light:1,look:0,pin:0,lastPin:0,quality:2,autoQuality:true,sound:true,sensitivity:1,minimap:true,touchSkills:defaultKeys()}})
+const defaults=()=>({v:1,campus:0,visited:[],stamps:{},jobs:{},records:{},positions:{},settings:{light:1,cycle:true,climate:0,look:0,pin:0,lastPin:0,quality:2,autoQuality:true,sound:true,sensitivity:1,minimap:true,touchSkills:defaultKeys()}})
 let handbook
 function known(){
  if(!handbook)handbook=CAMPUSES.map((c,index)=>{
@@ -98,9 +98,10 @@ export class Notebook{
         }
         const s=saved.settings||{}
         if(Number.isInteger(s.trail))seed.settings.trail=clamp(s.trail,0,6)
-        for(const [k,max] of [['light',4],['quality',2],['look',5],['pin',12],['lastPin',12]])if(Number.isInteger(s[k]))seed.settings[k]=clamp(s[k],0,max)
+        for(const [k,max] of [['light',4],['climate',4],['quality',2],['look',5],['pin',12],['lastPin',12]])if(Number.isInteger(s[k]))seed.settings[k]=clamp(s[k],0,max)
         if(s.autoQuality==null&&s.quality<2)seed.settings.autoQuality=false
-        for(const k of ['sound','minimap','autoQuality'])if(typeof s[k]==='boolean')seed.settings[k]=s[k]
+        for(const k of ['sound','minimap','autoQuality','cycle'])if(typeof s[k]==='boolean')seed.settings[k]=s[k]
+        if(!seed.settings.cycle&&Number.isInteger(s.fixedMinute))seed.settings.fixedMinute=clamp(s.fixedMinute,0,1439)
         if(Number.isFinite(s.sensitivity))seed.settings.sensitivity=clamp(s.sensitivity,.35,2.5)
         seed.settings.touchSkills=readKeys(s.touchSkills)
       }

@@ -8,6 +8,9 @@ import {spawnVehicle,refreshVehicle,equipRide} from './vehicles.js'
 import {movePlayer} from './sports-base.js'
 import {definition} from './challenge-plan.js'
 import {createChallenge} from './open-world.js'
+import {freeMode} from './free-modes.js'
+import {CampusHunt} from './campus-hunt.js'
+import {SurvivalDerby} from './survival-derby.js'
 
 export function sportEntry(g){
    if(g.room||g.race||g.job||g.hoops||g.sport||g.push||g.flying||g.inPhoto)return
@@ -97,7 +100,7 @@ export function beginEvent(g,{kind,venue=0,mode=g.player.ride?.type||'foot',diff
  if(g.duo?.connected&&!g.duo.opening){g.duo.propose({kind,venue,mode,difficulty});return}
  const {courses,courts}=g.world.sports
  const field=kind==='track'?courses[venue]:['football','shootout'].includes(kind)?g.world.pitches[venue]:kind==='badminton'?courts[venue]:null
- const challenge=definition(kind)
+ const free=freeMode(kind),challenge=free||definition(kind)
  if(!challenge&&(!field||!modes.some(m=>m.id===mode)))return
  g.ui.close()
  g.cancelActivity()
@@ -109,7 +112,7 @@ export function beginEvent(g,{kind,venue=0,mode=g.player.ride?.type||'foot',diff
  g.noHud=false
  if(challenge){
    if(g.player.ride)g.offVehicle(true)
-   g.sport=createChallenge(g,kind)
+   g.sport=!free?createChallenge(g,kind):kind==='derby'?new SurvivalDerby(g):new CampusHunt(g,kind)
  }else clearVenue(g,kind,field,mode)
  if(kind==='track'){
    positionForRace(g,field.start,mode)

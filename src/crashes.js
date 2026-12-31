@@ -1,7 +1,7 @@
 import {clamp,dist} from './math.js'
 import {vehicleBlock} from './physics.js'
 import {refreshVehicle} from './vehicles.js'
-import {response,startDrift,advanceDrift,driftPose,damage,wear} from './crash-physics.js'
+import {response,closingImpact,deflect,startDrift,advanceDrift,driftPose,damage,wear} from './crash-physics.js'
 import {dent,treeStrike,spall,Fragments,damageSurface} from './crash-art.js'
 import {discard} from './sculpt.js'
 
@@ -89,6 +89,9 @@ export class CrashWorld{
     if(!h?.block||h.impact<1.24||g.sport||g.race||g.duo?.match||g.takeover.locked)return
     const b=h.block,target=b.v
     if(target?.held||g.t-(v.lastImpact??-10)<.35)return
+    h.impact=closingImpact(v.type,h,target)
+    if(h.impact<1.24)return
+    deflect(v,h)
     if(this.service?.vehicle===v)this.cancelRepair(g,true)
     v.lastImpact=g.t
     const {normalX:nx,normalZ:nz,impact}=h

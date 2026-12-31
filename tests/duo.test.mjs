@@ -86,8 +86,9 @@ test('Classrooms, campuses and independent room layouts remain distinct',()=>{
   assert.notEqual(key(0,1,1,204),key(0,1,1,205))
 })
 const game={plan:{index:0,sports:[{kind:'basket'}],races:[{}]},world:{pitches:[{}],sports:{courses:[{}],courts:[{}]}}}
-test('14 activities route to validated locations, sizes, modes and K1/T2 teams',()=>{
-  assert.equal(activities(game).length,14)
+test('17 activities route to validated locations, sizes, modes and K1/T2 teams',()=>{
+  assert.equal(activities(game).length,17)
+  for(const id of ['chase','hide','derby'])assert.equal(activities(game).filter(x=>x.kind===id).length,1)
   for(const item of activities(game))assert.ok(requestFor(game,item))
   assert.deepEqual(requestFor(game,{kind:'robot',size:8,duration:-1,away:'x',campus:1}),{kind:'robot',campus:5,venue:0,home:'K1',away:'T2',size:3,duration:90})
   const full=requestFor(game,{kind:'robot',size:5,duration:300,home:'T2',away:'K1'})

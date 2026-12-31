@@ -5,8 +5,9 @@ import {CAMPUSES} from './places.js'
 import {modes} from './sports-plan.js'
 import {playingCourt} from './basketball.js'
 import {clamp} from './math.js'
+import {freeModes} from './free-modes.js'
 
-const titles={football:'球场 1 对 1',hoops:'五点投篮',route:'校园环游赛',robot:'机器人足球',track:'操场竞速',badminton:'羽毛球单打',shootout:'五球点射',air:'穿环飞行',spar:'擂台切磋',flag:'校园夺旗',lights:'追光连击'}
+const titles={...Object.fromEntries(freeModes.map(m=>[m.kind,m.name])),football:'球场 1 对 1',hoops:'五点投篮',route:'校园环游赛',robot:'机器人足球',track:'操场竞速',badminton:'羽毛球单打',shootout:'五球点射',air:'穿环飞行',spar:'擂台切磋',flag:'校园夺旗',lights:'追光连击'}
 const validIndex=(n,limit)=>Number.isInteger(n)&&n>=0&&n<limit
 const validScore=x=>Number.isFinite(x)&&x>=0&&x<=1000000
 const quant=n=>Math.round(n*100)/100
@@ -49,6 +50,7 @@ export function activities(g){
  add('robot','工体六楼 · K1 / T2 · 3v3 或 5v5','soccer')
  add('spar','格挡反击 · 先拿 12 分','hand')
  add('flag','抢到旗并累计持有 15 秒','flag')
+ for(const m of freeModes)add(m.kind,m.goal,m.icon)
  if(g.world.sports.courts.length)add('badminton','隔网对打 · 争夺赛点','racket')
  if(playingCourt(g.plan).length)add('hoops','同一球场 · 五次投篮比命中数','ball')
  add('football',(g.world.pitches.length?'本校区':'北四环')+' · 同一颗球，先得 3 球','soccer')
@@ -74,7 +76,8 @@ function readPoints(s){
 function valueString(p,n){
  switch(p.kind){
     case 'route':case 'track':return n>=99999?'未完赛':n.toFixed(2)+' 秒'
-    case 'flag':return n.toFixed(1)+' 秒'
+    case 'hide':case 'chase':case 'flag':return n.toFixed(1)+' 秒'
+    case 'derby':return n>100?'存活 · '+Math.round(n-100)+'%':n.toFixed(1)+' 秒'
     case 'football':case 'hoops':case 'robot':case 'shootout':return n+' 球'
     default:return n+' 分'
  }
@@ -90,7 +93,7 @@ export class PairMatch{
     this.sent=0;this.number=0;this.seen=-1
     this.localFinal=this.remoteFinal=null
     this.peerScore=0;this.limit=0
-    this.ownsActors=['hoops','robot','air','shootout','spar','badminton'].includes(data.kind)
+    this.ownsActors=['hoops','robot','air','shootout','spar','badminton','chase','hide','derby'].includes(data.kind)
  }
  get paused(){return this.localPause||this.remotePause}
  get blocked(){return !this.active||this.paused||this.localFinal!==null}
@@ -122,6 +125,7 @@ export class PairMatch{
     this.play=s.pairStart?.(this)
  }
  layout(points){
+    if(this.scene?.layout&&['chase','hide','derby'].includes(this.data.kind))return this.scene.layout(points)
     if(this.data.kind!=='lights')return this.host?undefined:true
     const s=this.scene,items=s.items
     if(this.host)return items.map(({q})=>[q.x,q.z])

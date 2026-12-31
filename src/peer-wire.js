@@ -116,6 +116,9 @@ export class PeerWire{
  stop(reason='',silent=false){
     this.epoch++
     const {ws,pc,channel,fast,kind}=this
+    if(ws?.readyState===1)try{ws.send?.('#QUIT')}catch{}
+    this.returning=false;this.resumePass='';this.fastPose=false
+    clearTimeout(this.returnDeadline)
     this.trial?.cancel('idle',false);this.trial=null
     this.ws=this.pc=this.channel=this.fast=null
     this.flow=new RelayFlow()
@@ -136,7 +139,7 @@ export class PeerWire{
     if(!this.ready||typeof str!=='string'||str.length>maxPacket)return
     try{
        let data=JSON.parse(str)
-       if(this.viaRelay&&data?.t==='move'&&data.q!==undefined)data=expandPose(data)
+       if((this.viaRelay||this.fastPose)&&data?.t==='move'&&data.q!==undefined)data=expandPose(data)
        if(!data||typeof data!=='object'||Array.isArray(data)||typeof data.t!=='string')return
        if(this.trial){
           if(data.t==='route')this.trial.receive(data)
@@ -150,12 +153,13 @@ export class PeerWire{
     }
  }
  send(data,fast=false){
+    if(this.returning)return false
     if(this.trial?.active)return this.trial.send(data,fast)
     return this.base(data,fast)
  }
  base(data,fast=false){
-    if(!this.ready)return false
-    if(this.viaRelay&&data.t==='move')data=compactPose(data)
+    if(!this.ready||this.returning)return false
+    if((this.viaRelay||this.fastPose)&&data.t==='move')data=compactPose(data)
     const str=JSON.stringify(data)
     if(str.length>maxPacket)return false
     if(this.viaRelay&&fast&&!this.flow.take(data,str.length,performance.now()))return false
@@ -168,6 +172,13 @@ export class PeerWire{
        c.send(str);return true
     }catch{this.stop('连接已中断');return false}
  }
+ interrupted(){
+    if(this.returning||!this.ready)return
+    this.returning=true
+    this.trial?.cancel('idle',false)
+    this.returnDeadline=setTimeout(()=>this.stop('重连超时，已恢复单人漫游'),this.viaRelay?35500:17000)
+    this.notify('interrupted')
+ }
  lanMessage(s){
     if(typeof s!=='string')return
     switch(s){
@@ -175,7 +186,12 @@ export class PeerWire{
          this.host=s==='#A'
          this.notify('seat',this.host)
          break
-      case '#GO':this.enter(this.host);break
+      case '#WAIT':this.interrupted();break
+       case '#RESTORED':
+          if(!this.ready||!this.returning)return
+          clearTimeout(this.returnDeadline);this.returning=false;this.flow=new RelayFlow()
+          this.notify('restored');break
+       case '#GO':this.enter(this.host);break
       case '#LEFT':this.stop('好友已离开，已恢复单人模式');break
       case '#END':this.stop(this.viaRelay?'已关闭临时中转':'已关闭同网房间');break
       case '#FULL':this.stop('房间已有两人，请换一个房间');break
@@ -198,7 +214,8 @@ export class PeerWire{
     this.kind=protocol?'relay':'lan'
     const why=protocol?'没有接通临时房间。请让房主保持窗口开启，检查邀请是否失效，或换用另一条中转线路。':'同网连接失败，检查热点或重新扫码'
     const epoch=this.epoch
-    let attempt=0,seated=false
+    const started=performance.now()
+    let attempt=0,seated=false,retries=0
     const connect=()=>{
        if(epoch!==this.epoch)return
        let ws
@@ -210,20 +227,51 @@ export class PeerWire{
           this.ws=null
           clearTimeout(this.timeout)
           try{ws.close()}catch{}
-          // Free tunnel DNS can lag registration. Retry the same private
-          // endpoint once, only before a seat has been assigned.
-          if(protocol&&!seated&&!this.ready&&attempt++===0){
-             this.notify('retry')
-             this.timeout=setTimeout(connect,1450)
+          // Only retry the original endpoint. A seat token is held in memory.
+          if(this.resumePass&&this.ready){
+             this.interrupted()
+             this.timeout=setTimeout(connect,Math.min(2400,390*Math.pow(1.54,retries++)))
+             return
+          }
+          // A newly registered tunnel sometimes fails its first handshakes.
+          // If both failures arrived quickly, allow one last delayed attempt.
+          // Once a seat exists, only the in-memory resume path may be used.
+          if(protocol&&!seated&&!this.ready&&(attempt===0||attempt===1&&performance.now()-started<13000)){
+             this.notify('retry',++attempt)
+             this.timeout=setTimeout(connect,attempt===1?1450:3600)
              return
           }
           this.stop(seated||this.ready?'房间已关闭或网络已断开':why)
        }
+       let returned=false
+       const reclaim=()=>{
+          if(!current()||returned||!this.returning||!this.resumePass||ws.readyState!==1)return
+          if(protocol&&ws.protocol!==protocol){this.stop(why);return}
+          try{ws.send('#BACK:'+this.resumePass);returned=true}catch{lost()}
+       }
+       // Send as soon as the *same* room and subprotocol are open. On a
+       // high-latency tunnel waiting for the server prompt costs a round trip.
+       ws.onopen=reclaim
        this.timeout=setTimeout(lost,protocol?19500:15000)
        ws.onmessage=e=>{
           if(!current())return
           if(protocol&&ws.protocol!==protocol){this.stop(why);return}
-          if(e.data==='#A'||e.data==='#B'){clearTimeout(this.timeout);seated=true}
+          if(typeof e.data!=='string')return
+          if(e.data==='#RESUME?'){
+             if(!this.returning||!this.resumePass){this.stop('房间在等待原来的好友重连');return}
+             reclaim();return
+          }
+          if(this.returning&&e.data==='#FULL'&&retries<(protocol?10:5)){lost();return}
+          if(e.data==='#A'||e.data==='#B'){
+             if(this.returning){this.stop('原房间已结束，请重新邀请');return}
+             clearTimeout(this.timeout);seated=true;ws.send?.('#KEEP')
+          }
+          if(/^#PASS:[a-zA-Z0-9_-]{32}$/.test(e.data)){
+             if(seated&&!this.returning)this.resumePass=e.data.slice(6)
+             return
+          }
+          if(e.data==='#RESTORED'){clearTimeout(this.timeout);retries=0}
+          if(this.returning&&e.data.charAt(0)!=='#')return
           this.lanMessage(e.data)
        }
        ws.onclose=lost;ws.onerror=lost

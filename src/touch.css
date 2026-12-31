@@ -21,6 +21,11 @@
 .touch-play #mapbtn{width:clamp(73px,22vh,108px);border-width:2px}
 .touch-play #location{gap:2px;max-width:27vw;margin-top:1px;text-shadow:0 1px 2px #102032}
 .touch-play #campusLabel{font-size:11px;letter-spacing:.03em;gap:4px}
+#touchWeather{display:none}
+.touch-play .placeLine{display:flex;align-items:center;gap:7px;max-width:100%}
+.touch-play #touchWeather{display:flex;flex:none;gap:4px;align-items:center;color:#fff;font:700 11px/1.1 var(--mono);letter-spacing:0}
+.touch-play #touchWeather .icon{color:var(--sun)}
+.touch-play.narrow-screen #touchWeather span,.touch-play.short-screen #touchWeather span{display:none}
 .touch-play #spot{font-size:16px;max-width:22vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .touch-play #objective{position:absolute;top:calc(var(--top) + 44px);left:calc(var(--left) + clamp(73px,22vh,108px) + 9px);min-width:0;min-height:33px;height:auto;max-width:25vw;width:max-content;border-radius:10px;gap:5px;padding:6px 9px;background:#071b2cbf;border-color:#fff3}
 .touch-play #objective .missionIcon{width:16px;height:16px;background:none;color:var(--sun)}
@@ -45,8 +50,10 @@
 .touch-play #speed div{font-size:11px}
 .touch-play #speed{border-radius:9px;padding:1px 7px;white-space:nowrap}
 .touch-play #speed span{display:none}
-.touch-play #speed.bump div{font-size:0}
-.touch-play #speed.bump span{display:block;font-size:11px;margin-top:0}
+.touch-play #speed.skid{border-color:#80ffe680}
+.touch-play #speed.skid span{color:#80ffe6}
+.touch-play #speed:is(.bump,.skid) div{font-size:0}
+.touch-play #speed:is(.bump,.skid) span{display:block;font-size:11px;margin-top:0}
 .touch-play #counter{font-size:49px}
 .touch-play .tag i{width:26px;height:26px}
 .touch-play .tag span{font-size:11px}
@@ -145,7 +152,12 @@
 .touch-play .sites{grid-template-columns:repeat(3,minmax(0,1fr))}
 .touch-play .prefs{gap:12px;grid-template-columns:1fr 1fr}
 .touch-play .prefs section{padding:12px}
-.touch-play .prefs label{margin:9px 0 7px}
+.touch-play .prefs .adjust{gap:10px}
+.touch-play .prefs .prefRow{flex-wrap:nowrap;min-height:32px;gap:7px;font-size:12px}
+.touch-play .prefs .prefRow>span,.touch-play .prefs .prefRow>label{width:5em}
+.touch-play .prefs .prefRow .segments{min-width:0}
+.touch-play .prefs .controls .action{padding:7px 2px;font-size:12px}
+.touch-play .prefs .adjust h2 small{font-size:12px}
 .touch-play .prefs h2{font-size:16px;padding-bottom:10px}
 .touch-play .prefs .segments button{font-size:12px;min-height:35px;padding:4px 6px}
 .touch-play .prefs .actions{gap:6px;flex-wrap:wrap}

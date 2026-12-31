@@ -5,7 +5,7 @@ import {reach} from './poses.js'
 // camera. The eye moves forward with the neck as the player looks down.
 export function bodyView(g){
  const r=g.room
- return g.fp&&!g.inPhoto&&!g.hoops&&!g.flying&&!r?.show&&!r?.match&&!r?.cupping&&!r?.visualQuiz&&g.player.ride?.type!=='car'
+ return g.fp&&!g.inPhoto&&!g.hoops&&!g.flying&&!r?.show&&!r?.match&&!r?.cupping&&!r?.visualQuiz&&g.player.ride?.type!=='car'&&!g.duo?.passenger?.aboard
 }
 export function eyes(g){
  const {cam:c,player:p,life}=g

@@ -11,8 +11,8 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly:AssemblyTitle("联大漫游")]
 [assembly:AssemblyProduct("联大漫游 · 八校区")]
-[assembly:AssemblyDescription("八校区漫游 · 好友联机、临时中转与驾驶")]
-[assembly:AssemblyVersion("1.6.0.0")]
+[assembly:AssemblyDescription("校园自由生活版 · 双人同乘、昼夜天气和自由对抗")]
+[assembly:AssemblyVersion("2.0.0.0")]
 
 internal static class Launcher {
     internal static readonly string Home = AppDomain.CurrentDomain.BaseDirectory;

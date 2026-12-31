@@ -43,10 +43,11 @@ export function friendPanel(d){
         '<section class="relayRow"><span><b>临时中转</b><small>直连不通时，由 Windows 电脑临时开房。好友点链接加入。</small></span>'+
         b('relay','开房说明')+b('relayJoin','加入中转')+'</section>'
  }else if(page==='recover'){
-    body='<div class="roomCard"><small>本次未能加入房间</small><h2>换条连接线路</h2><p id="connectWhy"></p></div>'+
-         row(b('relay','临时中转',true)+b('relayJoin','加入中转')+b('create','重新邀请')+b('accept','粘贴直连邀请'))+
-         tip('想再试直连时，请双方切换网络后重新交换邀请和回执。旧链接不能用于新房间。')
-    foot=b('home','返回')
+    const target=relayTarget(d.importCode)
+    body='<div class="roomCard"><small>本次未能加入房间</small><h2>'+(target?'暂未接通好友':'换条连接线路')+'</h2><p id="connectWhy"></p></div>'+
+         row(b('relay','临时中转',!target)+b('relayJoin',target?'使用新邀请':'加入中转')+b('create','重新邀请')+b('accept','粘贴直连邀请'))+
+         tip(target?'重试只会连接原来的 '+target.provider+' 房间。如房主已经重新开房，请使用新邀请。':'想再试直连时，请双方切换网络后重新交换邀请和回执。旧链接不能用于新房间。')
+    foot=b('home','返回')+(target?b('retryRelay','重试原房间',true):'')
  }else if(page==='relay'){
     body=entry('用 Windows 电脑开房',native?'点下方开房按钮，在电脑窗口中选择启动。复制邀请链接私发给一位好友。':'打开 Windows 版「联大漫游.exe」，按 F2 选择临时中转。两人都用手机时，在电脑上运行「手机试玩.exe」，点异地中转，两人分别用系统浏览器打开邀请。',native?row(b('relayHost','电脑开临时房间',true)):'','globe')+
          entry('一条链接加入','房主保持开房窗口运行。只发给信任的好友，不用交换回执。Windows、电脑浏览器和手机都能加入。',row(b('relayJoin','我有中转邀请')),'friends')+
@@ -107,7 +108,7 @@ export function friendPanel(d){
     body='<div class="roomRoster">'+[self,d.peerName].map((s,i)=>'<div><b>'+s.slice(0,1)+'</b><span>'+s+'<small>'+((!i===host)?'房主':'搭档')+'</small></span></div>').join('')+'<em id="roomLatency">'+net.linkName+' · '+(d.ping?d.ping+' ms':'测速中')+'</em></div>'+
       (net.viaRelay&&!net.trial?.active&&d.ping>650?tip('当前中转延迟较高。可尝试直连，或由 Windows 游戏内开房。'):'')+
       row(b('play','邀请比赛',true)+b('meet','到好友身边')+b('guide','导航到好友')+b('travel','一起换校区'))+
-      fasterPath(net)+'<h3>快捷招呼</h3>'+row(sayings(d))+tip('比赛胜场　'+d.wins[d.slot]+'  :  '+d.wins[1-d.slot]+'　·　照片贴图只在本机显示')
+      tip(d.passenger.status()||'同乘 · 好友停稳后，靠近按 E 坐副驾或后座。F 保留接管和下车。')+fasterPath(net)+'<h3>快捷招呼</h3>'+row(sayings(d))+tip('比赛胜场　'+d.wins[d.slot]+'  :  '+d.wins[1-d.slot]+'　·　照片贴图只在本机显示')
     foot=b('leave','断开联机')+b('rename','改昵称')+b('back','继续漫游',true)
  }
  if(page==='rename'){
@@ -153,8 +154,8 @@ export function friendPanel(d){
        d.notice='请在电脑窗口启动临时中转，开启后将链接私发给好友'
        d.open('wait');net.desk(true);return
     }
-    if(id==='joinRelay'){
-       const input=get('received').value
+    if(id==='joinRelay'||id==='retryRelay'){
+       const input=id==='retryRelay'?d.importCode:get('received').value
        if(!relayTarget(input)){note.textContent='请检查中转邀请是否复制完整';return}
        d.importCode=codeIn(input)
        d.notice='正在连接临时房间…';d.open('wait')

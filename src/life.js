@@ -40,7 +40,7 @@ export class CampusLife {
  }
  get allowed(){
     const g=this.g
-    return !g.busy&&!g.takeover?.locked&&!g.push&&!g.player.ride&&!g.race&&!g.hoops&&!g.sport&&!g.flying&&g.player.grounded
+    return !g.busy&&!g.duo?.passenger?.aboard&&!g.takeover?.locked&&!g.push&&!g.player.ride&&!g.race&&!g.hoops&&!g.sport&&!g.flying&&g.player.grounded
  }
  get third(){return !!(this.seat||this.current)}
  get height(){return this.seat?-.34:this.low?-.432:0}
@@ -56,7 +56,7 @@ export class CampusLife {
     if(g.room)return null
     let other=null
     for(const l of g.world.people.list){
-       if(l.impact||l.host!=null||!runner&&l.runner)continue
+       if(l.impact||l.react||l.host!=null||!runner&&l.runner)continue
        const d=dist(l,p)
        if(d>limit||Math.abs(g.space.floor(l.x,l.z)-p.y)>.52)continue
        if(g.space.probe({x:p.x,z:p.z,y:p.y+1.23},{x:l.x,z:l.z,y:p.y+1.23},.04,true)<.98)continue

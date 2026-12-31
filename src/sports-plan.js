@@ -3,6 +3,7 @@ import {trackMetrics} from './mobility.js'
 import {racingBike,difficultyOf,startBattle,battleStep,requestKick} from './bike-battle.js'
 import {challenges,actionKey,shardKey} from './challenge-plan.js'
 
+import {freeModes,freeRecord} from './free-modes.js'
 import {CAR_LIMIT} from './car-body.js'
 export const modes=[
  {id:'foot',label:'徒步',icon:'runner',speed:6.28,accel:6.5,boost:1.42},
@@ -112,6 +113,7 @@ export function competitionRecords(p){
  ]))
  for(const [i] of p.races.entries())for(const t of modes.slice(1))times.push(p.id+':race:'+i+':'+t.id)
  const scores=[[p.id+':badminton',5],[p.id+':rally',10000],[p.id+':shuttleWins',1000000]]
+ for(const m of freeModes)scores.push([freeRecord(p.id,m.kind),m.time*100])
  for(const m of challenges)scores.push([actionKey(p.id,m.kind,'stars'),3],[actionKey(p.id,m.kind,'best'),1000000])
  for(let i=0;i<5;i++)scores.push([shardKey(p.id,i),1])
  if(p.sports.some(s=>!s.noBall&&(s.kind==='football'||s.kind==='track')))scores.push([p.id+':shootout',5])

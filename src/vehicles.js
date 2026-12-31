@@ -148,7 +148,7 @@ export function equipRide(v,stage,options){
  const model=spawnVehicle({x:v.x,z:v.z,yaw:v.yaw,type:v.type,color:v.stock},v.root.parent,stage,false,options)
  for(const [i,w] of model.wheels.entries())w.spin.rotation.x=v.wheels[i].spin.rotation.x
  model.root.visible=v.root.visible
- discard(v.root)
+ discard(v.root);v.pillion=null
  for(const key of ['root','mat','wheels','shadow','carKit','paint','color','label','brakeM','crank','bars','pedals'])
     if(model[key]!==undefined)v[key]=model[key]
  if(v.wear)dent(v)
@@ -192,7 +192,16 @@ export function traffic(stage,p,parent,space,doors=[]){
  }
  for(const [i,v] of cars.entries())v.driverSeed=107+134*p.index+3*i
  const blocks=cars.map(vehicleBlock)
+ const visibleAt=(v,focus)=>!!v.held||Math.hypot(v.x-focus.x,v.z-focus.z)<158
  return {cars,container,blocks,
+    refocus(focus){
+       // Teleports can be followed immediately by a paused results screen.
+       // Restore the vehicles in view without ticking the simulation.
+       for(const v of cars){
+          v.root.visible=visibleAt(v,focus)
+          if(v.root.visible&&v.lane&&!v.held&&!v.drift&&!v.dislodged)refreshVehicle(v,0)
+       }
+    },
     detach(v){
        const i=cars.indexOf(v)
        if(i<0)return false
@@ -208,7 +217,7 @@ export function traffic(stage,p,parent,space,doors=[]){
        const v=cars[i],lastX=v.x,was=v.speed
        if(v.waiting||v.held||v.dislodged||v.drift||v.speed===0&&v.holdTime>0){
           if(!v.held&&v.holdTime>0)v.holdTime-=dt
-          v.root.visible=!!v.held||Math.hypot(v.x-focus.x,v.z-focus.z)<158
+          v.root.visible=visibleAt(v,focus)
           continue
        }
        laneStep(v,cars,people,parked,player,dt)
@@ -228,7 +237,7 @@ export function traffic(stage,p,parent,space,doors=[]){
        // Hold an actual stop long enough for someone at the front to step
        // around to the driver's side. A slowly moving car stays off limits.
        if(was!==0&&v.speed===0&&Math.hypot(player.x-v.x,player.z-v.z)<8)v.holdTime=4.5
-       v.root.visible=Math.hypot(v.x-focus.x,v.z-focus.z)<158
+       v.root.visible=visibleAt(v,focus)
        if(v.root.visible)refreshVehicle(v,dt)
     }
  }}

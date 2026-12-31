@@ -57,7 +57,7 @@ export function landing(v,side){
 }
 export function safeToTake(g){
  return !!g.active&&!g.room&&!g.sport&&!g.hoops&&!g.race&&!g.push&&!g.flying&&!g.inPhoto&&
-    !g.duo?.match&&!g.duo?.opening&&!g.duo?.pending&&!g.life?.seat&&!g.player.duck&&g.player.grounded
+    !g.duo?.passenger?.session&&!g.duo?.match&&!g.duo?.opening&&!g.duo?.pending&&!g.life?.seat&&!g.player.duck&&g.player.grounded
 }
 
 // Extra game actors wait beside existing parking, never in a doorway, on a

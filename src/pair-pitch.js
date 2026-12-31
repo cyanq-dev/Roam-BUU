@@ -14,7 +14,7 @@ function read(b,v){
 }
 function friend(d){
  const p=d.peer
- if(!p||p.type||p.r!==String(d.g.plan.index)||performance.now()-d.actor.at>490||p.y>.68)return null
+ if(!p||p.type||p.r!==String(d.g.plan.index)||performance.now()-d.actor.at>(d.net.viaRelay&&!p.speed?1750:490)||p.y>.68)return null
  return {...p,grounded:true,speed:clamp(p.speed,0,10)}
 }
 function kickFromFriend(d,b,p){

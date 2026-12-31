@@ -9,6 +9,7 @@ import {lists} from './directory.js'
 import {vehicleBlock} from './physics.js'
 import {CAR_LIMIT} from './car-body.js'
 import {readRide} from './ride-state.js'
+import {tracking,projectSample} from './motion-buffer.js'
 import {updateWear} from './crash-art.js'
 
 const quant=n=>Math.round(n*1000)
@@ -52,7 +53,7 @@ export function readPose(packet){
  const loc=packet.door
  const door=Array.isArray(loc)&&loc.length===4&&loc.every(n=>Number.isInteger(n)&&n>=-1&&n<=9999)?loc:null
  const ride=a[5]&&packet.ride?readRide(packet.ride,a[0]/1000,a[2]/1000):null
- return {door,ride,x:a[0]/1000,y:a[1]/1000,z:a[2]/1000,yaw:a[3]/1000,speed:rides[a[5]-1]==='car'?clamp(a[4]/1000,0,CAR_LIMIT):a[4]/1000,type:rides[a[5]-1]||'',steer:a[6]/1000,a,r:packet.r}
+ return {door,ride,ms:Number.isSafeInteger(packet.ms)&&packet.ms>=0?packet.ms:null,x:a[0]/1000,y:a[1]/1000,z:a[2]/1000,yaw:a[3]/1000,speed:rides[a[5]-1]==='car'?clamp(a[4]/1000,0,CAR_LIMIT):a[4]/1000,type:rides[a[5]-1]||'',steer:a[6]/1000,a,r:packet.r}
 }
 const qt=new T.Quaternion()
 export class Partner{
@@ -77,7 +78,8 @@ export class Partner{
  }
  push(p){
     const old=this.latest
-    if(!old||old.r!==p.r||old.type!==p.type||dist(p,old)>6)this.fresh=true
+    this.velocity=tracking(old,p)
+    if(!this.velocity&&(!old||old.r!==p.r||old.type!==p.type||dist(p,old)>4.6||old.ride?.unit!==p.ride?.unit))this.fresh=true
     this.latest=p
     this.at=performance.now()
  }
@@ -92,14 +94,21 @@ export class Partner{
     if(!d||d.hideCar||suppress||place(g)!==d.r||performance.now()-this.at>4500){
        this.root.visible=false;this.fresh=true;return
     }
-    const show=dist(d,g.focus)<172||g.flying
+    const show=dist(d,g.focus)<172||g.flying||g.duo?.passenger?.session
     this.root.visible=!!show
     if(!show){this.fresh=true;return}
     this.dressRide(d)
     const a=this.avatar,v=this.v,blend=this.fresh||link?.remotePosition?1:1-Math.exp(-21*dt)
     this.fresh=false
     const z=a.root.position
-    z.x+=(d.x-z.x)*blend;z.y+=(d.y-z.y)*blend;z.z+=(d.z-z.z)*blend
+    let x=d.x,yz=d.z
+    const lead=!link&&!g.room&&!g.takeover.locked?projectSample(this.velocity,(performance.now()-this.at)/1000):0
+    if(lead){
+       const point={x:x+this.velocity.vx*lead,z:yz+this.velocity.vz*lead,y:d.y+.8}
+       const amount=g.space.probe({x,y:d.y+.8,z:yz},point,v?.type==='car'?.78:.235,false)
+       x+=(point.x-x)*amount;yz+=(point.z-yz)*amount
+    }
+    z.x+=(x-z.x)*blend;z.y+=(d.y-z.y)*blend;z.z+=(yz-z.z)*blend
     for(let i=0;i<this.bones.length;i++){
        const offset=13+i*4
        this.bones[i].quaternion.slerp(qt.fromArray(d.a,offset).normalize(),blend)
@@ -116,6 +125,8 @@ export class Partner{
        if(info){v.unit=info.unit;updateWear(v,info.levels)}
        Object.assign(v,{x:z.x+(info?info.x-d.x:0),z:z.z+(info?info.z-d.z:0),speed:d.speed,steer:d.steer})
        v.yaw+=wrap(d.yaw-v.yaw)*blend
+       const vel=this.velocity
+       v.signedSpeed=vel&&vel.vx*Math.sin(d.yaw)-vel.vz*Math.cos(d.yaw)<-.18?-d.speed:d.speed
        refreshVehicle(v,dt);v.root.position.y=z.y
        if(info?.drift){
           const k=info.drift

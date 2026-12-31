@@ -5,9 +5,9 @@ from hashlib import sha256
 import argparse
 
 ROOT=Path(__file__).resolve().parents[1]
-DEFAULT=ROOT/'联大漫游-好友联机版-全端与源码.zip'
-PLAYER=ROOT/'联大漫游-好友联机版-Windows与手机试玩.zip'
-WEB=ROOT/'联大漫游-好友联机版-手机与电脑网页.zip'
+DEFAULT=ROOT/'联大漫游-2.0校园自由生活版-全端与源码.zip'
+PLAYER=ROOT/'联大漫游-2.0校园自由生活版-Windows与手机试玩.zip'
+WEB=ROOT/'联大漫游-2.0校园自由生活版-手机与电脑网页.zip'
 
 
 def contents(player=False,web=False):
@@ -37,8 +37,8 @@ def contents(player=False,web=False):
         for pattern in ext:
             files.extend((ROOT/folder).glob(pattern))
     assert len(list((ROOT/'assets').glob('view_*.jpg')))==8
-    assert {p.stem for p in (ROOT/'assets').glob('action-*.jpg')}=={'action-'+k for k in ('flag','spar','air','lights')}
-    assert len(list((ROOT/'previews').glob('*.jpg')))==88
+    assert {p.stem for p in (ROOT/'assets').glob('action-*.jpg')}=={'action-'+k for k in ('flag','spar','air','lights','chase','hide','derby')}
+    assert len(list((ROOT/'previews').glob('*.jpg')))==98
     assert all(p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(ROOT) for p in files)
     return sorted(files,key=lambda p:p.as_posix())
 

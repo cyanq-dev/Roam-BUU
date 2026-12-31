@@ -245,7 +245,38 @@ button.passRow:hover{background:#ffffff12}
 .prefs{display:grid;grid-template-columns:.94fr 1.2fr;gap:20px}
 .prefs section{min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);background:#ffffff06;border-radius:10px;padding:clamp(18px,2.13vw,35px)}
 .prefs h2{border-bottom:1px solid var(--line);padding-bottom:17px;margin-bottom:5px}
-.prefs label{font-size:14px;margin:17px 0 10px;color:#cddbe5}
+.prefs .adjust{gap:clamp(8px,1.68vh,21px)}
+.prefs .adjust h2{display:flex;align-items:baseline;justify-content:space-between;margin:0;gap:8px}
+.prefs .adjust h2 small{font:600 14px/1.3 var(--mono);color:var(--cyan)}
+.prefRow{display:flex;align-items:center;gap:12px;min-height:35px;font-size:14px;color:#cddbe5}
+.prefRow>span,.prefRow>label{width:5.4em;flex:none}
+.prefRow .segments{flex:1;min-width:0;color:var(--paper)}
+.prefs .controls{margin-top:0}
+.prefs .controls button{flex:1;min-width:0;padding-left:6px;padding-right:6px}
+.prefs .adjust>.action{margin-top:auto}
+.prefs .swatches{flex:1;justify-content:space-between;gap:5px;max-width:320px}
+.prefs .guide{min-height:0}
+.prefs .helpGrid kbd{min-width:76px;white-space:nowrap}
+.prefs .helpGrid span{white-space:normal;line-height:1.4}
+@media(min-width:871px) and (min-height:591px){
+ body:not(.touch-play) .settings .prefs{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+ body:not(.touch-play) .prefs .adjust{overflow-y:auto}
+ body:not(.touch-play) .prefs .adjust>*{flex:none}
+ body:not(.touch-play) .prefs .guide .helpGrid{grid-template-columns:repeat(2,minmax(0,1fr));min-height:0;overflow-y:auto;padding-right:4px;margin-bottom:10px;align-content:start}
+ body:not(.touch-play) .prefs .guide .actions{flex:none}
+}
+@media(max-width:1080px){
+ .prefs .prefRow{font-size:13px;gap:8px}
+ .prefs .adjust h2 small{font-size:12px}
+ .prefs .segments button{font-size:13px}
+ .prefs .helpGrid kbd{min-width:70px;font-size:11px}
+}
+@media(max-width:470px){
+ .prefs .prefRow{flex-wrap:wrap}
+ .prefs .prefRow>span,.prefs .prefRow>label{width:100%}
+ .prefs .prefRow .segments{min-width:100%}
+}
+@media(max-width:360px){.prefs .controls .icon{display:none}}
 .segments{display:flex;background:#071522a8;padding:4px;border-radius:7px}
 .segments button{flex:1;padding:9px 4px;font-size:14px;border-radius:5px}
 .segments button.active{color:var(--sun);background:#ffffff20;font-weight:700}
@@ -255,11 +286,11 @@ button.passRow:hover{background:#ffffff12}
 .swatch i{border:1px solid #ffffff6e;background:var(--color);border-radius:50%;width:34px;height:34px}
 .swatch .icon{position:absolute;stroke-width:3}
 .swatch:has(.icon) i{outline:2px solid var(--sun);outline-offset:2px}
-#sensitivity{accent-color:var(--sun);width:100%;margin:2px 0 17px}
+#sensitivity{accent-color:var(--sun);width:100%;min-width:0;cursor:pointer;margin:0}
 .helpGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(8px,1.55vh,18px) 16px;padding:15px 0 25px}
 .helpGrid>div{display:flex;align-items:center;gap:12px;color:#c8d5dd;font-size:13px;white-space:nowrap}
 .helpGrid kbd{font:600 12px/1.4 var(--mono);width:70px;padding:4px;border-color:#ffffff45}
-.prefs .actions{margin-top:auto}
+.prefs .guide .actions{margin-top:auto}
 #panels.dialog,#panels.picture{background:#020c15a3;backdrop-filter:blur(7px)}
 .dialogBox,.pictureFrame{position:relative;max-height:94vh;overflow-y:auto;background:linear-gradient(130deg,#1b3040,#15232f);border-radius:14px;border:1px solid #ffffff36;box-shadow:0 13px 70px #0006;animation:infoIn .25s ease both}
 .dialogBox{width:min(484px,90vw);padding:35px 36px}
@@ -667,19 +698,20 @@ body:has(#shooting:not([hidden])) #keys{left:var(--safe);right:auto}
 
 /* Keep sound, map and fullscreen in the visible preference area on laptops. */
 @media(min-width:871px){
- .prefs .controls{margin-top:clamp(18px,3.7vh,42px)}
  .prefs section{padding:clamp(16px,2.3vh,27px)}
  .prefs h2{padding-bottom:12px}
  .helpGrid{gap:clamp(5px,1vh,12px) 12px;padding:10px 0 16px}
  .helpGrid kbd{padding:3px}
  .helpGrid>div{gap:9px}
 }
-@media(min-width:871px) and (max-height:800px){
+@media(min-width:871px) and (max-height:860px){
  .settings .sectionTitle{padding:11px 0 16px}
  .settings header{height:58px}
  .prefs section{padding:14px 17px}
  .prefs h2{font-size:17px;padding-bottom:9px}
- .prefs label{margin:11px 0 8px}
+ .prefs .adjust{gap:clamp(6px,1.12vh,10px)}
+ .prefs .segments button{padding:8px 4px}
+ .prefs .prefRow{min-height:28px}
  .helpGrid{padding:6px 0 11px;gap:5px 12px}
  .helpGrid kbd{line-height:1.29;padding:2px}
  .prefs .actions{flex-wrap:nowrap}
@@ -699,7 +731,8 @@ body:has(#shooting:not([hidden])) #keys{left:var(--safe);right:auto}
  .settings #content{padding-bottom:4px}
  .helpGrid{gap:4px 8px}
  .helpGrid kbd{padding:1px}
- .prefs .controls{margin-top:19px}
+ .prefs .adjust{gap:6px}
+ .prefs .segments button{padding:6px 4px}
 }
 /* On foot, K opens a matching three-by-three keyboard and mouse selector. */
 #panels.skills{background:radial-gradient(ellipse,#0815247a,#041222d9);backdrop-filter:blur(6px)}

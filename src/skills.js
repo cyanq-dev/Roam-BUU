@@ -262,6 +262,12 @@ export class Skills{
  hit(l,a,pt,angle){
     const g=this.g,m=a.m
     a.hit.add(l)
+    if(!l.indoor&&g.world.crowd?.blocks(g,l,m)){
+       g.audio.noise(630,.088,.163)
+       g.note('对方格挡','可以拉开距离，或用扫堂腿','bolt')
+       return
+    }
+    if(!l.indoor)g.world.crowd?.provoke(g,l,m)
     this.streak=g.t-this.lastHit<1.39?this.streak+1:1
     this.lastHit=g.t
     this.feedback={m,streak:this.streak}

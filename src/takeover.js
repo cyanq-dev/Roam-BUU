@@ -199,13 +199,15 @@ export class Takeover{
     meleeImpact(l,{force:Math.min(7.5,impulse.shift*.75),launch:Math.min(6.6,impulse.lift+1),id:'impact'},
        g.space.floor(l.x,l.z),Math.atan2(dx,-dz),side)
  }
- tick(){
+ tick(relocated=false){
     const g=this.g
     if(g.room)return
     for(const v of g.world.roadCars.cars){
        if(v.held)continue
        const range=v.type==='car'?11:57
-       if(!v.root.visible||v.drift||v.speed!==0||dist(v,g.focus)>range+(v.driver?3:0)){
+       // The extra margin avoids flicker while walking past the threshold.
+       // Across a teleport there is no previous viewing distance to preserve.
+       if(!v.root.visible||v.drift||v.speed!==0||dist(v,g.focus)>range+(v.driver&&!relocated?3:0)){
           if(v.driver)dismissDriver(v)
           continue
        }

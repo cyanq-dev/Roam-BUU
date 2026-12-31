@@ -5,6 +5,7 @@ import {MouseLook} from './mouse-look.js'
 import {TouchControls} from './touch.js'
 import {screenBox,surfacePoint} from './viewport.js'
 import {openSports,pickSport,sportsKey,launchSport,eventHUD} from './sports-ui.js'
+import {openFree,chooseFree,freeKey} from './free-ui.js'
 import {openChallenges,challengeKey,chooseAction} from './challenge-ui.js'
 import {definition} from './challenge-plan.js'
 import {fieldSigns} from './events.js'
@@ -37,10 +38,12 @@ const panelCodes={Tab:'campus',KeyM:'map',KeyJ:'missions',KeyB:'album',KeyH:'set
 import {dotsKey,handleDots} from './braille.js'
 import {roomKeys} from './friend-ui.js'
 import {openStudio} from './studio.js'
+import {climates} from './climate.js'
 import {wear} from './crash-physics.js'
 import {REPAIR_SECONDS} from './crashes.js'
+const weatherIcons=['','','cloud','rain','snow']
 const gameCodes=new Set('Tab Enter Escape Space Backspace KeyI KeyQ KeyX KeyY KeyZ Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Numpad1 Numpad2 Numpad3 Numpad4 Numpad5 Numpad6 Numpad7 Numpad8 Numpad9 KeyK ArrowUp ArrowDown ArrowRight ArrowLeft KeyW KeyA KeyS KeyD KeyP KeyF KeyE KeyG KeyT KeyU KeyL KeyV KeyC KeyR KeyH KeyJ KeyM KeyB KeyN ShiftLeft ShiftRight ControlLeft ControlRight'.split(' '))
-gameCodes.add('KeyO');gameCodes.add('F2');gameCodes.add('F3')
+gameCodes.add('KeyO');gameCodes.add('F2');gameCodes.add('F3');gameCodes.add('F4')
 gameCodes.add('Digit0')
 gameCodes.add('Numpad0')
 const clean=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -66,7 +69,7 @@ export class UI{
            <button id="day" data-do="light" title="切换时段 (T)"></button>
            <button id="openFriends" data-do="friends" title="好友联机 (F2)">${I('friends',18)}<span>联机</span>${K('F2')}</button>
            <button id="openFit" data-do="studio" title="造型工坊 (F3)">${I('outfit',18)}<span>造型</span>${K('F3')}</button>
-           <button id="challengeOpen" data-do="challenges" title="开放挑战 (0)">${I('bolt',18)}<span>挑战</span>${K('0')}</button>
+           <button id="challengeOpen" data-do="challenges" title="开放挑战 (0) · 自由对抗 (F4)">${I('bolt',18)}<span>挑战</span>${K('0')}</button>
            <button id="sportsOpen" data-do="sports" title="校园运动场 (O)">${I('flag',18)}<span>运动</span>${K('O')}</button>
            <button id="swap" data-do="campus" title="切换校区 (Tab)">${I('swap',17)}<span>切换校区</span>${K('Tab')}</button>
            <button id="sfx" data-do="sound" title="音效 (L)"></button>
@@ -75,7 +78,7 @@ export class UI{
         <div id="markers"></div><div id="aerialSight" hidden><i></i><span></span></div>
         <div id="place">
            <button id="mapbtn" data-do="map" title="校园地图 (M)"><canvas id="radar"></canvas><span>M</span></button>
-           <div id="location"><div id="campusLabel"></div><h2 id="spot"></h2></div>
+           <div id="location"><div id="campusLabel"></div><div class="placeLine"><h2 id="spot"></h2><small id="touchWeather"></small></div></div>
         </div>
         <div id="callSheet" hidden></div>
         <div id="interact"></div>
@@ -288,7 +291,8 @@ export class UI{
    if(g.takeover.locked&&!g.panel)return
    const [a,id]=action.split(':')
    if(a==='friends'){g.duo?.open();return}
-   if(g.duo?.match&&['sports','settings','challenges','cancelAct','more','map','campus','studio','missions','album','reset'].includes(a)){g.duo.open('match');return}
+   if(g.duo?.passenger?.aboard&&!g.panel&&['sports','challenges','freeGames','studio','missions','more','campus'].includes(a)){g.note('先请好友停车','下车后可以参加活动或换装','friends');return}
+   if(g.duo?.match&&['sports','settings','challenges','freeGames','cancelAct','more','map','campus','studio','missions','album','reset'].includes(a)){g.duo.open('match');return}
    if(a==='robot'){robotButton(g,id);return}
    const i=Number(id)
    if(pages[a]){this.open(a);return}
@@ -297,6 +301,8 @@ export class UI{
     case 'more':this.touch?.more();break
     case 'sports':this.sports();break
     case 'challenges':this.challenges(id);break
+    case 'freeGames':openFree(this,id);break
+    case 'freePick':case 'backActions':case 'freeStart':chooseFree(this,a,id);break
     case 'challengeBike':this.sports('track');pickSport(this,'sportmode','bicycle');break
     case 'pickAction':case 'beginAction':case 'seeAction':case 'pickTrail':case 'findShard':chooseAction(this,a,id);break
     case 'sportTab':case 'sportmode':case 'sportvenue':case 'sportcampus':case 'sportdifficulty':pickSport(this,a,id);break
@@ -323,7 +329,11 @@ export class UI{
     case 'quizAgain':this.quiz();break
     case 'floor':this.close();g.changeFloor(i,this.stair);break
     case 'light':g.setLight((g.settings.light+1)%skies.length);break
-    case 'time':g.setLight(i);this.open('settings');break
+    case 'time':case 'cycle':case 'climate':{
+      if(a==='time')g.setLight(i)
+      else g.climate.change(a,i)
+      this.open('settings');break
+    }
     case 'quality':g.stage.setQuality(i);g.settings.autoQuality=i===3;if(i!==3)g.settings.quality=i;g.book.save();this.open('settings');break
     case 'look':g.setLook(i);this.open('settings');break
     case 'sound':this.toggleSound();break
@@ -401,6 +411,7 @@ export class UI{
    }
    if(g.panel==='sports'){sportsKey(this,code);return}
    if(g.panel==='challenges'){challengeKey(this,code);return}
+   if(g.panel==='freeGames'){freeKey(this,code);return}
    if(g.panel==='missions'&&this.sites?.length){
       const arrows={ArrowRight:1,ArrowLeft:-1,ArrowDown:3,ArrowUp:-3}
       if(/^Digit[1-6]$/.test(code)){this.pickExperience(Number(code.slice(-1))-1);return}
@@ -450,7 +461,7 @@ export class UI{
    $('inGame').hidden=g.inPhoto||g.noHud
  }
  tick(){
-   const g=this.G,p=g.plan,player=g.player,ride=player.ride
+   const g=this.G,p=g.plan,player=g.player,ride=g.seatedRide
    if(g.takeover.scene)return
    this.photoUI()
    if(robotHUD(this))return
@@ -469,8 +480,9 @@ export class UI{
    eventHUD(this)
    const current=g.room?.title||g.room?.door.caption||g.room?.door.name||(g.push?this.placeName():g.nearSpot(30)?.name||this.placeName())
    const cluster=districtAt(p,g.focus)
-   const icon=g.settings.light===3?'moon':'sun'
-   html($('day'),I(icon,19)+'<b>'+g.light.time+'</b>')
+   const icon=weatherIcons[g.climate.state.mode]||(g.stage.shared.night.value>.5?'moon':'sun')
+   if(this.touch)html($('touchWeather'),I(icon,14)+g.climate.time+'<span>'+g.climate.label+'</span>')
+   html($('day'),I(icon,19)+'<b>'+g.climate.time+'</b><small>'+g.climate.label+'</small>')
    html($('campusLabel'),'<b></b>'+p.name+'校区 <em>/</em> '+(g.room?'室内':g.flying?'航拍':cluster))
    setText($('spot'),current)
    const mini=g.settings.minimap&&!g.room&&!g.hoops&&(!g.sport||g.sport.freeMotion||g.sport.kind==='track')
@@ -484,7 +496,7 @@ export class UI{
    if(!this.touch)skillHUD(g,$('skillHUD'))
    this.updateTags()
    const health=$('carHealth'),hp=100-wear(ride)
-   health.hidden=!ride||hp>=100||!!g.flying||!!g.sport||!!g.race||!!g.duo?.match
+   health.hidden=!!g.duo?.passenger?.aboard||!ride||hp>=100||!!g.flying||!!g.sport||!!g.race||!!g.duo?.match
    if(!health.hidden){
       const still=!ride.drift&&ride.speed===0
       const job=g.world.crashes.service,fixing=job?.vehicle===ride
@@ -500,8 +512,9 @@ export class UI{
    $('speed').hidden=!ride||!!g.flying||g.fp&&ride.type==='car'
    if(ride){
       const crash=ride.crash&&g.t-ride.crash.at<.8&&g.t>=ride.crash.at
-      html($('speed'),'<b>'+String(Math.round(ride.speed*3.6)).replace('-','−')+'</b><div>KM/H<span>'+(crash?'碰撞 · '+ride.crash.kind:ride.label)+'</span></div>')
+      html($('speed'),'<b>'+String(Math.round(ride.speed*3.6)).replace('-','−')+'</b><div>KM/H<span>'+(crash?'碰撞 · '+ride.crash.kind:Math.abs(ride.slip||0)>.21?'漂移 · '+Math.round(Math.abs(ride.slip)*57.296)+'°':ride.label)+'</span></div>')
       $('speed').classList.toggle('bump',!!crash)
+      $('speed').classList.toggle('skid',!crash&&Math.abs(ride.slip||0)>.21)
    }
    const race=g.sport?.sim||g.race
    $('counter').hidden=!race||race.elapsed>.57
@@ -577,8 +590,10 @@ export class UI{
    $('interact').classList.toggle('occupied',g.life.third)
    $('interact').classList.toggle('lookingDown',!!g.room&&g.fp&&g.cam.pitch>.96)
    $('interact').hidden=!!g.skills.current||!!v&&!['sports','challenge'].includes(q?.type)||!q||q.type==='camera'&&!g.guide||q.type==='kick'&&!!ball
-   if(q)html($('interact'),btn('key:'+({E:'KeyE',F:'KeyF',P:'KeyP',Enter:'Enter','空格':'Space'}[q.key]),q.text,K(q.key)+q.text,'prompt'))
+   if(q)html($('interact'),btn('key:'+({E:'KeyE',F:'KeyF',P:'KeyP',Enter:'Enter','空格':'Space'}[q.key]),q.text,K(q.key)+q.text,'prompt')+(q.rideAlong?btn('key:KeyE',q.rideAlong.text,K('E')+q.rideAlong.text,'prompt'):''))
    const actions=g.push?[['W','推车'],['AD','转向'],['S','倒车'],['Shift','加速'],['R','重试'],['Esc','离开']]:g.hoops?[['R','重试'],['Esc','离开球场']]:g.flying?[['WASD','移动'],['I','认楼'],['P','拍照'],['C','返回']]:v?[['WASD','驾驶'],['空格','刹车'],['V','视角'],['F','下车'],['M','地图']]:g.room?[['WASD','移动'],['V','视角'],['Q','动作'],['X','自拍'],['P','相机'],['⌫','返回']]:g.race?[['Shift','冲刺'],['R','重试'],['J','活动']]:[['WASD','移动'],['Shift','奔跑'],['Ctrl','蹲下'],['Alt','光标'],['Q','动作'],['X','自拍'],['M','地图'],['J','活动']]
+   if(g.duo?.passenger?.aboard)actions.splice(0,actions.length,['V','视角'],['F','下车'],['M','地图'])
+   if(v?.type==='car'&&!g.flying&&!g.race)actions.splice(1,0,['Shift','漂移'])
    if(g.skills.canKick){
       actions.splice(0,actions.length,['WASD','骑行'],['空格','刹车'],['M','地图'],['Q','左踹'],['E','右踹'],['V','视角'],['F','下车'])
       if(q?.type==='drop')actions.push(['Enter','交付'])
@@ -634,6 +649,7 @@ export class UI{
    }
    if(g.activeStop)add(g.activeStop,3.75,'pin',formatDist(dist(p,g.activeStop)),'goal',true)
    fieldSigns(g,add)
+   g.world.crowd.markers(g,add)
    if(!g.race&&!g.push){
       const cart=g.world.trolley
       if(cart&&!g.job&&!p.ride&&dist(p,cart.start)<17)add(cart.start,1.48,'parcel','迎新志愿者','host')
@@ -691,6 +707,7 @@ export class UI{
  }
  open(page){
     const g=this.G
+    const top=page==='settings'&&g.panel===page?$('content')?.scrollTop:0
     this.pause(page)
     const selected=page==='passport'?'album':page
     const nav=Object.entries(pages).map(([id,[key,name]])=>btn(id,name,K(key)+name,'navItem'+(selected===id?' selected':''))).join('')
@@ -700,7 +717,7 @@ export class UI{
     if(page==='missions')this.missions()
     if(page==='album')this.album()
     if(page==='passport')this.passport()
-    if(page==='settings')this.settings()
+    if(page==='settings'){this.settings();if(top)$('content').scrollTop=top}
  }
  section(title,sub,right=''){
     return '<div class="sectionTitle"><div><h1>'+title+'</h1><p>'+sub+'</p></div>'+right+'</div>'
@@ -810,7 +827,8 @@ export class UI{
     let s=this.section('校园活动',p.name+'校区　·　数字键选择体验，回车前往。向下滚动查看运动与委托。',button('passport','漫游护照','book'))
     if(lead)s+=mission('route','进行中',g.visibleTask,g.sport?'比赛已暂停。':g.hoops?'投篮进行中，按住蓄力。':g.race?'返回游戏继续计时。':g.guide.name+'　'+formatDist(dist(g.player,g.guide)),button('cancelAct','结束活动')+button('close','继续','play',true),'activeRow')
     s+=mission('flag','校园运动场','操场竞速 · 五球点射 · 羽毛球单打','选择运动项目，徒步、骑车或开车参赛。',button('sports','选择比赛','trophy',true))
-    s+=mission('bolt','开放挑战','夺旗 · 切磋 · 穿环 · 追光','八个校区各有挑战星，集星解锁光轨。',button('challenges','选择挑战','bolt',true))
+    s+=mission('friends','自由对抗','追逐战 · 躲猫猫 · 车辆生存赛','单人对战或邀请好友一起玩。',button('freeGames','选择玩法','friends',true))
+   s+=mission('bolt','开放挑战','夺旗 · 切磋 · 穿环 · 追光','八个校区各有挑战星，集星解锁光轨。',button('challenges','选择挑战','bolt',true))
     this.sites=experiences(g)
     const n=this.sites.length
     if(n)s+='<section class="visitShelf" aria-label="本校区体验"><div class="sites">'+this.sites.map((e,i)=>btn('sitePick:'+i,e.title+' · '+e.label,
@@ -908,30 +926,39 @@ export class UI{
  settings(){
     const g=this.G,s=g.settings
     const items=[
-     ['W A S D','行走或驾驶'],['Shift','按住奔跑'],['空格','跳跃或刹车'],['移动鼠标','自由转向'],['按住 Alt','临时显示光标'],['滚轮','远近或变焦'],['↑ ↓ ← →','转动或低头'],['V','切换人称'],['E','交谈、入座或互动'],['Q','动作轮盘 / 1–8'],['K','近身招式 / 1–9'],['Ctrl / Z','蹲下或站起'],['X','自拍或合影'],['Y','品尝已取的餐饮'],['退格','离开室内'],['F','上下车 / 停稳后接管'],['G / N','叫电动车 / 自行车'],['Q / E','骑行左踹 / 右踹'],['左 / 右键','锁定后出招或侧踹'],['C','航拍或返回'],['I','认楼 / 阅读灯 / 停车维修'],['P','取景与拍照'],['T','切换时段'],['R','返回起点或重试'],['U','隐藏或恢复界面'],['L','开关音效'],['Esc','释放鼠标或暂停'],['F11',desktop?'窗口或全屏':'浏览器全屏']
-    ]
-   items.push(['O','校园运动场'],['0','开放挑战'],['F3','造型工坊'])
-   items.push(['空格 / Shift + 空格','靠近足球射门 / 强射'])
-   const options=(a,list,value)=>'<div class="segments">'+list.map((k,i)=>btn(a+':'+i,k,k,i===value?'active':'')).join('')+'</div>'
+      ['W A S D','行走或驾驶'],['Shift','奔跑 / 转向时漂移'],['空格','跳跃、刹车或射门'],['Shift+空格','自由足球强射'],
+      ['移动鼠标','自由转向'],['按住 Alt','临时显示光标'],['滚轮','远近或变焦'],['↑ ↓ ← →','转动或低头'],
+      ['V','切换人称'],['Ctrl / Z','蹲下或站起'],['E','交谈、入座或互动'],['退格','离开室内'],
+      ['Q','动作轮盘 / 1–8'],['K','近身招式 / 1–9'],['X','自拍或合影'],['Y','品尝已取的餐饮'],
+      ['F','上下车 / 停稳接管'],['E','好友停车时同乘'],['G / N','叫电动车 / 自行车'],['Q / E','骑行左踹 / 右踹'],
+      ['左 / 右键','锁定后出招或侧踹'],['I','认楼、阅读灯或维修'],['C','航拍或返回'],['P','取景与拍照'],
+      ['O','校园运动场'],['0','开放挑战'],['F2','好友联机'],['F3','造型工坊'],['F4','自由对抗'],['T','切换时段'],
+      ['R','返回起点或重试'],['U','隐藏或恢复界面'],['L','开关音效'],['F11',desktop?'窗口或全屏':'浏览器全屏'],['Esc','释放鼠标或暂停']
+   ]
+   const options=(title,a,list,value)=>'<div class="prefRow" role="group" aria-label="'+title+'"><span>'+title+'</span><div class="segments">'+list.map((k,i)=>btn(a+':'+i,k,k,i===value?'active':'')).join('')+'</div></div>'
    const hints=(this.touch?[
-      ['左摇杆','轻推慢走，推到底奔跑'],['右侧滑动','环顾四周、瞄准'],['双指捏合','调整距离或取景'],['地图','轻触左上角小地图'],['···','叫车、航拍、自拍等'],['驾驶','前后加减速，左右转向'],['互动','靠近后点金色按钮'],['维修','停稳后点车况条'],['运动','选择赛场和参赛方式']
+      ['左摇杆','轻推慢走，推到底奔跑'],['右侧滑动','环顾四周、瞄准'],['双指捏合','调整距离或取景'],['地图','轻触左上角小地图'],['···','叫车、航拍、自拍等'],['驾驶','前后加减速，转向时按漂移'],['互动','靠近后点金色按钮'],['维修','停稳后点车况条'],['运动','选择赛场和参赛方式']
    ]:items).map(([k,t])=>'<div>'+K(k)+'<span>'+t+'</span></div>').join('')
     const style=jackets.map((c,i)=>btn('look:'+i,'造型 '+(i+1),'<i style="--color:#'+c.toString(16).padStart(6,'0')+'"></i>'+(i===s.look?I('check',16):''),'swatch')).join('')
     const fps=g.stage.budget.fps,scene=g.stage.renderer.domElement
     const status='已暂停　·　'+['节能','均衡','高清'][g.stage.level]+'　'+scene.width+' × '+scene.height+(fps?'　·　'+fps+' FPS':'')
     const keySetup=this.touch?button('quick:edit','自定义招式','bolt'):''
+    const clock=(g.climate.guest?'跟随房主　':'')+g.climate.time+' · '+g.climate.label
     $('content').innerHTML=this.section('游戏设置',status,keySetup+button('close','继续游戏','play',true))+
-      '<div class="prefs"><section><h2>画面与声音</h2>'+
-      '<label>时段</label>'+options('time',skies.map(e=>e.label),s.light)+
-      '<label>画质</label>'+options('quality',['节能','均衡','高清','自动'],s.autoQuality?3:s.quality)+
-      '<label>角色造型</label><div class="swatches">'+style+'</div>'+button('studio','捏脸、穿搭与车库','outfit')+
-      '<label>'+(this.touch?'转向':'鼠标')+'灵敏度</label><input type="range" min=".4" max="2.2" step=".1" value="'+s.sensitivity+'" id="sensitivity" aria-label="转向灵敏度">'+
-      '<div class="actions controls">'+button('sound',s.sound?'音效已开':'音效已关',s.sound?'sound':'mute')+button('mini',s.minimap?'小地图开':'小地图关','map')+button('full',displayLabel(),'fullscreen')+'</div></section>'+
-      '<section><h2>操作指南</h2><div class="helpGrid">'+hints+'</div><div class="actions">'+(g.room?button('roomExit','返回室外','door'):button('reset','回到起点','locate'))+button('project','项目说明','info')+(desktop?button('quit','退出游戏','close'):'')+'</div></section></div>'
+      '<div class="prefs"><section class="adjust"><h2>画面与操作</h2>'+
+      options('画质','quality',['节能','均衡','高清','自动'],s.autoQuality?3:s.quality)+
+      '<div class="actions controls">'+button('sound',s.sound?'音效已开':'音效已关',s.sound?'sound':'mute')+button('mini',s.minimap?'小地图开':'小地图关','map')+button('full',displayLabel(),'fullscreen')+'</div>'+
+      '<div class="prefRow"><label for="sensitivity">'+(this.touch?'转向':'鼠标')+'灵敏度</label><input type="range" min=".4" max="2.2" step=".1" value="'+s.sensitivity+'" id="sensitivity" aria-label="转向灵敏度"></div>'+
+      '<h2>校园环境<small>'+clock+'</small></h2>'+
+      (g.climate.guest?'':options('时钟','cycle',['固定时段','昼夜循环'],+g.climate.clock.cycling)+
+        options('固定到','time',skies.map(e=>e.label),g.climate.clock.cycling?-1:g.climate.preset)+
+        options('天气','climate',climates,g.climate.clock.mode))+
+      '<div class="prefRow"><span>角色造型</span><div class="swatches">'+style+'</div></div>'+button('studio','捏脸、穿搭与车库','outfit')+'</section>'+
+      '<section class="guide"><h2>操作指南</h2><div class="helpGrid">'+hints+'</div><div class="actions">'+(g.room?button('roomExit','返回室外','door'):button('reset','回到起点','locate'))+button('project','项目说明','info')+(desktop?button('quit','退出游戏','close'):'')+'</div></section></div>'
     $('sensitivity').oninput=e=>{s.sensitivity=+e.target.value;g.book.save()}
  }
  about(){
-   this.dialog({icon:'brand',caption:'BUU CAMPUS  /  03',title:'联大漫游 · 八校区互动版',text:'八个校区的非官方探索游戏。建筑位置依据公开楼廓、校方平面图与影像配准。按 M 搜索楼号或点楼查看位置和高度来源，也可在航拍时对准建筑按 I。楼高存在遥感误差，部分立面、室内动线和绿植仅作示意。人物和活动为虚构，请勿用于实地导航。\n\n地理数据 © OpenStreetMap contributors（ODbL），另用 GBA、CMAB 与 CBMF。渲染使用 Three.js 和 Poly Haven 的 CC0 素材。资料与许可见随包文档。进度和照片只保存在本机。独立窗口与浏览器各自存档。',ok:'返回设置',done:()=>this.open('settings')})
+   this.dialog({icon:'brand',caption:'ROAM BUU  /  2.0',title:'联大漫游 · 校园自由生活版',text:'八个校区的非官方探索游戏。建筑位置依据公开楼廓、校方平面图与影像配准。按 M 搜索楼号或点楼查看位置和高度来源，也可在航拍时对准建筑按 I。楼高存在遥感误差，部分立面、室内动线和绿植仅作示意。人物和活动为虚构，请勿用于实地导航。\n\n地理数据 © OpenStreetMap contributors（ODbL），另用 GBA、CMAB 与 CBMF。渲染使用 Three.js 和 Poly Haven 的 CC0 素材。资料与许可见随包文档。进度和照片只保存在本机。独立窗口与浏览器各自存档。',ok:'返回设置',done:()=>this.open('settings')})
    this.G.panel='about'
  }
  dialog({icon='talk',caption,title,text,ok='确定',cancel='',done}){

@@ -1,3 +1,5 @@
+import {idleKey} from './motion-buffer.js'
+import {Passenger} from './passenger.js'
 import {SharedPitches} from './pair-pitch.js'
 import {PeerWire,codeIn,lanURL} from './peer-wire.js'
 import {Partner,nickname,snapshot,readPose,meet,rendezvous,friendArrow,place} from './partner.js'
@@ -13,6 +15,7 @@ const saved=()=>{try{return localStorage.getItem(key)||''}catch{return ''}}
 export class Duo{
  constructor(g){
     this.g=g;g.duo=this
+    this.passenger=new Passenger(this)
     this.net=new PeerWire((type,data)=>this.transport(type,data))
     this.connected=false;this.name=saved()?nickname(saved()):'';this.peerName='好友'
     this.last=0;this.ping=0;this.sent=0;this.seq=0;this.seen=-1
@@ -62,6 +65,28 @@ export class Duo{
  send(data,fast=false){return this.net.send(data,fast)}
  transport(type,data){
     const g=this.g
+    if(type==='interrupted'){
+       this.passenger.leave(false)
+       g.takeover.link.abort(false)
+       this.interruptedMatch=!!(this.match||this.opening)
+       if(this.interruptedMatch)this.end()
+       this.pending=null;this.result=null
+       this.notice='网络中断 · 正在自动重连，保留座位 '+(this.net.viaRelay?32:16)+' 秒'
+       this.dialog='connected';this.refresh()
+       g.resetKeys()
+       this.badge.hidden=false;this.badge.textContent='正在重连　·　保留座位'
+       if(this.actor){this.actor.root.visible=false;this.actor.clearRide()}
+       return
+    }
+    if(type==='restored'){
+       this.notice='';this.pingAt=this.ping=this.sharedAt=0;this.last=now()
+       g.resetKeys();g.clock=now()
+       if(this.actor)this.actor.fresh=true
+       this.introduce();this.sendPose(true);g.climate?.share();this.refresh()
+       if(!this.connected)this.hello()
+       g.note('已恢复双人漫游',this.interruptedMatch?'本局中断，保留此前的胜场':'已回到原来的房间','friends')
+       return
+    }
     if(type==='route'){
        if(!this.connected||data==='idle')return
        this.ping=this.pingAt=0
@@ -73,7 +98,7 @@ export class Duo{
           else if(data==='failed'||data==='off')g.note('仍在原房间','继续使用临时中转','friends')
        }
     }else if(type==='retry'){
-       this.notice='首次连接未接通，正在重试同一房间…'
+       this.notice=data===2?'线路暂时不通，正在最后一次自动重试…':'首次连接未接通，正在重试同一房间…'
        this.refresh()
     }else if(type==='seat'){
        this.notice=data?'你是房主，等待好友加入':'已找到房间'
@@ -81,7 +106,7 @@ export class Duo{
     }else if(type==='open'){
        this.epoch++;this.notice='正在与好友同步…'
        this.dialog='wait';this.refresh()
-       this.last=now();this.lastHello=0;this.sent=0;this.seen=-1
+       this.last=now();this.lastHello=0;this.sent=0;this.seen=-1;this.canRest=false;this.sharedAt=0
        this.hello()
     }else if(type==='end'){
        const retry=!this.connected&&(data.kind==='rtc'||data.kind==='relay')
@@ -95,7 +120,7 @@ export class Duo{
  }
  hello(){
     this.lastHello=now()
-    this.send({t:'hello',v:2,campus:this.g.plan.index,light:this.g.settings.light,name:this.name||(this.host?'领队':'搭档'),style:styleOf(this.g.style)})
+    this.send({t:'hello',v:2,packed:1,still:1,campus:this.g.plan.index,light:this.g.settings.light,name:this.name||(this.host?'领队':'搭档'),style:styleOf(this.g.style)})
  }
  identity(p){
     const name=nickname(p.name),style=styleOf(p.style)
@@ -117,7 +142,7 @@ export class Duo{
        if(g.plan.index!==p.campus)await g.visit(p.campus)
        if(ticket!==this.epoch)return
        if(g.plan.index!==p.campus){this.net.stop('校区加载失败');return}
-       if(Number.isInteger(p.light)&&p.light>=0&&p.light<=3)g.setLight(p.light)
+       // Room weather is independent of saved solo preferences.
        this.onSite=false
     }
     this.fields=new SharedPitches(this)
@@ -134,7 +159,10 @@ export class Duo{
     if(p.t==='hello'){
        if(p.v!==2||!Number.isInteger(p.campus)||!CAMPUSES[p.campus]){this.net.stop('版本不一致，请双方刷新到最新版');return}
        if(!this.connected){
-          if(!this.gotHello)this.hello()
+          this.net.fastPose=p.packed===1
+          this.canRest=p.still===1
+          // The WebSocket room already sends a reliable hello at #GO.
+          if(!this.gotHello&&this.net.kind==='rtc')this.hello()
           this.gotHello=true
           this.sync(p).catch(()=>this.net.stop('同步校区失败，请重新连接'))
        }else this.send({t:'ready'})
@@ -152,10 +180,16 @@ export class Duo{
        return
     }
     if(!this.connected)return
+    if(p.t==='seat'){this.passenger.receive(p);return}
+    if(p.t==='climate'){g.climate?.receive(p);return}
     if(p.t==='ride'){g.takeover.link.receive(p);return}
     if(p.t==='field'){this.fields?.receive(p);return}
     if(p.t==='identity'){
        this.nextIdentity={name:nickname(p.name),style:styleOf(p.style)}
+    }else if(p.t==='still'&&this.canRest&&this.net.viaRelay&&p.n===this.seen&&this.peer?.speed===0){
+       // Only extend the most recent stationary pose. Never revive a dropped
+       // vehicle, advance a moving pose, or accept an earlier seat generation.
+       if(!this.match&&now()-this.actor.at<4300&&this.peer.r===place(g))this.actor.at=now()
     }else if(p.t==='move'&&Number.isSafeInteger(p.n)&&p.n>this.seen){
        const pose=readPose(p)
        if(!pose)return
@@ -195,6 +229,7 @@ export class Duo{
  moveToFriend(guide=false){
     const g=this.g,p=this.peer
     if(!p||this.match||g.busy)return
+    if(this.passenger.session){this.ui.close();g.note('正在同乘','停车后按 F 下车再集合','friends');return}
     this.ui.close()
     if(!rendezvous(g,p,guide))g.note('此处不方便集合','请结束当前任务，或让好友先走到附近空地')
  }
@@ -203,7 +238,7 @@ export class Duo{
  }
  propose(data){
     const option=requestFor(this.g,data)
-    if(!this.connected||!option||this.g.takeover.locked||this.match||this.pending||this.opening)return false
+    if(this.net.returning||!this.connected||!option||this.g.takeover.locked||this.match||this.pending||this.opening)return false
     const id=(this.host?'A':'B')+(++this.seq)
     this.pending={id,data:option,mine:true,at:now()}
     this.result=null;this.notice=''
@@ -223,6 +258,7 @@ export class Duo{
     }
  }
  async launch(p){
+    this.passenger.leave(false)
     const g=this.g,option=p.data
     this.pending=null;this.session=p.id;this.opening=true;this.running=false
     this.remoteLoaded=false;this.localLoaded=false;this.started=now()
@@ -265,7 +301,10 @@ export class Duo{
     const g=this.g,match=this.match
     this.match=null;this.opening=false;this.session=null;this.running=false
     this.localLoaded=this.remoteLoaded=false
-    if(match){match.dispose();this.separate=true}
+    if(match){
+       match.dispose();this.separate=true
+       if(this.connected&&!this.net.returning)this.sendPose(true)
+    }
     if(g.panel==='friends')this.ui.close()
     if(summary){
        this.result=summary
@@ -274,12 +313,14 @@ export class Duo{
     }else if(message)g.note(message,'已回到校园漫游','friends')
  }
  clear(){
+    this.passenger.leave(false);this.passenger.seen=0
+    this.g.climate?.leave()
     this.g.takeover.link.clear()
     this.epoch++
     this.connected=this.connecting=this.gotHello=this.gotReady=false
     if(this.match||this.opening)this.end()
     this.nextIdentity=null;this.separate=false
-    this.lastIdentity=0;this.ping=0;this.pingAt=0
+    this.lastIdentity=0;this.ping=0;this.pingAt=0;this.lastIdle='';this.lastMoveAt=0
     this.pending=this.result=this.ticket=this.importCode=null
     this.actor?.dispose();this.actor=null;this.fields=null
     this.badge.hidden=true
@@ -291,21 +332,36 @@ export class Duo{
     if(!silent){this.ui.close();this.g.note('已返回单人漫游')}
  }
  sendPose(reliable=false){
-    this.sent=now()
-    this.send({t:'move',n:++this.motion,...snapshot(this.g)},!reliable)
+    const t=this.sent=now(),key=idleKey(this.g)
+    const relay=this.net.viaRelay&&!this.net.trial?.active
+    if(!reliable&&key&&this.lastIdle===key){
+       if(t-this.lastMoveAt<(relay?840:380))return
+       // Once idle animations settle, refresh a parked player without
+       // repeatedly resending all 64 joint components on the same WSS stream.
+       if(relay&&this.canRest&&this.g.player.speed===0&&t-this.restAt>1250&&t-this.fullAt<4700){
+          if(this.send({t:'still',n:this.fullNumber}))this.lastMoveAt=t
+          return
+       }
+    }
+    if(this.send({t:'move',n:++this.motion,ms:Math.round(t),...snapshot(this.g)},!reliable)){
+       if(key!==this.lastIdle)this.restAt=t
+       this.fullAt=t;this.fullNumber=this.motion
+       this.lastIdle=key;this.lastMoveAt=t
+    }
  }
  motion=0
  tick(dt){
-    if(!this.net.ready)return
+    if(!this.net.ready||this.net.returning)return
     const t=now(),g=this.g
     if(t-this.last>30000||this.net.disconnectedAt&&t-this.net.disconnectedAt>18000){
        this.net.stop('长时间未收到好友消息，已恢复单人');return
     }
-    if(!this.gotReady&&t-this.lastHello>(this.net.viaRelay?4200:1100))this.hello()
+    if((!this.gotReady||!this.connected)&&t-this.lastHello>(this.net.viaRelay?8900:1100))this.hello()
     if(!this.pingAt||t-this.pingAt>2400){
        this.pingAt=t;this.net.flow.probe(t);this.send({t:'ping',at:t})
     }
     if(!this.connected||g.busy)return
+    if(this.host&&this.gotReady&&(!this.sharedAt||t-this.sharedAt>6400))g.climate?.share()
     g.takeover.link.watch()
     if(g.takeover.link.ticket)return
     if(this.pending&&t-this.pending.at>60000)this.reply(false)
@@ -318,9 +374,11 @@ export class Duo{
     if(!m)this.fields?.tick(dt)
     if(m?.active)m.tick(dt)
     const relay=this.net.viaRelay&&!this.net.trial?.active
-    const every=relay&&m?.ownsActors?1850:relay&&m?.play?.remotePosition?1200:g.panel?370:m?.ownsActors?450:relay?74:56
-    if(t-this.sent>every)this.sendPose()
+    const every=relay&&m?.play?.remotePosition?1200:g.panel?370:relay?74:56
+    // The match referee owns all visible avatars in these rounds.
+    if(!m?.ownsActors&&t-this.sent>every)this.sendPose()
     this.actor?.tick(Math.min(.15,dt),!!m?.ownsActors)
+    this.passenger.watch()
     if(this.lastBadge&&t-this.lastBadge<95)return
     this.lastBadge=t
     const btn=document.getElementById('openFriends')
@@ -328,7 +386,7 @@ export class Duo{
     this.badge.hidden=!!(g.inPhoto||g.noHud||g.flying||g.room?.match&&!m)
     this.badge.classList.toggle('duoGame',!!m)
     this.badge.classList.toggle('partnerWaiting',!!(m?.remotePause||m?.localFinal!=null))
-    const text=m?m.status():this.peerName+'　'+friendArrow(g,this.peer)+'　‹ 联机'
+    const text=m?m.status():this.passenger.status()||this.peerName+'　'+friendArrow(g,this.peer)+'　‹ 联机'
     if(this.badge.textContent!==text)this.badge.textContent=text
  }
 }

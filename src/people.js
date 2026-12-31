@@ -1,3 +1,4 @@
+import {DistantCrowd} from './distant-crowd.js'
 import {faceRows,details,hairdo,headwear} from './portrait.js'
 import {styleOf,paints,darks,shoes,hairs,faces,shade} from './style-book.js'
 import * as T from 'three'
@@ -7,6 +8,7 @@ import {waveNPC,props} from './poses.js'
 import {Sculpt,bodyMaterial,group} from './sculpt.js'
 import {hand,watch} from './hands.js'
 import {advanceImpact,impactPose} from './impact.js'
+import {defencePose} from './crowd.js'
 import {runningLane,walkAgent,trackMetrics} from './mobility.js'
 
 export const jackets=[0x1653a6,0xbd4830,0x215c55,0x3a3648,0x966c37,0x61759e]
@@ -224,7 +226,9 @@ export function student({hero=false,seed=17,look=0,runner=false,staff=false,seat
  const sleeve=staff?0xeee9df:hero?paints[f.sleeve]:(r()<.67?shirt:0xdbd8c6),denim=hero?darks[f.denim]:pick(jeans,r)
  const bag=hero||!runner&&!staff&&!seated&&r()<.56
  const parts={root,hips,chest,head,female,hero,bag}
- parts.lids=face(head,mat,skin,hero?hairs[f.hair]:pick(hairColors,r),female,hero,r,f,hero?photo:'')
+ const hair=hero?hairs[f.hair]:pick(hairColors,r)
+ parts.palette={hair,skin,shirt,sleeve,denim}
+ parts.lids=face(head,mat,skin,hair,female,hero,r,f,hero?photo:'')
  parts.backpack=body(chest,hero,mat,shirt,sleeve,skin,bag,r,f)
  if(f?.bag===2)parts.sling=true
  if(f?.bag===1){parts.noPack=true;parts.backpack.visible=false}
@@ -371,7 +375,8 @@ export function pedestrians(plan,space,nav,world){
     }
  }
  for(let i=0;i<list.length;i++)list[i].checkAt=(i*.063)%.65
- return {list,parent,hosts,tick(dt,time,cam,focus,fast,scene=null){
+ const distant=new DistantCrowd(parent,list,source)
+ return {list,parent,hosts,distant,tick(dt,time,cam,focus,fast,scene=null,game=null){
    for(let i=0;i<list.length;i++){
      const l=list[i]
      const d=dist(l,cam.position)
@@ -396,8 +401,12 @@ export function pedestrians(plan,space,nav,world){
      else if(l.reaction){
        l.yaw+=wrap(l.reaction.yaw-l.yaw)*(1-Math.exp(-dt*13))
        l.energy=0
+     }else if(scene&&yieldAtDoor(l,scene,space,dt)){
+       // Keep the opening door clear before choosing a new movement.
+     }else if(game?.world.crowd.step(l,game,dt)){
+       // A defensive step or a scheduled stop takes priority over walking.
      }else if(l.route){
-       if(!scene||!yieldAtDoor(l,scene,space,dt))walkAgent(l,list,focus,space,nav,dt,time)
+       walkAgent(l,list,focus,space,nav,dt,time)
      }
      else if(old<10)l.yaw+=wrap(aim(l,focus)-l.yaw)*(1-Math.exp(-dt*4))
      const visible=d<(fast?74:120)
@@ -410,6 +419,7 @@ export function pedestrians(plan,space,nav,world){
      if(h||l.grace>0||d<47||Math.floor(time*37+i)%3===0)pose(l.a,l.phase,l.energy||0,time+l.time)
      if(h)impactPose(l.a,h)
      else if(l.reaction)waveNPC(l.a,time-l.reaction.start,l.reaction.kind)
+     else if(l.react||l.evade>0)defencePose(l)
      else if(l.host!=null){
        l.a.limbs[1].arm.rotation.z=.18+.08*Math.sin(time*2+l.time)
        if(old>2.45&&old<8&&Math.sin(time*1.34)>.38){

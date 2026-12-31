@@ -24,10 +24,16 @@ with sync_playwright() as pw:
     for i,(width,height) in enumerate([(1440,900),(1280,720),(1024,640),(1366,768)]):
         p.set_viewport_size({'width':width,'height':height})
         p.wait_for_timeout(280)
-        assert p.evaluate("""()=>[...document.querySelectorAll('.prefs .controls button')].every(el=>{
-          let r=el.getBoundingClientRect(),c=document.querySelector('#content').getBoundingClientRect()
-          return r.x>=0&&r.right<innerWidth&&r.top>0&&r.bottom<=c.bottom&&r.bottom<=innerHeight
-        })"""),(width,height)
+        assert p.evaluate("""()=>{
+          const buttons=[...document.querySelectorAll('.prefs .controls button,.prefs .segments button,.prefs .guide .actions button,.prefs [data-do="studio"]')]
+          const fits=el=>el.scrollWidth<=el.clientWidth+1
+          const keyboard=[...document.querySelectorAll('.helpGrid kbd')]
+          return buttons.length>=22 && keyboard.length>30 && keyboard.every(fits) && buttons.every(el=>{
+            let r=el.getBoundingClientRect(),c=document.querySelector('#content').getBoundingClientRect()
+            return fits(el)&&r.x>=0&&r.right<innerWidth&&r.top>0&&r.bottom<=c.bottom&&r.bottom<=innerHeight&&
+              el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+          })
+        }"""),(width,height)
         p.screenshot(path=str(out/f'quality_{width}_{args.channel}.jpg'),quality=90)
         for level in ([0,1,2] if not i else [0,2]):
             start=time.monotonic()

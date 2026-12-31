@@ -1,0 +1,64 @@
+/* The cards are screenshots taken in this game, never a player's album. */
+#actionDesk header .freeLink{background:#43eace20;border-color:#54eacb68;color:#7ff5dc}
+#panels.freeGames{background:radial-gradient(ellipse at 15% 0%,#17505de6,#101f32eb 55%,#0a1624f3)}
+#freeDesk{--tone:#4de7cb;max-height:96%;width:min(94%,1000px);overflow:auto;overscroll-behavior:contain;padding:25px 30px 24px;border:1px solid #cdeaff34;border-radius:22px;background:linear-gradient(150deg,#17394a,#102534 44%,#0e2131);box-shadow:0 30px 120px #0012227a}
+#freeDesk :is(header,footer,footer span,header b,small){display:flex;align-items:center}
+#freeDesk header{gap:14px}
+#freeDesk h1{font-size:25px;letter-spacing:.04em;margin:0;color:#f3fbff}
+#freeDesk header span{border-left:1px solid #ffffff40;padding-left:14px;color:#afc8d8;font-size:14px}
+#freeDesk header b{gap:6px;color:#b0cfde;font-size:13px;margin-left:auto}
+#freeDesk header button{font-weight:700;font-size:14px;gap:6px;height:40px;border:1px solid #ffffff30;border-radius:11px;background:#ffffff09}
+#freeDesk header button:first-child{padding:0 13px 0 8px}
+#freeDesk header button:last-child{width:40px;padding:0}
+#freeDesk nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:23px 0}
+#freeDesk nav button{position:relative;isolation:isolate;overflow:hidden;border:2px solid #d2eaff21;min-width:0;height:clamp(190px,34vh,305px);padding:0;text-align:left;border-radius:17px;background:#0d202c;color:var(--mode);transition:border-color .18s,transform .18s}
+#freeDesk nav button:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#08203444,#09203000 25%,#05162518 41%,#071629db 79%,#06172af9);z-index:-1}
+#freeDesk nav button[aria-pressed=true]{border-color:var(--mode);box-shadow:0 6px 22px #00112280;transform:translateY(-3px)}
+#freeDesk nav img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;opacity:.86;transition:transform .3s ease}
+#freeDesk nav button[aria-pressed=true] img{opacity:1;transform:scale(1.04)}
+#freeDesk nav div{position:absolute;left:18px;bottom:18px;display:grid;gap:7px}
+#freeDesk nav small{gap:4px;position:absolute;top:12px;left:12px;background:#071729d9;font-size:12px;line-height:1.6;letter-spacing:.03em;padding:3px 8px;border-radius:8px;color:#fff}
+#freeDesk nav strong{font-size:22px;color:white}
+#freeDesk nav span{font-size:13px;font-weight:600;color:#ccdce6}
+#freeDesk nav [aria-pressed=true] :is(strong,span){color:var(--mode)}
+#freeDesk nav kbd{position:absolute;right:14px;top:14px;color:#fff;background:#0d2337aa}
+#freeDesk article b{font-size:20px;color:var(--tone)}
+#freeDesk p{font-size:15px;line-height:1.6;color:#d1e3ec;margin:10px 0 0}
+#freeDesk footer{gap:10px;justify-content:space-between;border-top:1px solid #a4b9c838;padding-top:18px;margin-top:17px}
+#freeDesk footer span{gap:8px;font-size:14px;color:#bbd3e0}
+#freeDesk footer button{gap:10px;padding:0 18px;height:44px;color:#0a2330;font-size:16px;font-weight:800;border-radius:11px;background:var(--tone);white-space:nowrap}
+#freeDesk footer kbd{background:transparent;color:inherit;border-color:#0f263770;box-shadow:none}
+#freeDesk button:focus-visible{outline:2px solid white;outline-offset:1px}
+@media(hover:hover){#freeDesk header button:hover{background:#ffffff22}#freeDesk nav button:hover{border-color:var(--mode)}#freeDesk footer button:hover{filter:brightness(1.12)}}
+:is(.touch-play,.compact-height) #freeDesk{width:min(98%,900px);padding:12px 17px;max-height:99%;border-radius:16px}
+:is(.touch-play,.compact-height) #freeDesk header{gap:10px}
+:is(.touch-play,.compact-height) #freeDesk header button{height:34px;font-size:13px}
+:is(.touch-play,.compact-height) #freeDesk header button:last-child{width:34px}
+:is(.touch-play,.compact-height) #freeDesk h1{font-size:19px}
+:is(.touch-play,.compact-height) #freeDesk nav{gap:9px;margin:12px 0}
+:is(.touch-play,.compact-height) #freeDesk nav button{height:clamp(100px,37vh,219px);border-radius:12px}
+:is(.touch-play,.compact-height) #freeDesk nav small{top:7px;left:7px;font-size:11px;padding:1px 5px}
+#freeDesk nav [data-mode-id=hide] img{object-position:center 30%}
+.touch-play #freeDesk nav [data-mode-id=hide] small{left:auto;right:7px}
+:is(.touch-play,.compact-height) #freeDesk nav div{left:10px;bottom:10px;gap:3px}
+:is(.touch-play,.compact-height) #freeDesk nav strong{font-size:17px}
+:is(.touch-play,.compact-height) #freeDesk nav span{font-size:11px}
+:is(.touch-play,.compact-height) #freeDesk article b{font-size:15px}
+:is(.touch-play,.compact-height) #freeDesk p{font-size:13px;line-height:1.47;margin-top:4px}
+:is(.touch-play,.compact-height) #freeDesk footer{margin-top:8px;padding-top:8px}
+:is(.touch-play,.compact-height) #freeDesk footer span{font-size:12px}
+:is(.touch-play,.compact-height) #freeDesk footer button{height:35px;font-size:14px;padding:0 12px}
+.touch-play.narrow-screen #freeDesk{padding:8px 10px}
+.touch-play.narrow-screen #freeDesk nav{margin:7px 0}
+.touch-play.narrow-screen #freeDesk nav button{height:clamp(72px,31vh,126px)}
+.touch-play.narrow-screen #freeDesk header span,.touch-play.narrow-screen #freeDesk nav span,.touch-play.narrow-screen #actionDesk :is(.rideLink,.freeLink) svg{display:none}
+.touch-play.narrow-screen #freeDesk p{font-size:11px}
+.touch-play.narrow-screen #freeDesk footer{margin-top:5px;padding-top:5px}
+.touch-play.short-screen #freeDesk nav button{height:clamp(60px,31vh,122px)}
+.touch-play.short-screen #freeDesk nav span{display:none}
+
+#roundRadar{position:absolute;left:var(--safe);top:var(--gap);height:clamp(88px,16vh,144px);pointer-events:none}
+.duoRound #roundRadar{top:calc(var(--gap) + 48px)}
+.touch-play #roundRadar{left:var(--left);top:var(--top);height:clamp(60px,22vh,94px)}
+.touch-play .duoRound #roundRadar{top:calc(var(--top) + 39px)}
+.touch-play.narrow-screen .duoRound #roundRadar{height:54px;top:calc(var(--top) + 44px)}

@@ -64,7 +64,7 @@ function dashboard(root){
 function wheel(root){
  const column=group(root,-.35,.912,-.468)
  column.rotation.x=-.338
- const rim=group(column)
+ const rim=group(column),sleeves=new Sculpt(2)
  const a=new Sculpt(2)
  a.pushGeo(new T.TorusGeometry(.174,.016,14,64),0,0,0,1,1,1,0x191e21)
  for(const s of [-1,1]){
@@ -73,16 +73,17 @@ function wheel(root){
    for(let j=-1;j<=1;j++)a.box(s*.104+.019*j,.008,.028,.011,.006,.005,brushed,.002)
    a.rod(.024*s,-.019,.026,.04*s,-.162,0,.016,trim,.01)
    // Sleeve, ribbed cuff, curled fingers and thumb.
-   a.rod(.265*s,-.23,.28,.198*s,-.042,.064,.066,bone,.046)
-   a.rod(.201*s,-.047,.066,.19*s,-.027,.043,.046,0x244579,.042)
-   a.orb(.183*s,.001,.012,.037,.054,.048,skin,[.26,0,.2*s])
-   for(let j=0;j<4;j++)a.orb(.172*s,-.019+j*.017,-.009,.028,.011,.017,skin)
-   a.orb(.158*s,.033,.021,.014,.031,.018,skin,[.23,0,.39*s])
+   sleeves.rod(.265*s,-.23,.28,.198*s,-.042,.064,.066,bone,.046)
+   sleeves.rod(.201*s,-.047,.066,.19*s,-.027,.043,.046,0x244579,.042)
+   sleeves.orb(.183*s,.001,.012,.037,.054,.048,skin,[.26,0,.2*s])
+   for(let j=0;j<4;j++)sleeves.orb(.172*s,-.019+j*.017,-.009,.028,.011,.017,skin)
+   sleeves.orb(.158*s,.033,.021,.014,.031,.018,skin,[.23,0,.39*s])
  }
  a.orb(0,-.01,.009,.083,.062,.049,leather)
  a.rod(-.024,.023,.056,0,-.006,.062,.004,brushed)
  a.rod(0,-.006,.062,.024,.023,.056,.004,brushed)
  a.finish(rim,new T.MeshStandardMaterial({vertexColors:true,roughness:.72,emissive:0x060607}),false)
+ rim.sleeves=sleeves.finish(rim,new T.MeshStandardMaterial({vertexColors:true,roughness:.72}),false)
  return rim
 }
 
@@ -125,13 +126,14 @@ function mapDisplay(game,ctx,car){
  ctx.fillStyle='#eef5fd';ctx.font='bold 34px Microsoft YaHei, sans-serif'
  ctx.fillText(p.name+'校区',22,43)
  ctx.fillStyle='#9decd6';ctx.font='bold 36px Arial'
- ctx.fillText(game.light.time,393,43)
+ ctx.fillText(game.climate.time,393,43)
  ctx.beginPath();ctx.moveTo(256,144);ctx.lineTo(237,191);ctx.lineTo(256,181);ctx.lineTo(275,191);ctx.closePath()
  ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.fillStyle='#0d5da6';ctx.fill();ctx.stroke()
 }
 
-export function driverEye(v){
- return {x:v.x-.349*Math.cos(v.yaw)-.104*Math.sin(v.yaw),y:1.438,z:v.z-.349*Math.sin(v.yaw)+.104*Math.cos(v.yaw)}
+export function driverEye(v,passenger=false){
+ const x=passenger?.349:-.349
+ return {x:v.x+x*Math.cos(v.yaw)-.104*Math.sin(v.yaw),y:1.438,z:v.z+x*Math.sin(v.yaw)+.104*Math.cos(v.yaw)}
 }
 
 // Built once per game. All eight campuses use this one instrument panel and
@@ -162,6 +164,7 @@ export class Cabin{
    this.root.position.set(v.x,.056,v.z)
    this.root.rotation.y=-v.yaw
    this.rim.rotation.z=-v.steer*.98
+   this.rim.sleeves.visible=!g.duo?.passenger?.aboard
    if(this.next>g.t&&this.root.visible&&this.name===g.plan.id)return
    this.name=g.plan.id
    this.next=g.t+[.216,.106,.068][g.stage.level]

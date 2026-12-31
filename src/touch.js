@@ -53,7 +53,7 @@ export class TouchControls{
    // physical y-axis. Handle drags in landscape coordinates in that case.
    this.panelScroll(ui.panel)
  }
- get driving(){return !!(this.g.player.ride||this.g.push)}
+ get driving(){return !!(this.g.player.ride||this.g.push||this.g.sport?.kind==='derby')}
  down(e){
    if(!this.g.active||e.button!==0)return
    const id=e.pointerId
@@ -145,13 +145,13 @@ export class TouchControls{
  lookEnd(e){this.view.delete(e.pointerId)}
  update(q){
     const g=this.g,v=g.player.ride,r=g.room,s=g.sport
-    const mode=r?.match?(r.match.sim?'robot':'robotPen'):hasTable(r)?'table':s?s.kind:g.hoops?'hoops':g.race?'race':g.push?'trolley':g.flying?'drone':v?v.type:'foot'
-    const state=[mode,!!v,!!r,g.life.low,!!g.life.seat,!!g.life.tray,!!r?.door.directory,g.skills.canKick,!!s,!!s?.sim?.battle,!!g.duo?.match].join('|')
+    const mode=g.duo?.passenger?.aboard?'passenger':r?.match?(r.match.sim?'robot':'robotPen'):hasTable(r)?'table':s?s.kind:g.hoops?'hoops':g.race?'race':g.push?'trolley':g.flying?'drone':v?v.type:'foot'
+    const state=[mode,s?.seeker,!!v,!!r,g.life.low,!!g.life.seat,!!g.life.tray,!!r?.door.directory,g.skills.canKick,!!s,!!s?.sim?.battle,!!g.duo?.match].join('|')
     if(this.state!==state){
       this.state=state
       node('inGame').dataset.mode=mode
       this.layer.hidden=mode==='table'
-      this.pad.hidden=!!g.hoops||mode==='table'||mode==='robotPen'
+      this.pad.hidden=!!g.hoops||mode==='table'||mode==='robotPen'||mode==='passenger'
       node('touchView').hidden=!!(g.hoops||s||g.flying||mode==='table')
       node('stickHint').textContent=s?.kind==='track'?'左右换道':this.driving?'方向':s?.kind==='shootout'?'瞄准':s?'移动':'外推奔跑'
       let list=''
@@ -160,7 +160,9 @@ export class TouchControls{
          if(g.duo?.match&&code==='Escape'){icon='pause';label='暂停'}
          list+=control(code,icon,label,css)
       }
-      if(mode==='robot'){
+      if(mode==='passenger'){
+        add('KeyF','door','下车','main')
+      }else if(mode==='robot'){
         add('Space','soccer','射门','main')
         add('KeyE','arrow','传球','side')
         add('KeyQ','swap','换人','high')
@@ -187,6 +189,20 @@ export class TouchControls{
         add('KeyE','feather','吊球','side')
         add('KeyQ','bolt','扣杀','high')
         add('Escape','close','退出','top')
+      }else if(mode==='chase'){
+        add('KeyQ','bolt','冲刺','main')
+        add('KeyE','scooter',v?'收车':'放车','side')
+        if(v){add('Space','brake','刹车','high');add('KeyW','gas','前进','top')}
+        else add('ShiftLeft','runner','跑','high')
+      }else if(mode==='hide'){
+        add('KeyE',s.seeker?'eye':'parcel',s.seeker?'辨认':'伪装','main')
+        add('Space',s.seeker?'locate':'tiles',s.seeker?'扫描':'诱饵','side')
+        add('ShiftLeft','runner','跑','high')
+      }else if(mode==='derby'){
+        add('KeyE','bolt','护盾','main')
+        add('Space','brake','刹车','side')
+        add('ShiftLeft','repeat','漂移','high')
+        add('KeyW','gas','油门','top')
       }else if(s?.kind==='flag'||s?.kind==='lights'){
         const hunt=s.kind==='lights'
         add(hunt?'Space':'KeyE',hunt?'bolt':'flag',hunt?'吸附':'夺旗','main')
@@ -226,7 +242,10 @@ export class TouchControls{
         add('KeyF','door','下车','high')
         if(g.skills.canKick){
           add('KeyQ','prev','左踹','side');add('KeyE','next','右踹','top')
-        }else add('KeyW','gas','加速','side')
+        }else {
+          add('KeyW','gas','加速','side')
+          if(v.type==='car')add('ShiftLeft','repeat','漂移','top')
+        }
       }else{
         add(g.life.low?'KeyZ':'Space',g.life.low?'person':'jump',g.life.low||g.life.seat?'起身':'跳跃','main')
         add('KeyQ','gesture','动作','side')
@@ -243,12 +262,13 @@ export class TouchControls{
     const show=q&&q.type!=='off'&&q.type!=='camera'&&!g.skills.current&&!s
     const prm=show?q.type==='kick'?'射门':q.text:''
     const prompt=node('touchPrompt'),code=trigger(q)
-    if(this.prompt!==prm+code){
-       this.prompt=prm+code
+    const hint=prm+code+(q?.rideAlong?.text||'')
+    if(this.prompt!==hint){
+       this.prompt=hint
        prompt.hidden=!show
        if(show){
           const icon=({sports:'flag',race:'timer',track:'timer',racket:'racket',football:'soccer',kick:'soccer',vehicle:'car',takeover:'car',talk:'talk',enter:'door',basket:'ball'})[q.type]||'hand'
-          prompt.innerHTML=control(code,icon,prm,'primary-pad')+(q.type==='kick'?control('strongShot','bolt','强射'):'')
+          prompt.innerHTML=control(code,icon,prm,'primary-pad')+(q.type==='kick'?control('strongShot','bolt','强射'):q.rideAlong?control('KeyE','friends',q.rideAlong.text,'primary-pad'):'')
        }
     }
  }

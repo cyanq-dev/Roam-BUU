@@ -100,7 +100,7 @@ export class Brush{
    this.doors=[]
    this.seats=[]
    this.lod=[];this.reduced=[]
-   this.mobileBatches=screenBox.touch&&plan.id!=='inside'?new MobileBatches():null
+   this.mobileBatches=plan.id!=='inside'?new MobileBatches():null
    this.lastQuality=-1
    this.signs=new Map()
    this.marks=[]

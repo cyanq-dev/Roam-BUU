@@ -3,8 +3,7 @@ import {definition,recordRun} from './challenge-plan.js'
 import {burst} from './play-art.js'
 
 export class Challenge extends EventScene{
- constructor(g,kind){
-    const m=definition(kind)
+ constructor(g,kind,m=definition(kind)){
     super(g,kind,m.name)
     this.challenge=m
     this.retry={kind}

@@ -23,6 +23,12 @@ BRIDGE=r"""
     constructor(url,protocol){
        if(url!=='wss://relay-test-qa.lab.lhr.life/roam-buu/pair'||!protocol.startsWith('roam.'))throw Error('unexpected endpoint')
        this.readyState=1;this.bufferedAmount=0;this.protocol=protocol
+       if(window.faults>0){
+          window.faults--
+          this.close=()=>{this.readyState=3}
+          queueMicrotask(()=>this.onerror?.({}))
+          return
+       }
        const post=data=>this.onmessage?.({data})
        lane.onmessage=e=>{
           if(e.data==='#B'){
@@ -57,7 +63,13 @@ def verify(file):
             p.goto(url+'#buu=BUU2L.relay-test-qa.lab.'+'Q'*32,wait_until='domcontentloaded')
             p.wait_for_selector('[data-room=joinRelay]',timeout=87000)
             assert p.evaluate("!location.hash")
+            if i:p.evaluate('window.faults=3')
             act(p,'joinRelay')
+            if i:
+                wait(p,"d.dialog==='recover'&&!d.net.kind&&faults===0",16000)
+                assert p.evaluate("!location.hash&&!JSON.stringify(localStorage).includes('Q'.repeat(32))&&!document.body.innerText.includes('Q'.repeat(32))")
+                act(p,'retryRelay')
+                print('Two bounded retries, one-tap same room, no invitation stored or displayed')
             wait(p,"d.net.kind==='relay'&&(d.dialog==='wait'||d.connected)",26000)
             pages.append(p)
         a,b=pages

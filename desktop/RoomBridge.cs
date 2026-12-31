@@ -12,10 +12,78 @@ internal sealed class RoomBridge : IDisposable {
     readonly object gate=new object();
     readonly Action<string> native;
     Peer first,second;
-    bool closed;
+    bool closed,viaRelay;
+    // A seat survives a brief transport loss. A recovery token belongs only
+    // to that original socket, never to the invitation URL or the other peer.
+    string waitingA,waitingB;
+    Timer deadline;
+    bool Waiting { get { return waitingA!=null||waitingB!=null; } }
+    static string NewPass(){
+        var data=new byte[24];
+        using(var rng=RandomNumberGenerator.Create())rng.GetBytes(data);
+        return Convert.ToBase64String(data).Replace("+","-").Replace("/","_");
+    }
+    void CancelWait(){
+        waitingA=waitingB=null;
+        if(deadline!=null){deadline.Dispose();deadline=null;}
+    }
+    void Depart(){
+        CancelWait();
+        if(first!=null)first.Send("#LEFT");
+        if(second!=null)second.Send("#LEFT");
+        if(native==null)first=null;
+        second=null;
+    }
+    void WaitForSeat(){
+        if(deadline==null){
+            Timer timer=null;
+            timer=new Timer(delegate(object unused){
+                lock(gate)if(!closed&&deadline==timer&&Waiting)Depart();
+            },null,viaRelay?32000:16000,Timeout.Infinite);
+            deadline=timer;
+        }
+        if(first!=null)first.Send("#WAIT");
+        if(second!=null)second.Send("#WAIT");
+    }
+    void Message(Peer peer,string text){
+        if(text.Length>0&&text[0]=='#'){
+            lock(gate){
+                if(closed)return;
+                if(peer==first||peer==second){
+                    if(text=="#KEEP"){
+                        if(peer.Pass==null)peer.Pass=NewPass();
+                        peer.Send("#PASS:"+peer.Pass);
+                    }
+                    if(text=="#QUIT")peer.Intentional=true;
+                }else if(peer.Returning&&text.Length==38&&text.StartsWith("#BACK:",StringComparison.Ordinal)){
+                    string ticket=text.Substring(6);
+                    if(first==null&&waitingA==ticket){first=peer;waitingA=null;}
+                    else if(second==null&&waitingB==ticket){second=peer;waitingB=null;}
+                    else{peer.Send("#FULL");return;}
+                    peer.Returning=false;
+                    peer.Pass=ticket;
+                    peer.Extend();
+                    if(first!=null&&second!=null){
+                        CancelWait();first.Send("#RESTORED");second.Send("#RESTORED");
+                    }else peer.Send("#WAIT");
+                }
+            }
+            return;
+        }
+        if(!peer.Returning)Forward(peer,text);
+    }
     internal RoomBridge(Action<string> endpoint){
         native=endpoint;
         if(native!=null)first=new Peer(endpoint);
+    }
+    // The window must read the pair and its reservations in one snapshot.
+    // A temporarily empty chair never ends a tunnel during recovery.
+    internal enum RoomStatus { Open, Together, Recovering }
+    internal RoomStatus Status {
+        get {lock(gate){
+            if(Waiting)return RoomStatus.Recovering;
+            return first!=null&&second!=null?RoomStatus.Together:RoomStatus.Open;
+        }}
     }
     internal int Count { get { lock(gate)return (first==null?0:1)+(second==null?0:1); } }
     internal void LocalSend(string msg){
@@ -54,27 +122,36 @@ internal sealed class RoomBridge : IDisposable {
         stream.Write(bytes,0,bytes.Length);
         var peer=new Peer(client,stream);
         lock(gate){
-            if(closed||second!=null){
+            if(closed||!Waiting&&second!=null){
                 try{
                     peer.Direct(1,Encoding.ASCII.GetBytes("#FULL"));
                     peer.Direct(8,new byte[]{3,232});
                 }finally{peer.Finish();}
                 return true;
             }
-            if(first==null){first=peer;first.Send("#A");}
+            // A relay reconnect may spend several seconds on the public tunnel
+            // before the first WebSocket frame reaches this loopback listener.
+            viaRelay=protocol!=null;
+            if(Waiting){
+                client.ReceiveTimeout=viaRelay?14500:4500;
+                peer.Returning=true;
+                peer.Send("#RESUME?");
+            }
+            else if(first==null){first=peer;first.Send("#A");}
             else{
                 second=peer;second.Send("#B");
                 first.Send("#GO");second.Send("#GO");
             }
         }
-        try{peer.Read(s=>Forward(peer,s));}
+        try{peer.Read(s=>Message(peer,s));}
         finally{
             lock(gate){
                 if(first==peer||second==peer){
-                    var other=first==peer?second:first;
-                    if(other!=null)other.Send("#LEFT");
-                    if(native==null)first=null;
-                    second=null;
+                    bool keep=peer.Pass!=null&&!peer.Intentional&&(Waiting||first!=null&&second!=null);
+                    if(first==peer){first=null;if(keep)waitingA=peer.Pass;}
+                    else{second=null;if(keep)waitingB=peer.Pass;}
+                    if(keep)WaitForSeat();
+                    else Depart();
                 }
             }
             peer.Finish();
@@ -84,7 +161,7 @@ internal sealed class RoomBridge : IDisposable {
     public void Dispose(){
         lock(gate){
             if(closed)return;
-            closed=true;
+            closed=true;CancelWait();
             if(first!=null)first.Finish();
             if(second!=null)second.Finish();
             first=second=null;
@@ -97,6 +174,9 @@ internal sealed class RoomBridge : IDisposable {
         readonly BlockingCollection<byte[]> output;
         readonly object writeGate=new object();
         readonly UTF8Encoding utf8=new UTF8Encoding(false,true);
+        internal string Pass;
+        internal bool Intentional,Returning;
+        internal void Extend(){socket.ReceiveTimeout=45000;}
         internal Peer(Action<string> send){local=send;}
         internal Peer(TcpClient client,NetworkStream s){
             socket=client;stream=s;output=new BlockingCollection<byte[]>(64);

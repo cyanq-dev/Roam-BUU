@@ -21,6 +21,8 @@ import {Takeover} from './takeover.js'
 import {CrashWorld} from './crashes.js'
 import {wear} from './crash-physics.js'
 import {makePitches,playPitches,kicking} from './pitch.js'
+import {SkidTrails} from './skid-trails.js'
+import {Climate} from './climate.js'
 import {skies} from './stage.js'
 import {makePlan,CAMPUSES} from './places.js'
 import {sportsFor} from './sports-plan.js'
@@ -38,6 +40,7 @@ import {discard} from './sculpt.js'
 import {burst} from './play-art.js'
 import {Collision,Routes,drive,lengthOf} from './physics.js'
 import {outfit} from './maker.js'
+import {CampusCrowd} from './crowd.js'
 import {CampusLife} from './life.js'
 import {makeRoom} from './rooms.js'
 import {Album,CampusSound} from './progress.js'
@@ -74,6 +77,8 @@ function createWorld(stage,index){
  const world={p,g,space,routes,cars,people,roadCars,moving,pitches,trolley,sports:sportsFor(p)}
  world.street=new OpenWorld(world)
  world.crashes=new CrashWorld(world)
+ world.skids=new SkidTrails(moving)
+ world.crowd=new CampusCrowd(world)
  return world
 }
 export class Game{
@@ -90,6 +95,7 @@ export class Game{
     this.shadow=shadowShape(1.28,.85,.68)
     stage.scene.add(this.hero.root,this.shadow)
     stage.weather(this.settings.light,true)
+    this.climate=new Climate(this)
     this.player={x:0,z:0,y:.06,yaw:0,speed:0,phase:0,ride:null,vx:0,vz:0,vy:0,grounded:true}
     this.cam={yaw:0,pitch:.116,first:false,dist:5.22,pull:5.22,lockedUntil:0}
     this.panel='';this.inPhoto=false;this.flying=null;this.noHud=false
@@ -110,7 +116,8 @@ export class Game{
  get plan(){return this.world.p}
  get focus(){return this.flying||this.player}
  get space(){return this.room?.space||this.world.space}
- get active(){return !this.busy&&!this.panel&&!this.hidden&&!this.duo?.match?.blocked}
+ get active(){return !this.duo?.net?.returning&&!this.busy&&!this.panel&&!this.hidden&&!this.duo?.match?.blocked}
+ get seatedRide(){return this.player.ride||this.duo?.passenger?.vehicle}
  get fp(){
    if(this.sport)return false
    if(this.room&&(!this.life.third||this.life.low))return !this.room.follow
@@ -118,7 +125,7 @@ export class Game{
  }
  get selected(){return this.nearSpot(22)||this.nearSpot()}
  get catalog(){return this.book.data}
- get light(){return skies[this.settings.light]}
+ get light(){return this.stage.currentLight||skies[this.settings.light]}
  parkingSpot(v){
    const space=this.world.space,car=v.type==='car'
    const places=[-HALF,HALF,PI,0].map((a,i)=>walk(v,v.yaw+a,car?(i<2?1.83:3.13):(i<2?1.24:1.74)))
@@ -168,21 +175,21 @@ export class Game{
    return storeStyle(applied,portrait)
  }
  setLight(i){
-   this.settings.light=i%skies.length
-   this.stage.weather(this.settings.light,!!this.panel)
-   this.book.save()
+   if(!this.climate.change('light',i%skies.length))return
    this.note(this.light.label+'  '+this.light.time,'','sun')
  }
  remember(){
     const s=this.player
-    if(!this.world||this.room||this.race||this.push||this.hoops||this.sport||this.busy||this.life.seat||this.inPhoto||this.takeover.locked)return
+    if(!this.world||this.room||this.race||this.push||this.hoops||this.sport||this.busy||this.life.seat||this.inPhoto||this.takeover.locked||this.duo?.passenger?.aboard)return
     // Position saves happen only on valid ground, outside vehicles and timed activities.
     const pt=this.world.space.place(s,.38)
     this.catalog.positions[this.plan.id]={x:pt.x,z:pt.z,y:this.world.space.floor(pt.x,pt.z,s.y),yaw:this.cam.yaw,survey:2}
     this.book.save()
  }
  teleport(pt,{remember=false,radius=.4}={}){
+   this.duo?.passenger?.leave()
    this.takeover.abort()
+   this.world.crowd.recoil=0
    if(this.push)returnBags(this)
    if(this.inPhoto)this.stopPhoto()
    this.life.cancel(true)
@@ -194,6 +201,8 @@ export class Game{
    Object.assign(this.player,{duck:false,x:v.x,z:v.z,y:this.space.floor(v.x,v.z,pt.y),yaw:pt.yaw||0,vx:0,vy:0,vz:0,speed:0,grounded:true,ride:null})
    Object.assign(this.cam,{yaw:this.player.yaw,pitch:.116,pull:this.cam.dist,lockedUntil:0})
    this.resetKeys()
+   this.world.roadCars.refocus(this.focus)
+   this.takeover.tick(true)
    this.syncPlayer(0)
    this.updateCamera(.2)
    if(remember)this.remember()
@@ -260,7 +269,7 @@ export class Game{
    if(this.room&&(!this.life.third||this.life.low))this.room.follow=!this.room.follow
    else this.cam.first=!this.cam.first
    if(this.fp&&this.life.third)this.cam.yaw=this.player.yaw
-   this.cam.pitch=this.fp?(this.player.ride?.type==='car'?.152:this.life.seat?.72:.018):.116
+   this.cam.pitch=this.fp?(this.seatedRide?.type==='car'?.152:this.life.seat?.72:.018):.116
    this.note(this.fp?'第一人称':'第三人称',this.fp&&!this.player.ride?(this.ui.touch?'下滑画面看身体':'鼠标下移或按 ↓ 看身体'):'','eye')
  }
  rotate(dx,dy){
@@ -304,7 +313,7 @@ export class Game{
    if(this.hoops){courtCamera(this);return}
    const {stage,player:p,cam:c}=this
    const camera=stage.camera
-   const riding=p.ride,car=riding?.type==='car'
+   const riding=this.seatedRide,car=riding?.type==='car'
    let pos,fov=56,viewYaw=c.yaw
    if(this.room?.cupping){
       const {x,z}=this.room.g.samples
@@ -324,11 +333,11 @@ export class Game{
       pos=this.selfie?this.life.portraitCamera():this.postcard?.pos||{x:p.x,y:p.y+(car?1.89:1.677)+this.life.height,z:p.z}
    }else if(this.fp){
       const v=riding||p
-      pos=car?driverEye(v):eyes(this)
+      pos=car?driverEye(v,this.duo?.passenger?.aboard):this.duo?.passenger?.aboard?{...walk(p,c.yaw,.11),y:p.y+1.66}:eyes(this)
       fov=car?78:68
    }else{
       const act=this.life.third,seat=!!this.life.seat,t=this.life.current?.partner
-      const base={x:t?(p.x+t.x)/2:p.x,y:p.y+(car?1.27:seat?1.139:1.316+this.life.height),z:t?(p.z+t.z)/2:p.z}
+      const base={x:t?(p.x+t.x)/2:p.x,y:p.y+(this.sport?.disguised?.69:car?1.27:seat?1.139:1.316+this.life.height),z:t?(p.z+t.z)/2:p.z}
       // Ease off the central backpack silhouette while keeping the actual
       // aim, mouse sensitivity and walk direction unchanged.
       const mix=(!act&&!riding&&!this.push)?this.skills.framing:0
@@ -340,7 +349,7 @@ export class Game{
       }
       const pitch=clamp(c.pitch+(car?.26:act&&!this.life.low?-.052:.127),-.127,1.485)
       let len=(this.life.third?Math.min(seat?2.729:3.24,c.dist):c.dist)+(riding?(car?2.65:1.06)+Math.abs(riding.speed)*.04:0)
-      if(this.sport?.kind==='flag')len+=1.12
+      if(this.sport?.kind==='flag'||this.sport?.kind==='hide')len+=1.12
       len=lerp(len,Math.min(len,4.01),mix)
       const delta={x:-Math.sin(viewYaw)*Math.cos(pitch),y:Math.sin(pitch),z:Math.cos(viewYaw)*Math.cos(pitch)}
       if(this.push){
@@ -376,12 +385,11 @@ export class Game{
    if(Math.abs(camera.fov-fov)>.01){camera.fov=fov;camera.updateProjectionMatrix()}
    camera.updateMatrixWorld()
    const show=first||this.room?.show||this.selfie||this.flying||(!this.inPhoto&&!this.fp&&c.pull>.86)
-   this.hero.root.visible=!!show&&!car&&!this.room?.cupping
+   this.hero.root.visible=!!show&&!car&&!this.room?.cupping&&!this.sport?.disguised
    this.shadow.visible=this.hero.root.visible&&!riding&&!this.life.seat
    if(riding)riding.root.visible=!!this.flying||!this.inPhoto&&(!this.fp||!car)
    const fog=stage.scene.fog
-   if(this.flying)fog.density=this.light.density*.52
-   else fog.density=this.light.density
+   fog.density=this.light.density*(this.flying?.52:1)
  }
  goRoom(door){
    if(this.room||this.flying||this.player.ride||this.race||this.push)return
@@ -454,7 +462,7 @@ export class Game{
     return closest(cars.filter(v=>!v.away&&!v.drift),this.player,radius)
  }
  vehicle(){
-    if(this.room||this.flying||this.inPhoto||this.race||this.sport||this.hoops||this.takeover.locked)return
+    if(this.room||this.flying||this.inPhoto||this.race||this.sport||this.hoops||this.takeover.locked||this.duo?.passenger?.aboard)return
     const p=this.player
     if(p.ride){this.offVehicle();return}
     if(this.takeover.request())return
@@ -471,13 +479,13 @@ export class Game{
     else if(!this.world.cars.includes(v))this.world.cars.push(v)
     p.ride=v
     this.takeover.link.board(v)
-    v.speed=0;v.steer=0;v.braking=false;v.crash=null
+    v.speed=0;v.steer=0;v.slip=0;v.braking=false;v.crash=null
     this.world.space.setVehicles(this.world.cars,v)
     Object.assign(p,{x:v.x,z:v.z,y:.06,yaw:v.yaw,vx:0,vz:0,vy:0,speed:0,grounded:true,duck:false})
     this.cam.yaw=v.yaw;this.cam.pitch=this.cam.first?.152:.142
     this.resetKeys()
     this.audio.noise(530,.16,.24)
-    if(transferred)this.note('已接管 · '+v.label,this.ui.touch?'摇杆控制方向 · 点下车返回步行':'W 加速 · 空格刹车 · F 下车',v.type)
+    if(transferred)this.note('已接管 · '+v.label,this.ui.touch?'摇杆控制方向 · 点下车返回步行':'W 加速 · Shift 转弯漂移 · 空格刹车 · F 下车',v.type)
     else if(twoWheels(v))this.note('正在骑行 · '+v.label,this.ui.touch?'摇杆控制骑行 · 点右侧按键向两边踹':'Q 左踹 · E 右踹 · 锁定鼠标后也可按左右键',v.type)
     else this.note('已上车 · '+v.label,this.ui.touch?'摇杆前推加速，后拉刹车或倒车':'W 加速 · S 刹车或倒车 · F 下车','car')
  }
@@ -485,10 +493,11 @@ export class Game{
     const p=this.player,v=p.ride
     if(!v)return
     if(!force&&(v.drift||Math.abs(v.speed)>2.3)){this.note('请先减速',this.ui.touch?'长按右下角刹车':'按住空格刹车','car');return}
+    this.duo?.passenger?.leave()
     this.world.crashes.cancelRepair(this)
     this.world.crashes.stop(v)
     this.skills.reset()
-    v.speed=v.steer=0;v.root.visible=true;refreshVehicle(v,0)
+    v.speed=v.steer=v.slip=0;v.root.visible=true;refreshVehicle(v,0)
     p.ride=null
     this.space.setVehicles(this.world.cars)
     const side=v.type==='car'?1.72:1.06
@@ -785,8 +794,10 @@ export class Game{
    if(this.room)return this.life.roomAction()
    const p=this.player
    if(this.job&&dist(this.guide,p)<6.1)return {type:'drop',text:'交付物品',key:twoWheels(p.ride)?'Enter':'E'}
-   const driver=this.takeover.prompt()
-   if(driver)return driver
+   if(this.duo?.passenger?.aboard)return null
+   const driver=this.takeover.prompt(),rideAlong=this.duo?.passenger?.prompt()
+   if(driver)return rideAlong?{...driver,rideAlong}:driver
+   if(rideAlong)return rideAlong
    const entry=sportEntry(this)
    if(entry)return entry
    const challenge=this.world.street.entry(this)
@@ -821,6 +832,7 @@ export class Game{
  }
  action(){
    const q=this.context()
+   if(q?.type==='rideAlong'||q?.rideAlong){this.duo.passenger.request();return}
    if(q?.type==='kick'&&!this.ui.touch)return
    if(q&&this.life.use(q))return
    if(q&&q.type!=='camera')this.life.stop()
@@ -933,11 +945,16 @@ export class Game{
  }
  key(code){
    if(this.busy||this.taking)return
+   if(this.duo?.net?.returning&&!this.panel&&code!=='F2'&&code!=='Escape')return
    this.audio.start()
    if(this.panel){this.ui.panelKey(code);return}
    if(this.takeover.locked){
       if(code==='Escape'||code==='KeyH'){this.takeover.abort();this.ui.open('settings')}
       return
+   }
+   if(this.duo?.passenger?.aboard){
+      if(code==='KeyF'){this.duo.passenger.dismount();return}
+      if(!['KeyV','KeyH','Escape','F2','KeyL','KeyU','KeyT','KeyM'].includes(code))return
    }
    if(code==='ControlLeft'||code==='ControlRight'){
       // The flight controller reads the held key directly for descent.
@@ -946,7 +963,7 @@ export class Game{
       return
    }
    if(code==='F2'){this.duo?.open();return}
-   if(this.duo?.match&&['Escape','Digit0','Numpad0','KeyH','KeyO','KeyR','Tab','F3','KeyM','KeyJ','KeyB'].includes(code)){this.duo.open('match');return}
+   if(this.duo?.match&&['Escape','Digit0','Numpad0','KeyH','KeyO','KeyR','Tab','F3','F4','KeyM','KeyJ','KeyB'].includes(code)){this.duo.open('match');return}
    if(this.duo?.match?.blocked)return
    if(this.duo?.match?.data.kind==='route'&&!['Space','KeyV','KeyQ','KeyE','KeyL','KeyT'].includes(code))return
    if(this.room?.cupping){cupKey(this,code);return}
@@ -963,6 +980,7 @@ export class Game{
       else if(code==='KeyT')this.setLight(this.settings.light+1)
       return
    }
+   if(code==='F4'){this.ui.handle('freeGames');return}
    if(code==='F3'){this.ui.handle('studio');return}
    if(code==='KeyO'){this.ui.sports();return}
    if(code==='Digit0'||code==='Numpad0'){this.ui.challenges();return}
@@ -1052,6 +1070,8 @@ export class Game{
 
 
  movement(dt){
+   if(this.duo?.passenger?.aboard){this.duo.passenger.follow(dt);return}
+   if(this.duo?.passenger?.carrying&&!this.duo.passenger.session.ok)return
    if(this.takeover.locked){this.takeover.advance(dt);return}
    if(this.room?.cupping){cupTick(this);return}
    if(this.room?.visualQuiz)return
@@ -1072,6 +1092,7 @@ export class Game{
       if(!this.sport.freeMotion||this.sport.blockMove||this.sport.done)return
    }
    if(this.push){pushStep(this,dt,dx,forward,fast);return}
+   if(this.world.crowd.stepPlayer(this,dt))return
    if(this.skills.tick(dt))return
    if(this.life.step(dx||forward))return
    if(this.flying){
@@ -1085,10 +1106,11 @@ export class Game{
    if(p.ride){
      const v=p.ride
      if(v.drift)return
-     v.braking=!!(down('Space')||v.speed*forward<0)
+     const slide=v.type==='car'&&fast&&v.speed>5
+     v.braking=!!(down('Space')||slide||v.speed*forward<0)
      const before={x:v.x,z:v.z,yaw:v.yaw,speed:v.speed}
      const hp=100-wear(v)
-     const collision=drive(v,hp?forward:0,dx,!hp||down('Space'),dt,this.space)
+     const collision=drive(v,hp?forward:0,dx,!hp||down('Space'),dt,this.space,slide,this.climate.grip)
      if(dt>0&&v.contact?.impact>=1.24)this.world.crashes.hit(this,v,v.contact)
      if(hp<20)v.speed=clamp(v.speed,-4,Math.min(v.type==='car'?11.1:5,Math.abs(v.speed)))
      const bump=strike(this.world.people.list,before,v,dt,this.space)
@@ -1114,7 +1136,7 @@ export class Game{
      return
    }
    const m=Math.hypot(dx,forward)
-   const speed=this.life.low?1.35:this.room?(fast?4.3:2.55):(fast?7.54:3.23)
+   const speed=this.life.low?1.35:this.room?(fast?4.3:2.55):(this.sport?.boost>0?9.15:fast?7.54:3.23)
    const factor=m?speed/Math.max(1,m):0
    const vx=(Math.cos(c.yaw)*dx+Math.sin(c.yaw)*forward)*factor,vz=(Math.sin(c.yaw)*dx-Math.cos(c.yaw)*forward)*factor
    const k=p.grounded?(m?12:17):4.3
@@ -1152,6 +1174,7 @@ export class Game{
     else if(!this.sport)kicking(this)
     if(bodyView(this))bodyPose(this)
     if(this.skills.current)skillPose(this,this.skills.current)
+    this.world.crowd.posePlayer(this)
     this.shadow.position.set(p.x,this.space.floor(p.x,p.z,p.y)+.024,p.z)
     this.shadow.material.opacity=.71-clamp((p.y-this.shadow.position.y)*.42,0,.52)
     this.sport?.pose?.()
@@ -1169,6 +1192,7 @@ export class Game{
     this.updateCamera(dt)
     this.world.street.update(this,dt)
     this.world.bumper?.update(dt)
+    this.world.skids.update(this,dt)
     if(this.sport?.done){if(this.duo?.match)this.duo.match.done();else leaveEvent(this,true);return}
     this.raceUpdate(dt)
     this.room?.lunch?.(this.t,this)
@@ -1180,7 +1204,8 @@ export class Game{
     if(!this.room){
        if(!this.inPhoto){
          if(!this.sport&&!this.duo?.connected)playPitches(this,dt)
-         this.world.people.tick(dt,this.t,this.stage.camera,this.player,this.stage.level===0,this.takeover.scene)
+         this.world.crowd.prepare(this,dt)
+         this.world.people.tick(dt,this.t,this.stage.camera,this.player,this.stage.level===0,this.takeover.scene,this)
          this.sport?.clearGround()
          this.world.roadCars.update(dt,this.flying||this.player,this.world.people.list,this.space.vehicles,this.player,this.takeover.scene?.guard)
          this.takeover.tick()
@@ -1198,8 +1223,10 @@ export class Game{
    if(!this.world)return
    this.updatePins()
    const g=this.room?.g||this.world.g
-   const ride=this.player.ride
+   const ride=this.seatedRide
+   this.duo?.passenger?.render()
    useHeightField(this.stage,g)
+   this.climate.render()
    this.stage.beam(ride)
    g.scenePlayer=this.player
    g.sceneWish=this.catalog.wish
@@ -1209,7 +1236,10 @@ export class Game{
       this.cabin.sync(this,ride)
    }else if(this.cabin)this.cabin.root.visible=false
    this.skills.fx.draw(this.t,this.inPhoto||!!this.flying,this.fp)
-   this.stage.draw(dt,this.postcard?.pos||this.flying||this.player)
+   const distant=this.room||this.inPhoto?null:this.world.people.distant
+   distant?.begin(this.stage.camera,this.stage.level)
+   try{this.stage.draw(dt,this.postcard?.pos||this.flying||this.player)}
+   finally{distant?.end()}
    this.frame++
  }
  loop(now){
@@ -1218,6 +1248,7 @@ export class Game{
     if(!this.world||this.busy||this.hidden)return
     this.duo?.tick(Math.min(.15,elapsed))
     if(this.active){
+      this.climate.tick(Math.min(elapsed,.5))
       this.stage.frameSample(elapsed,!this.inPhoto&&!this.flying&&!this.room)
       let remaining=Math.min(.135,elapsed)
       if(!remaining)this.update(0)

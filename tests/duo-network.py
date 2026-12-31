@@ -89,7 +89,12 @@ def reconnect(a,b):
     for p in (a,b):wait(p,"d.playing&&s?.kind==='spar'")
     b.keyboard.press('F2')
     wait(a,"d.match.remotePause&&document.querySelector('#partnerHUD').classList.contains('partnerWaiting')")
-    js(b,'d.net.ws.close()')
+    js(b,'window.closedSocket=d.net.ws;d.net.ws.close()')
+    for p in (a,b):wait(p,'d.connected&&!d.net.returning&&d.actor.root.visible&&!d.match&&!s&&g.active',25000)
+    assert js(b,"return d.net.ws!==window.closedSocket&&!d.host&&!window.leak")
+    assert js(a,"return d.host&&!window.leak")
+    # Explicit quit must still release the slot so either person can open the new room.
+    js(b,'d.stop(true)')
     for p in (a,b):wait(p,'!d.connected&&!d.actor&&!d.match&&!s&&g.active')
     for p in (b,a):
         js(p,"d.open('lan');d.net.lan()")
@@ -98,7 +103,7 @@ def reconnect(a,b):
     assert js(a,"return !d.host&&g.portrait.length>100&&!window.leak")
     assert js(b,"return d.host&&d.peerStyle.shirt===6&&!window.leak&&!d.actor.avatar.head.getObjectByName('localPortrait')")
     disconnect(b,a)
-    print('interrupted while paused / rejoin with seats reversed passed',flush=True)
+    print('interrupted while paused / automatic resume / explicit exit / reversed seats passed',flush=True)
 
 if __name__=='__main__':
     ap=ArgumentParser()
